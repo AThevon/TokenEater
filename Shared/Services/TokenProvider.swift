@@ -469,19 +469,48 @@ final class TokenProvider: TokenProviderProtocol, @unchecked Sendable {
 
     /// The expiry is read when the payload carries one, in either shape, so a
     /// dead Desktop token is not preferred over a dead Keychain one.
-    private static func extractCredential(from data: Data) -> ClaudeCredential? {
+    ///
+    /// Claude Desktop's cache holds several logins, one per OAuth client and
+    /// scope set, keyed `acct:<account>|<client>:<org>:<api>:<scopes>`. Only
+    /// one carrying `user:profile` can read `/api/oauth/usage` (an
+    /// inference-only token gets a 429 forever), so the pick is: a token with
+    /// that scope first, then one not expired, then the latest expiry.
+    /// Dictionary order is random, so taking the first entry, as before,
+    /// could pick a different login from one launch to the next.
+    static func extractCredential(from data: Data, now: Date = Date()) -> ClaudeCredential? {
         if let credential = ClaudeCredential.parse(data) { return credential }
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
         }
-        for (_, value) in json {
-            if let entry = value as? [String: Any],
-               let token = entry["token"] as? String,
-               token.hasPrefix("sk-ant-") {
-                return ClaudeCredential(token: token, expiresAt: ClaudeCredential.expiry(from: entry["expiresAt"]))
-            }
+
+        struct Candidate {
+            let credential: ClaudeCredential
+            let hasProfileScope: Bool
+            let isLive: Bool
         }
-        return nil
+
+        let candidates: [Candidate] = json.compactMap { key, value in
+            guard let entry = value as? [String: Any],
+                  let token = entry["token"] as? String,
+                  token.hasPrefix("sk-ant-") else { return nil }
+            let credential = ClaudeCredential(token: token, expiresAt: ClaudeCredential.expiry(from: entry["expiresAt"]))
+            return Candidate(
+                credential: credential,
+                hasProfileScope: key.contains("user:profile"),
+                isLive: !TokenExpiryPolicy.isExpired(credential.expiresAt, now: now)
+            )
+        }
+
+        let best = candidates.max { lhs, rhs in
+            if lhs.hasProfileScope != rhs.hasProfileScope { return !lhs.hasProfileScope }
+            if lhs.isLive != rhs.isLive { return !lhs.isLive }
+            let l = lhs.credential.expiresAt ?? .distantPast
+            let r = rhs.credential.expiresAt ?? .distantPast
+            if l != r { return l < r }
+            // Equal on every count: order by token so the pick is stable.
+            return lhs.credential.token < rhs.credential.token
+        }
+        return best?.credential
     }
 }
 
