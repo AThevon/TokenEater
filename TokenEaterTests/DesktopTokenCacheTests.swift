@@ -35,6 +35,22 @@ struct DesktopTokenCacheTests {
         #expect(TokenProvider.extractCredential(from: data, now: now)?.token == "sk-ant-profile")
     }
 
+    /// Deliberate: an expired profile token ends on the expired-login path, an
+    /// inference-only one on a 429 that never clears. The first tells the user
+    /// what to do, so scope outranks freshness.
+    @Test("An expired profile-scoped token still beats a live inference-only one")
+    func profileScopeOutranksFreshness() {
+        let data = payload([
+            key(client: "legacy", scopes: "user:inference"): [
+                "token": "sk-ant-inference", "expiresAt": ms(now.addingTimeInterval(86_400)),
+            ],
+            key(client: "desktop", scopes: "user:inference user:profile"): [
+                "token": "sk-ant-expired-profile", "expiresAt": ms(now.addingTimeInterval(-3_600)),
+            ],
+        ])
+        #expect(TokenProvider.extractCredential(from: data, now: now)?.token == "sk-ant-expired-profile")
+    }
+
     @Test("Among profile-scoped tokens a live one beats an expired one")
     func prefersLiveToken() {
         let data = payload([

@@ -614,6 +614,34 @@ struct TokenProviderTests {
         #expect(provider.tokenDiagnostic.passedOverExpiredKeychain)
     }
 
+    /// The case behind #302: Desktop's V2 cache holds an inference-only login
+    /// next to the profile one, and only the profile one can read usage.
+    @Test("an expired Keychain token gives way to the profile login of Desktop's V2 cache")
+    func expiredKeychainYieldsToDesktopProfileLogin() {
+        let api = "org-uuid:https://api.anthropic.com"
+        let desktopCache: [String: Any] = [
+            "acct:acct-uuid|legacy:\(api):user:inference": [
+                "token": "sk-ant-inference",
+                "expiresAt": validUntil.addingTimeInterval(30 * 86_400).timeIntervalSince1970 * 1000,
+            ],
+            "acct:acct-uuid|desktop:\(api):user:inference user:profile": [
+                "token": "sk-ant-profile",
+                "expiresAt": validUntil.timeIntervalSince1970 * 1000,
+            ],
+        ]
+        let (provider, securityCLI, _, _, _) = makeSUT(
+            securityCLIToken: "stale-keychain",
+            encryptedToken: "encrypted-v2-blob",
+            hasEncryptionKey: true,
+            decryptedData: try! JSONSerialization.data(withJSONObject: desktopCache)
+        )
+        securityCLI.expiresAt = expiredAt
+
+        #expect(provider.currentToken() == "sk-ant-profile")
+        #expect(provider.tokenDiagnostic.source == .claudeDesktop)
+        #expect(provider.tokenDiagnostic.passedOverExpiredKeychain)
+    }
+
     /// Looking for a fresher token must not cost a prompt: with no cached
     /// Desktop key, the search skips that source rather than re-deriving
     /// the key from "Claude Safe Storage" (#225).
