@@ -1,14 +1,14 @@
 {
-  "commit": "069804e02122112567dd9d3050aa0b2f39924302",
+  "commit": "1ba8eb849168dbb76f6c0ca001c19c14dd9b14e1",
   "files": {
-    "codex-rs/app-server-protocol/schema/json/v2/GetAccountRateLimitsResponse.json": "a37e7bea525dcce5c6747947a16953e4f51d6bbc",
-    "codex-rs/backend-client/src/types.rs": "17d041ea639aca53a501d9d36692a44469e7788d",
+    "codex-rs/app-server-protocol/schema/json/v2/GetAccountRateLimitsResponse.json": "e1d0a52d638f11e380d771aa6b3205363a7e5b27",
+    "codex-rs/backend-client/src/types.rs": "4b81c5961e583ee95ffb3253c20e2f79ebcb9d95",
     "codex-rs/codex-backend-openapi-models/src/models/additional_rate_limit_details.rs": "d89e656141939f15adc910c2e2ce28ab7ce5597c",
     "codex-rs/codex-backend-openapi-models/src/models/credit_status_details.rs": "b62b88d7159fcf9d828cb63b98c205603f9436e8",
     "codex-rs/codex-backend-openapi-models/src/models/rate_limit_status_details.rs": "ca9fdfe2406d5d03a557cd3b8018c88abe80476d",
     "codex-rs/codex-backend-openapi-models/src/models/rate_limit_status_payload.rs": "b83a0fd77e06155d7922100e401b38fa94485c17",
     "codex-rs/codex-backend-openapi-models/src/models/rate_limit_window_snapshot.rs": "b2a6c0c228572521b4e247d2f4f47258add71c8c",
-    "codex-rs/codex-backend-openapi-models/src/models/spend_control_limit_details.rs": "6fc1fc51a938e5681c5f93b30d9bfe564bbb7ddf",
+    "codex-rs/codex-backend-openapi-models/src/models/spend_control_limit_details.rs": "5af71fe8a207a35fae6e3fc7311c17f78e0a61bb",
     "codex-rs/codex-backend-openapi-models/src/models/spend_control_status_details.rs": "1283acabf8841735b56e14f44d8710b9019bb3ff"
   },
   "repo": "openai/codex"
