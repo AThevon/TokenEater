@@ -35,5 +35,7 @@
 	<string>public.app-category.utilities</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>TokenEater asks your terminal to bring forward the tab running the Claude Code session you click in Agent Watchers.</string>
 </dict>
 </plist>

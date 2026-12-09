@@ -198,4 +198,49 @@ struct ProcessResolverTests {
     func includesITerm2() {
         #expect(ProcessResolver.terminalBundles.contains("com.googlecode.iterm2"))
     }
+
+    @Test("terminalBundles includes Ghostty")
+    func includesGhostty() {
+        #expect(ProcessResolver.terminalBundles.contains("com.mitchellh.ghostty"))
+    }
+
+    // MARK: - tmux client resolution
+
+    private typealias Client = ProcessResolver.TmuxClient
+
+    @Test("parses tmux list-clients output and skips malformed lines")
+    func parsesTmuxClients() {
+        let output = "1796607554 354 /dev/ttys017 $3\ngarbage\n1795774289 25045 /dev/ttys030 $12\n"
+        #expect(ProcessResolver.parseTmuxClients(output) == [
+            Client(activity: 1796607554, pid: 354, tty: "/dev/ttys017", sessionID: "$3"),
+            Client(activity: 1795774289, pid: 25045, tty: "/dev/ttys030", sessionID: "$12"),
+        ])
+    }
+
+    @Test("finds the session of the pane among the process ancestors")
+    func findsPaneSession() {
+        let panes = "3842 $0\n18967 $131\n97699 $138\n"
+        #expect(ProcessResolver.tmuxSessionID(panes: panes, ancestors: [5000, 97699, 1]) == "$138")
+        #expect(ProcessResolver.tmuxSessionID(panes: panes, ancestors: [5000]) == nil)
+    }
+
+    @Test("prefers the most recent client already showing the session")
+    func prefersClientOnSession() {
+        let clients = [
+            Client(activity: 300, pid: 1, tty: "/dev/ttys001", sessionID: "$1"),
+            Client(activity: 100, pid: 2, tty: "/dev/ttys002", sessionID: "$2"),
+            Client(activity: 200, pid: 3, tty: "/dev/ttys003", sessionID: "$2"),
+        ]
+        #expect(ProcessResolver.pickTmuxClient(clients, sessionID: "$2")?.pid == 3)
+    }
+
+    @Test("falls back to the most recent client when none shows the session")
+    func fallsBackToMostRecentClient() {
+        let clients = [
+            Client(activity: 100, pid: 1, tty: "/dev/ttys001", sessionID: "$1"),
+            Client(activity: 300, pid: 2, tty: "/dev/ttys002", sessionID: "$2"),
+        ]
+        #expect(ProcessResolver.pickTmuxClient(clients, sessionID: "$9")?.pid == 2)
+        #expect(ProcessResolver.pickTmuxClient([], sessionID: "$9") == nil)
+    }
 }
