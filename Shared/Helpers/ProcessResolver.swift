@@ -83,17 +83,26 @@ enum ProcessResolver {
 
     /// Activate the terminal running a Claude process.
     static func activateTerminal(for process: ClaudeProcessInfo) {
-        // Switch tmux pane in background (non-blocking)
-        DispatchQueue.global(qos: .userInitiated).async {
-            switchTmuxPane(parentPid: process.parentPid)
+        // A tmux pane's ancestors end at the tmux server, which no terminal
+        // owns. Under tmux, the host app and tty come from the tmux client
+        // showing the pane.
+        let ancestors = ancestorPids(of: process.pid)
+        let tmuxServer = tmuxServerPath(among: ancestors)
+        let tmuxClient = tmuxServer.flatMap { resolveTmuxClient(ancestors: Set(ancestors), tmuxPath: $0) }
+
+        if tmuxServer != nil {
+            // Switch tmux pane in background (non-blocking)
+            DispatchQueue.global(qos: .userInitiated).async {
+                switchTmuxPane(parentPid: process.parentPid)
+            }
         }
 
         // Resolve the real host app (skipping Electron helpers)
-        guard let app = resolveHostApp(startingFrom: process.parentPid) else { return }
+        guard let app = resolveHostApp(startingFrom: tmuxClient?.pid ?? process.parentPid) else { return }
         let bundleID = app.bundleIdentifier ?? ""
 
         // Try smart tab focus first (handles both activation + tab selection).
-        let tty = resolveProcessTTY(startingFrom: process.pid)
+        let tty = tmuxClient?.tty ?? resolveProcessTTY(startingFrom: process.pid)
 
         var handled = false
         switch bundleID {
@@ -106,8 +115,12 @@ enum ProcessResolver {
                 handled = focusITerm2Tab(tty: tty)
             }
         case "net.kovidgoyal.kitty":
-            focusKittyTab(pid: process.parentPid)
+            focusKittyTab(pid: tmuxClient?.pid ?? process.parentPid)
             handled = true
+        case "com.mitchellh.ghostty":
+            if let tty {
+                handled = focusGhosttyTerminal(tty: tty)
+            }
         case "com.github.wez.wezterm", "io.wezfurlong.wezterm":
             if let tty {
                 switchWezTermPane(tty: tty)
@@ -153,7 +166,7 @@ enum ProcessResolver {
     /// Re-installs automatically when the embedded version changes.
     static func installTmuxWatcherIfNeeded() {
         let scriptPath = "\(sharedDir)/tmux-watcher.sh"
-        let version = "# tokeneater-v3"
+        let version = "# tokeneater-v4"
 
         // Skip if already up-to-date
         if FileManager.default.fileExists(atPath: scriptPath),
@@ -180,11 +193,16 @@ enum ProcessResolver {
                 TARGET_PID=$(cat "$TRIGGER" 2>/dev/null)
                 rm -f "$TRIGGER"
                 if [ -n "$TARGET_PID" ]; then
-                    PANE_ID=$(tmux list-panes -a -F "#{pane_pid} #{pane_id}" | awk -v pid="$TARGET_PID" '$1 == pid {print $2}')
+                    read -r PANE_ID SESSION_ID <<< "$(tmux list-panes -a -F "#{pane_pid} #{pane_id} #{session_id}" | awk -v pid="$TARGET_PID" '$1 == pid {print $2, $3; exit}')"
                     if [ -n "$PANE_ID" ]; then
-                        # Cross-session: switch the most recently active client to the target session
-                        LAST_CLIENT=$(tmux list-clients -F "#{client_activity} #{client_name}" 2>/dev/null | sort -rn | head -1 | awk '{print $2}')
-                        [ -n "$LAST_CLIENT" ] && tmux switch-client -c "$LAST_CLIENT" -t "$PANE_ID" 2>/dev/null
+                        # If a client already shows the pane's session, select the pane there.
+                        # Otherwise switch the most recently active client to it. TokenEater
+                        # picks the window to raise with the same rule.
+                        CLIENT=$(tmux list-clients -F "#{client_activity} #{client_name} #{session_id}" 2>/dev/null | awk -v s="$SESSION_ID" '$3 == s' | sort -rn | head -1 | awk '{print $2}')
+                        if [ -z "$CLIENT" ]; then
+                            LAST_CLIENT=$(tmux list-clients -F "#{client_activity} #{client_name}" 2>/dev/null | sort -rn | head -1 | awk '{print $2}')
+                            [ -n "$LAST_CLIENT" ] && tmux switch-client -c "$LAST_CLIENT" -t "$PANE_ID" 2>/dev/null
+                        fi
                         tmux select-window -t "$PANE_ID"
                         tmux select-pane -t "$PANE_ID"
                     fi
@@ -196,6 +214,90 @@ enum ProcessResolver {
 
         try? FileManager.default.createDirectory(atPath: sharedDir, withIntermediateDirectories: true)
         try? script.write(toFile: scriptPath, atomically: true, encoding: .utf8)
+    }
+
+    // MARK: - tmux client resolution
+
+    struct TmuxClient: Equatable, Sendable {
+        let activity: Int
+        let pid: Int32
+        let tty: String
+        let sessionID: String
+    }
+
+    static func parseTmuxClients(_ output: String) -> [TmuxClient] {
+        output.split(separator: "\n").compactMap { line in
+            let fields = line.split(separator: " ")
+            guard fields.count == 4,
+                  let activity = Int(fields[0]),
+                  let pid = Int32(fields[1]) else { return nil }
+            return TmuxClient(activity: activity, pid: pid, tty: String(fields[2]), sessionID: String(fields[3]))
+        }
+    }
+
+    /// The session of the pane whose process is one of `ancestors`.
+    static func tmuxSessionID(panes output: String, ancestors: Set<Int32>) -> String? {
+        for line in output.split(separator: "\n") {
+            let fields = line.split(separator: " ")
+            guard fields.count == 2, let pid = Int32(fields[0]), ancestors.contains(pid) else { continue }
+            return String(fields[1])
+        }
+        return nil
+    }
+
+    /// The client to raise for a pane in `sessionID`: the most recently active
+    /// client already showing that session, else the most recently active
+    /// client overall. The tmux watcher script applies the same rule.
+    static func pickTmuxClient(_ clients: [TmuxClient], sessionID: String) -> TmuxClient? {
+        let showingSession = clients.filter { $0.sessionID == sessionID }
+        return (showingSession.isEmpty ? clients : showingSession).max { $0.activity < $1.activity }
+    }
+
+    /// `pid` followed by its ancestors, up to but excluding launchd.
+    private static func ancestorPids(of pid: Int32) -> [Int32] {
+        var pids = [pid]
+        while pids.count < 15, let ppid = getParentPid(pids[pids.count - 1]), ppid > 1 {
+            pids.append(ppid)
+        }
+        return pids
+    }
+
+    /// The executable of the tmux server among `pids`, if any.
+    private static func tmuxServerPath(among pids: [Int32]) -> String? {
+        for pid in pids {
+            var pathBuffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            guard proc_pidpath(pid, &pathBuffer, UInt32(MAXPATHLEN)) > 0 else { continue }
+            let path = String(cString: pathBuffer)
+            if (path as NSString).lastPathComponent == "tmux" { return path }
+        }
+        return nil
+    }
+
+    private static func resolveTmuxClient(ancestors: Set<Int32>, tmuxPath: String) -> TmuxClient? {
+        guard let panes = runTmux(tmuxPath, ["list-panes", "-a", "-F", "#{pane_pid} #{session_id}"]),
+              let sessionID = tmuxSessionID(panes: panes, ancestors: ancestors),
+              let clients = runTmux(tmuxPath, ["list-clients", "-F", "#{client_activity} #{client_pid} #{client_tty} #{session_id}"])
+        else { return nil }
+        return pickTmuxClient(parseTmuxClients(clients), sessionID: sessionID)
+    }
+
+    /// Runs the server's own tmux binary against the default socket. A
+    /// watchdog kills it after two seconds so a hung server cannot block the click.
+    private static func runTmux(_ tmuxPath: String, _ arguments: [String]) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tmuxPath)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2, execute: watchdog)
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        watchdog.cancel()
+        guard process.terminationStatus == 0 else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     // MARK: - Native Process APIs
@@ -424,6 +526,7 @@ enum ProcessResolver {
         "dev.warp.Warp-Stable", "com.microsoft.VSCode",
         "com.todesktop.230313mzl4w4u92",  // Cursor
         "net.kovidgoyal.kitty",
+        "com.mitchellh.ghostty",
     ]
 
     /// Map non-GUI ancestor process paths to their parent GUI app bundle ID.
@@ -544,6 +647,23 @@ enum ProcessResolver {
         end tell
         """
         return runAppleScript(source, targetBundleID: "com.googlecode.iterm2")
+    }
+
+    /// Focuses the Ghostty terminal on `tty` through Ghostty's AppleScript
+    /// dictionary, which raises its window and selects its tab and split.
+    /// Returns false when Ghostty has no such dictionary or no terminal
+    /// matches, so the caller falls back to plain activation.
+    @discardableResult
+    private static func focusGhosttyTerminal(tty: String) -> Bool {
+        let source = """
+        tell application id "com.mitchellh.ghostty"
+            set matches to every terminal whose tty is "\(tty)"
+            if (count of matches) is 0 then error number -1728
+            focus (item 1 of matches)
+            activate
+        end tell
+        """
+        return runAppleScript(source, targetBundleID: "com.mitchellh.ghostty")
     }
 
     /// Focus the tab running a process in Kitty via remote control CLI.
