@@ -964,7 +964,7 @@ final class SettingsStore: ObservableObject {
             self.menuBarUserTemplates = []
         }
 
-        // The piège: a @Published child only emits the parent's objectWillChange
+        // The trap: a @Published child only emits the parent's objectWillChange
         // when reassigned, not when one of ITS @Published changes. Relay it so a
         // view observing `settings` re-renders on `settings.pacing.*` changes.
         // Wired after all stored properties are initialized so the closure can

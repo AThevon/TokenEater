@@ -199,10 +199,10 @@ enum DS {
 
     // MARK: - Typography
 
-    /// Scale typographique. On s'appuie sur `.system` (SF Pro / SF Pro Display /
-    /// SF Mono) pour zéro dépendance. Inter Display reste l'ambition long-terme
-    /// mentionnée dans le MASTER.md -> on ship le font avec le bundle quand on
-    /// veut le basculer, sans toucher aux call sites.
+    /// Type scale. Relies on `.system` (SF Pro / SF Pro Display / SF Mono) for
+    /// zero dependencies. Inter Display remains the long-term goal mentioned in
+    /// MASTER.md: ship the font in the bundle when it is time to switch, without
+    /// touching the call sites.
     enum Typography {
         static let display      = Font.system(size: 34, weight: .bold).leading(.tight)
         static let title1       = Font.system(size: 22, weight: .semibold)
