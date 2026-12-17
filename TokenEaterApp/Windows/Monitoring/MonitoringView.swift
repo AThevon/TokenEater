@@ -339,8 +339,11 @@ struct MonitoringView: View {
             if let store = account.isMain ? usageStore : accountsStore.usageStore(for: account) {
                 ClaudeSectionRow(store: store, expanded: open, header: { columnHeader(section) }, onToggle: toggle)
             }
-        case .codex:
+        case .provider(.codex):
             CodexSectionRow(expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+        // No row exists for another provider yet.
+        case .provider:
+            EmptyView()
         }
     }
 
@@ -392,10 +395,14 @@ struct MonitoringView: View {
                         .foregroundStyle(DS.Palette.textTertiary)
                 }
             }
-        case .codex:
+        case .provider(.codex):
             DashboardColumnHeader(title: ProviderMode.codex.localizedLabel) {
                 ProviderGlyph(provider: .codex, size: 11)
                     .foregroundStyle(DS.Palette.textTertiary)
+            }
+        case .provider(let id):
+            DashboardColumnHeader(title: ProviderMode.provider(id).localizedLabel) {
+                EmptyView()
             }
         }
     }
@@ -708,8 +715,10 @@ struct MonitoringView: View {
                                 ? usageStore
                                 : (accountsStore.usageStore(for: account) ?? usageStore)
                             Task { await store.refresh(force: true) }
-                        case .codex:
+                        case .provider(.codex):
                             Task { await codexStore.refresh(force: true) }
+                        case .provider:
+                            break
                         }
                     }
                 } label: {
@@ -755,8 +764,10 @@ struct MonitoringView: View {
                     ? usageStore
                     : (accountsStore.usageStore(for: account) ?? usageStore)
                 return store.lastUpdate
-            case .codex:
+            case .provider(.codex):
                 return codexStore.lastUpdate
+            case .provider:
+                return nil
             }
         }.min()
     }
@@ -1535,10 +1546,12 @@ private struct DashboardAccountPlanBadges: View {
                         DashboardPlanBadge(provider: .claude, plan: plan.displayLabel, tint: DS.Palette.planBadge,
                                            account: summary, detail: detail)
                     }
-                case .codex:
+                case .provider(.codex):
                     if codexStore.planType != .unknown {
                         DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: DS.Palette.planBadge)
                     }
+                case .provider:
+                    EmptyView()
                 }
             }
         }

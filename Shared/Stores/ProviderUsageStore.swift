@@ -244,6 +244,23 @@ final class ProviderUsageStore: ObservableObject {
         return true
     }
 
+    /// The window a segment, an element or a card points at, formatted:
+    /// the first of the cadence among the account-wide windows, or the
+    /// window with that id, a model's or pool's included (computed on
+    /// demand, with the store's pacing settings). Nil `ref` is the first
+    /// window. Nil when the provider does not report it: the surface then
+    /// draws nothing, as for any presence-gated metric.
+    func snapshot(for ref: WindowRef?) -> ProviderWindowSnapshot? {
+        guard let ref else { return windowSnapshots.first }
+        if let shown = ref.pick(from: windowSnapshots) { return shown }
+        guard case .id = ref, let window = payload.flatMap({ ref.pick(from: $0.windows) }) else { return nil }
+        return ProviderWindowResolver.snapshot(
+            for: window,
+            margin: Double(pacingMargin),
+            schedule: pacingSchedule
+        )
+    }
+
     func loadCached() {
         source.invalidateCache()
         guard let cached = source.cachedReading() else { return }

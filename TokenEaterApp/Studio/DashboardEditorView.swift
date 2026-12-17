@@ -367,8 +367,8 @@ private struct HomeSectionsEditor: View {
                 return ProviderMode.claude.localizedLabel
             }
             return summary.name
-        case .codex:
-            return ProviderMode.codex.localizedLabel
+        case .provider(let id):
+            return ProviderMode.provider(id).localizedLabel
         }
     }
 

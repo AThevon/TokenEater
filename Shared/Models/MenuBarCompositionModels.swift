@@ -27,13 +27,36 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     case codexSessionPacing, codexWeeklyPacing
     // Status / time
     case sessionReset, serviceStatus
+    // Any provider but Claude, any window: the segment names both
+    // (`MenuBarSegment.source`, `.window`). Codex keeps its four kinds above,
+    // which an older build can read; these are what every later provider
+    // (and a Codex window the four do not cover) is written with.
+    case providerUsage, providerPacing
+
+    /// The fixed vocabulary, in the order 6.x listed it: every kind whose
+    /// meaning is complete without a source and a window. The two generic
+    /// kinds are left out on purpose: an editor offers them once per
+    /// provider and window (`MenuBarSegment.metric(_:style:)`), never as a
+    /// bare entry, and this list is the one the frozen 6.x tests pin.
+    static let allCases: [MenuBarSegmentKind] = [
+        .session, .weekly, .sonnet, .fable, .extraCredits,
+        .codexSession, .codexWeekly,
+        .sessionPacing, .weeklyPacing, .fablePacing,
+        .codexSessionPacing, .codexWeeklyPacing,
+        .sessionReset, .serviceStatus,
+    ]
+
+    /// The kinds that carry their provider and window on the segment.
+    static let genericCases: [MenuBarSegmentKind] = [.providerUsage, .providerPacing]
+
+    var isGeneric: Bool { self == .providerUsage || self == .providerPacing }
 
     /// Pacing segments read a rate rather than a level. The editors group by
     /// provider first and family second, and this is the family split.
     var isPacing: Bool {
         switch self {
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing, .providerPacing:
             return true
         default:
             return false
@@ -47,10 +70,10 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly:
+             .codexSession, .codexWeekly, .providerUsage:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing, .providerPacing:
             return .pacing
         case .sessionReset, .serviceStatus:
             return .status
@@ -77,7 +100,8 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     var isPresenceGated: Bool {
         switch self {
         case .sonnet, .fable, .extraCredits, .fablePacing,
-             .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
+             .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing,
+             .providerUsage, .providerPacing:
             return true
         default:
             return false
@@ -86,6 +110,9 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
 
     /// Which provider the segment reads from. The editor groups its add menu
     /// by this, so a Claude-only user is not scrolling past Codex entries.
+    ///
+    /// Nil for the generic kinds, whose provider is on the segment: read
+    /// `MenuBarSegment.provider` wherever a segment is at hand.
     var provider: MetricProvider? {
         switch self {
         case .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
@@ -95,9 +122,37 @@ enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
             return .claude
         // Service status is about the vendor's own health, and it is rendered
         // for whichever vendors are being watched, so it belongs to no mode.
-        case .serviceStatus:
+        case .serviceStatus, .providerUsage, .providerPacing:
             return nil
         }
+    }
+
+    /// What a fixed kind shows, as a reference. Nil for the generic kinds
+    /// (read `MenuBarSegment.metricRef`) and for what is not a window: Extra
+    /// Credits (a paid pool), the reset countdown and the service status.
+    var fixedMetricRef: MetricRef? {
+        switch self {
+        case .session: return .usage(.claude, .cadence(.session))
+        case .weekly: return .usage(.claude, .cadence(.weekly))
+        case .sonnet: return .usage(.claude, MetricRef.claudeSonnetWindow)
+        case .fable: return .usage(.claude, MetricRef.claudeFableWindow)
+        case .sessionPacing: return .pacing(.claude, .cadence(.session))
+        case .weeklyPacing: return .pacing(.claude, .cadence(.weekly))
+        case .fablePacing: return .pacing(.claude, MetricRef.claudeFableWindow)
+        case .codexSession: return .usage(.codex, .cadence(.session))
+        case .codexWeekly: return .usage(.codex, .cadence(.weekly))
+        case .codexSessionPacing: return .pacing(.codex, .cadence(.session))
+        case .codexWeeklyPacing: return .pacing(.codex, .cadence(.weekly))
+        case .extraCredits, .sessionReset, .serviceStatus, .providerUsage, .providerPacing:
+            return nil
+        }
+    }
+
+    /// The fixed kind that already spells `ref`, so a layout keeps writing
+    /// what an older build can read: Codex's session and weekly windows stay
+    /// `codexSession` and friends. Nil when only a generic kind can say it.
+    static func fixedKind(for ref: MetricRef) -> MenuBarSegmentKind? {
+        allCases.first { $0.fixedMetricRef == ref }
     }
 }
 
@@ -166,6 +221,18 @@ struct MenuBarSegment: Codable, Equatable, Identifiable {
     /// Ignored by Codex and neutral kinds. Encoded only when set, so a layout
     /// that never targets an account stays byte for byte what 6.0 wrote.
     var account: AccountID?
+    /// The provider a generic kind (`providerUsage`, `providerPacing`) reads.
+    /// Never Claude, and nil on every fixed kind. Encoded only when set, like
+    /// `account`, so a 6.0 or 6.1 layout re-encodes byte for byte.
+    var source: ProviderID?
+    /// The window a generic kind reads; nil is the provider's first window.
+    /// Nil on every fixed kind. Encoded only when set.
+    var window: WindowRef?
+
+    /// The synthesized encoder writes an optional only when it is set.
+    enum CodingKeys: String, CodingKey {
+        case id, kind, style, isHidden, options, account, source, window
+    }
 
     init(
         id: UUID = UUID(),
@@ -173,7 +240,9 @@ struct MenuBarSegment: Codable, Equatable, Identifiable {
         style: MenuBarSegmentStyle,
         isHidden: Bool = false,
         options: MenuBarSegmentOptions = MenuBarSegmentOptions(),
-        account: AccountID? = nil
+        account: AccountID? = nil,
+        source: ProviderID? = nil,
+        window: WindowRef? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -181,6 +250,46 @@ struct MenuBarSegment: Codable, Equatable, Identifiable {
         self.isHidden = isHidden
         self.options = options
         self.account = account
+        self.source = kind.isGeneric ? source : nil
+        self.window = kind.isGeneric ? window : nil
+    }
+
+    /// A segment showing `ref`: the fixed kind that already spells it when
+    /// there is one (Claude's, and Codex's session and weekly windows), so
+    /// the layout stays readable by an older build; a generic kind otherwise.
+    /// Nil for a Claude reference no fixed kind covers (Claude has no generic
+    /// segment: its numbers come from `UsageStore`).
+    static func metric(
+        _ ref: MetricRef,
+        style: MenuBarSegmentStyle,
+        options: MenuBarSegmentOptions = MenuBarSegmentOptions()
+    ) -> MenuBarSegment? {
+        if let kind = MenuBarSegmentKind.fixedKind(for: ref) {
+            return MenuBarSegment(kind: kind, style: style, options: options)
+        }
+        guard ref.provider != .claude else { return nil }
+        return MenuBarSegment(
+            kind: ref.measure == .usage ? .providerUsage : .providerPacing,
+            style: style,
+            options: options,
+            source: ref.provider,
+            window: ref.window
+        )
+    }
+
+    /// The provider this segment reads: the kind's, or `source` for a
+    /// generic kind. Nil for the service status, which belongs to no mode.
+    /// Use this rather than `kind.provider` wherever a segment is at hand.
+    var provider: MetricProvider? { source ?? kind.provider }
+
+    /// The provider, window and measure this segment shows, or nil for what
+    /// is not a window (Extra Credits, the reset countdown, the service
+    /// status). Resolve it against the provider's store with
+    /// `ProvidersStore.resolve(_:)`; Claude references stay on Claude's path.
+    var metricRef: MetricRef? {
+        guard kind.isGeneric else { return kind.fixedMetricRef }
+        guard let source else { return nil }
+        return MetricRef(provider: source, window: window, measure: kind == .providerUsage ? .usage : .pacing)
     }
 
     init(from decoder: Decoder) throws {
@@ -196,6 +305,27 @@ struct MenuBarSegment: Codable, Equatable, Identifiable {
         // An unreadable account falls back to the mode's account rather than
         // dropping the segment.
         account = (try? c.decodeIfPresent(AccountID.self, forKey: .account)) ?? nil
+        let generic = try Self.decodeSource(kind: kind, from: c)
+        source = generic.source
+        window = generic.window
+    }
+
+    /// A generic kind's provider and window, or nil for a fixed kind. A
+    /// generic segment with no readable provider, Claude as its provider, or
+    /// an unreadable window throws, and the composition decoder drops that
+    /// segment alone. A well-formed provider that is not registered is kept:
+    /// a provider added at run time may register after the layouts load, and
+    /// such a segment draws nothing meanwhile (it is presence gated).
+    fileprivate static func decodeSource(
+        kind: MenuBarSegmentKind,
+        from c: KeyedDecodingContainer<CodingKeys>
+    ) throws -> (source: ProviderID?, window: WindowRef?) {
+        guard kind.isGeneric else { return (nil, nil) }
+        let source = try c.decode(ProviderID.self, forKey: .source)
+        guard source != .claude else {
+            throw DecodingError.dataCorruptedError(forKey: .source, in: c, debugDescription: "Claude has no generic segment")
+        }
+        return (source, try c.decodeIfPresent(WindowRef.self, forKey: .window))
     }
 
     /// Style clamped to what the kind allows - a decoded or programmatic
@@ -239,7 +369,7 @@ struct MenuBarComposition: Codable, Equatable {
         for (a, b) in zip(segments, other.segments) where
             a.kind != b.kind || a.style != b.style
             || a.isHidden != b.isHidden || a.options != b.options
-            || a.account != b.account {
+            || a.account != b.account || a.source != b.source || a.window != b.window {
             return false
         }
         return true
@@ -289,21 +419,39 @@ struct MenuBarComposition: Codable, Equatable {
         return next
     }
 
-    /// The layout with Codex's session and weekly windows at its end, drawn
-    /// in the style of the first Claude usage segment so the two providers
-    /// read alike (the bar puts Codex's mark in front of them). Unchanged
-    /// when the layout already has a Codex segment, hidden ones included.
+    /// The layout with Codex's session and weekly windows at its end (see
+    /// `addingSegments(for:)`).
     func addingCodexSegments() -> MenuBarComposition {
-        guard !segments.contains(where: { $0.kind.provider == .codex }) else { return self }
+        addingSegments(for: ProviderRegistry.codex)
+    }
+
+    /// The layout with a provider's first two seed windows at its end, drawn
+    /// in the style of the first Claude usage segment so the providers read
+    /// alike (the bar puts the provider's mark in front of them). Unchanged
+    /// when the layout already has a segment of that provider, hidden ones
+    /// included, or when the provider declares no seed.
+    func addingSegments(for descriptor: ProviderDescriptor) -> MenuBarComposition {
+        let id = descriptor.id
+        guard id != .claude, !segments.contains(where: { $0.provider == id }) else { return self }
         let style = visibleSegments
             .first { $0.kind.provider == .claude && $0.kind.family == .usage }?
             .effectiveStyle ?? .labelValue
+        let added = descriptor.seeds.windows.prefix(2).compactMap {
+            MenuBarSegment.metric(.usage(id, $0), style: style)
+        }
+        guard !added.isEmpty else { return self }
         var next = self
-        next.segments.append(contentsOf: [
-            MenuBarSegment(kind: .codexSession, style: style),
-            MenuBarSegment(kind: .codexWeekly, style: style),
-        ])
+        next.segments.append(contentsOf: added)
         return next
+    }
+
+    /// A provider mode's bar when the All bar gives it nothing to start
+    /// from: its seed windows, label and value. Empty for Claude.
+    static func modeSeed(for descriptor: ProviderDescriptor) -> MenuBarComposition {
+        guard descriptor.id != .claude else { return MenuBarComposition(segments: []) }
+        return MenuBarComposition(segments: descriptor.seeds.windows.prefix(2).compactMap {
+            MenuBarSegment.metric(.usage(descriptor.id, $0), style: .labelValue)
+        })
     }
 }
 
@@ -437,6 +585,8 @@ extension MenuBarSegmentKind {
         case .codexSessionPacing, .codexWeeklyPacing: return "speedometer"
         case .sessionReset: return "clock.arrow.circlepath"
         case .serviceStatus: return "dot.radiowaves.left.and.right"
+        case .providerUsage: return "gauge.medium"
+        case .providerPacing: return "speedometer"
         }
     }
 }
@@ -455,3 +605,4 @@ extension MenuBarSegment {
         )
     }
 }
+

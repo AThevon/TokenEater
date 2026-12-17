@@ -331,9 +331,10 @@ private struct PopoverSectionHeader: View {
             if let account = settingsStore.claudeAccount(id), let store = accountsStore.usageStore(for: id) {
                 ClaudeAccountSectionHeader(account: account, store: store)
             }
-        case .codex:
+        case .provider(.codex):
             CodexSectionHeader()
-        case .neutral:
+        // No header exists for another provider yet.
+        case .provider, .neutral:
             EmptyView()
         }
     }

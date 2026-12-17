@@ -55,13 +55,21 @@ enum DashboardBlock: String, Codable, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// What a provider must be able to do to draw this block, read from its
+    /// descriptor's capabilities: the paid pool needs Extra Credits, the
+    /// pacing cards pacing, everything else usage windows.
+    var requiredCapability: ProviderCapability {
+        switch self {
+        case .hero, .windows, .footer: return .usageWindows
+        case .pacing:                  return .pacing
+        case .extraCredits:            return .extraCredits
+        }
+    }
+
     /// Which providers can draw this block at all. A block no provider in the
     /// current mode can draw is skipped rather than rendered empty.
     var providers: Set<MetricProvider> {
-        switch self {
-        case .extraCredits: return [.claude]
-        default:            return Set(ProviderRegistry.ids)
-        }
+        requiredCapability.providers
     }
 }
 
@@ -124,19 +132,27 @@ struct DashboardComposition: Codable, Equatable, Sendable {
 
 // MARK: - Home sections
 
-/// One section of the home page in All: a Claude account, or Codex. A
-/// section is drawn whole (header, notice, blocks), the way a provider mode
-/// draws its one provider.
+/// One section of the home page in All: a Claude account, or a provider that
+/// is not Claude (Codex, and any provider registered after it). A section is
+/// drawn whole (header, notice, blocks), the way a provider mode draws its
+/// one provider.
+///
+/// Two branches on purpose: Claude is per account, every other provider is
+/// one section. `.provider(.claude)` is never built (`init(storageID:)`
+/// refuses `claude`, and `HomeSectionOrder` never lists it).
 enum HomeSection: Hashable, Identifiable, Sendable {
     case claude(AccountID)
-    case codex
+    case provider(ProviderID)
+
+    /// Codex's section, under the name it had when it was a case of its own.
+    static let codex = HomeSection.provider(.codex)
 
     /// What `sectionOrder` stores: the account's own identifier (`main`,
-    /// `acct-<id>`) or `codex`.
+    /// `acct-<id>`) or the provider's id (`codex`, as 6.0 wrote it).
     var storageID: String {
         switch self {
         case .claude(let account): return account.rawValue
-        case .codex: return Self.codexID
+        case .provider(let id): return id.rawValue
         }
     }
 
@@ -145,19 +161,29 @@ enum HomeSection: Hashable, Identifiable, Sendable {
     var provider: MetricProvider {
         switch self {
         case .claude: return .claude
-        case .codex: return .codex
+        case .provider(let id): return id
         }
+    }
+
+    /// The Claude account, for a Claude section.
+    var account: AccountID? {
+        if case .claude(let account) = self { return account }
+        return nil
     }
 
     static let codexID = "codex"
 
     /// Nil for anything this build would never have written, so a stored
-    /// order cannot smuggle an arbitrary string into an account id.
+    /// order cannot smuggle an arbitrary string into an account id: an
+    /// account id, or the id of a registered provider other than Claude. A
+    /// well-formed id of a provider that is not registered (yet, or any more)
+    /// is nil too; the stored list keeps it, since reading never rewrites it.
     init?(storageID: String) {
-        if storageID == Self.codexID {
-            self = .codex
-        } else if AccountID.isValid(storageID) {
+        if AccountID.isValid(storageID) {
             self = .claude(AccountID(rawValue: storageID))
+        } else if let id = ProviderID(rawValue: storageID), id != .claude,
+                  ProviderRegistry.descriptor(for: id) != nil {
+            self = .provider(id)
         } else {
             return nil
         }
@@ -209,22 +235,35 @@ enum HomeLayout: String, Codable, CaseIterable, Identifiable, Sendable {
 /// written by the Studio control, and every reader goes through `reconciled`.
 enum HomeSectionOrder {
     /// The order with nothing stored: the main account then Codex, as 6.0
-    /// laid them out, then the added accounts in the order they were added.
-    /// A new account lands at the end whether or not the order was ever
-    /// rearranged, so two people with the same order on screen see a new
-    /// account land at the same place.
-    static func defaultOrder(accounts: [AccountID]) -> [HomeSection] {
-        accounts.filter(\.isMain).map(HomeSection.claude)
-            + [.codex]
+    /// laid them out, then the added accounts in the order they were added,
+    /// then every other provider in registry order. A new account or provider
+    /// lands at the end whether or not the order was ever rearranged, so two
+    /// people with the same order on screen see it land at the same place.
+    ///
+    /// - Parameter providers: the providers that get a section, Claude left
+    ///   out; every registered one by default.
+    static func defaultOrder(
+        accounts: [AccountID],
+        providers: [ProviderID] = ProviderRegistry.others.map(\.id)
+    ) -> [HomeSection] {
+        let others = providers.filter { $0 != .claude }
+        return accounts.filter(\.isMain).map(HomeSection.claude)
+            + others.filter { $0 == .codex }.map(HomeSection.provider)
             + accounts.filter { !$0.isMain }.map(HomeSection.claude)
+            + others.filter { $0 != .codex }.map(HomeSection.provider)
     }
 
-    /// Every tracked account and Codex, once each. The stored ids come first
-    /// in their order; an id that is malformed, repeated or no longer tracked
-    /// (a removed account) is dropped; a section the stored list does not name
-    /// yet (an account added since) goes at the end.
-    static func reconciled(_ stored: [String], accounts: [AccountID]) -> [HomeSection] {
-        let known = defaultOrder(accounts: accounts)
+    /// Every tracked account and provider, once each. The stored ids come
+    /// first in their order; an id that is malformed, repeated or no longer
+    /// tracked (a removed account, a provider no longer registered) is
+    /// dropped; a section the stored list does not name yet (an account or a
+    /// provider added since) goes at the end.
+    static func reconciled(
+        _ stored: [String],
+        accounts: [AccountID],
+        providers: [ProviderID] = ProviderRegistry.others.map(\.id)
+    ) -> [HomeSection] {
+        let known = defaultOrder(accounts: accounts, providers: providers)
         let knownSet = Set(known)
         var result: [HomeSection] = []
         for id in stored {

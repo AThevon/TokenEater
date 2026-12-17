@@ -97,10 +97,65 @@ final class SettingsStore: ObservableObject {
 
     /// Providers the user is actually tracking, in display order.
     var activeProviders: [MetricProvider] {
-        var providers: [MetricProvider] = []
-        if claudeEnabled { providers.append(.claude) }
-        if codexEnabled { providers.append(.codex) }
-        return providers
+        ProviderRegistry.ids.filter(isProviderEnabled)
+    }
+
+    /// The tracking switch of any provider: `claudeEnabled` and
+    /// `codexEnabled` for the two built in, the descriptor's
+    /// `storage.enabled` key for a provider registered after them.
+    func isProviderEnabled(_ provider: ProviderID) -> Bool {
+        switch provider {
+        case .claude: return claudeEnabled
+        case .codex: return codexEnabled
+        default: return otherProvidersEnabled.contains(provider)
+        }
+    }
+
+    /// Turns any provider's tracking on or off. Claude and Codex go through
+    /// their own switch (and its side effects); any other provider gets the
+    /// same ones here: its key written, the mode reconciled, its place in
+    /// the All layouts given once (`seedInAllMode`).
+    func setProviderEnabled(_ provider: ProviderID, _ enabled: Bool) {
+        switch provider {
+        case .claude: claudeEnabled = enabled
+        case .codex: codexEnabled = enabled
+        default:
+            guard let descriptor = ProviderRegistry.descriptor(for: provider),
+                  enabled != otherProvidersEnabled.contains(provider) else { return }
+            UserDefaults.standard.set(enabled, forKey: descriptor.storage.enabled)
+            if enabled {
+                otherProvidersEnabled.insert(provider)
+            } else {
+                otherProvidersEnabled.remove(provider)
+            }
+            reconcileProviderMode()
+            if enabled { seedInAllMode(provider) }
+        }
+    }
+
+    /// The switches of the providers registered after Claude and Codex that
+    /// are on, read from their `storage.enabled` key. Follows the registry:
+    /// a provider registered or removed at run time is picked up by
+    /// `providersDidChange()`.
+    @Published private(set) var otherProvidersEnabled: Set<ProviderID> = []
+
+    private var registryChanges: AnyCancellable?
+
+    private static func loadOtherProvidersEnabled() -> Set<ProviderID> {
+        Set(ProviderRegistry.all
+            .filter { !ProviderRegistry.isBuiltIn($0.id) && UserDefaults.standard.bool(forKey: $0.storage.enabled) }
+            .map(\.id))
+    }
+
+    /// Picks up a provider registered or removed at run time: its switch,
+    /// then a mode that pointed at a provider no longer there goes back to
+    /// All. Runs on every `ProviderRegistry.changes`; call it directly after
+    /// registering in a registry bound by a test.
+    func providersDidChange() {
+        let next = Self.loadOtherProvidersEnabled()
+        if next != otherProvidersEnabled { otherProvidersEnabled = next }
+        objectWillChange.send()
+        reconcileProviderMode()
     }
 
     @Published var activeProviderMode: ProviderMode = .all {
@@ -161,20 +216,25 @@ final class SettingsStore: ObservableObject {
     static let homeLayoutKey = "dashboardLayout"
     static let sectionOrderKey = "sectionOrder"
 
-    /// Every tracked account and Codex, in the order the user gave them,
-    /// running or not, so a paused account keeps its place.
+    /// Every tracked account and every registered provider but Claude, in
+    /// the order the user gave them, running or not, so a paused account or
+    /// a provider switched off keeps its place.
     var orderedSections: [HomeSection] {
-        HomeSectionOrder.reconciled(sectionOrder, accounts: claudeAccounts.map(\.id))
+        HomeSectionOrder.reconciled(
+            sectionOrder,
+            accounts: claudeAccounts.map(\.id),
+            providers: ProviderRegistry.others.map(\.id)
+        )
     }
 
     /// The sections that run, in order: the running Claude accounts and
-    /// Codex while it is on. What All shows on the home page.
+    /// every other provider while it is on. What All shows on the home page.
     var runningSections: [HomeSection] {
         let running = runningClaudeAccountIDs
         return orderedSections.filter { section in
             switch section {
             case .claude(let id): return running.contains(id)
-            case .codex: return codexEnabled
+            case .provider(let id): return isProviderEnabled(id)
             }
         }
     }
@@ -195,7 +255,7 @@ final class SettingsStore: ObservableObject {
         let choices = runningSections.map { section -> ModeChoice in
             switch section {
             case .claude(let id): return ModeChoice(mode: .claude, account: id)
-            case .codex: return ModeChoice(mode: .codex)
+            case .provider(let id): return ModeChoice(mode: .provider(id))
             }
         }
         guard choices.count > 1 else { return [] }
@@ -464,7 +524,7 @@ final class SettingsStore: ObservableObject {
         didSet {
             UserDefaults.standard.set(codexEnabled, forKey: ProviderRegistry.codex.storage.enabled)
             reconcileProviderMode()
-            if codexEnabled { seedCodexInAllMode() }
+            if codexEnabled { seedInAllMode(.codex) }
         }
     }
 
@@ -475,18 +535,29 @@ final class SettingsStore: ObservableObject {
     /// (`ProviderStorageKeys.seededInAllMode`, held equal by the registry tests).
     static let codexSeededInAllKey = "codexSeededInAllMode"
 
-    /// Gives Codex its place in the All layouts the first time it is on, as
-    /// an added account gets its own (`seedAccount`): a compact section in
-    /// the popover and its two windows in the menu bar. Nothing happens when
-    /// a layout already shows Codex, or after the first time.
+    /// Gives Codex its place in the All layouts (see `seedInAllMode(_:)`).
     func seedCodexInAllMode() {
+        seedInAllMode(.codex)
+    }
+
+    /// Gives a provider its place in the All layouts the first time it is
+    /// on, as an added account gets its own (`seedAccount`): a compact
+    /// section in the popover and its first two windows in the menu bar,
+    /// built from its descriptor's seeds. Once per provider, under the
+    /// descriptor's `seededInAllMode` key (`codexSeededInAllMode` for
+    /// Codex), so removing them is final. Nothing happens when a layout
+    /// already shows the provider, for Claude, or for a provider that is off.
+    func seedInAllMode(_ provider: ProviderID) {
         let defaults = UserDefaults.standard
-        guard codexEnabled, !defaults.bool(forKey: Self.codexSeededInAllKey) else { return }
-        defaults.set(true, forKey: Self.codexSeededInAllKey)
+        guard provider != .claude, isProviderEnabled(provider),
+              let descriptor = ProviderRegistry.descriptor(for: provider),
+              let flag = descriptor.storage.seededInAllMode,
+              !defaults.bool(forKey: flag) else { return }
+        defaults.set(true, forKey: flag)
         if activeProviderMode == .all {
-            let popover = popoverComposition.addingCodexSection()
+            let popover = popoverComposition.addingSection(for: descriptor)
             if popover != popoverComposition { popoverComposition = popover }
-            let menuBar = menuBarComposition.addingCodexSegments()
+            let menuBar = menuBarComposition.addingSegments(for: descriptor)
             if menuBar != menuBarComposition { menuBarComposition = menuBar }
             return
         }
@@ -494,11 +565,11 @@ final class SettingsStore: ObservableObject {
         let storedPopover = defaults.data(forKey: popoverKey)
             .flatMap { try? JSONDecoder().decode(PopoverComposition.self, from: $0) }
             .map(Self.reconcile) ?? Self.seededPopover(for: .all)
-        if let data = try? JSONEncoder().encode(storedPopover.addingCodexSection()) {
+        if let data = try? JSONEncoder().encode(storedPopover.addingSection(for: descriptor)) {
             defaults.set(data, forKey: popoverKey)
         }
         let menuBarKey = "menuBarComposition" + ProviderMode.all.storageSuffix
-        if let data = try? JSONEncoder().encode(allModeMenuBarComposition.addingCodexSegments()) {
+        if let data = try? JSONEncoder().encode(allModeMenuBarComposition.addingSegments(for: descriptor)) {
             defaults.set(data, forKey: menuBarKey)
         }
     }
@@ -1061,24 +1132,30 @@ final class SettingsStore: ObservableObject {
             saveMenuBarComposition()
         }
 
-        // Codex's place in the All layouts, for an install that had Codex on
-        // before the popover and the bar gave it one. Still in All here, so
-        // the published layouts are the All ones; didSet does not run in
-        // init, hence the explicit saves.
-        if codexEnabled, !UserDefaults.standard.bool(forKey: Self.codexSeededInAllKey) {
-            UserDefaults.standard.set(true, forKey: Self.codexSeededInAllKey)
-            let popover = popoverComposition.addingCodexSection()
+        // Each provider's place in the All layouts, for an install that had
+        // it on before the popover and the bar gave it one (Codex before 6.0's
+        // seeding). Still in All here, so the published layouts are the All
+        // ones; didSet does not run in init, hence the explicit saves.
+        self.otherProvidersEnabled = Self.loadOtherProvidersEnabled()
+        for descriptor in ProviderRegistry.others where isProviderEnabled(descriptor.id) {
+            guard let flag = descriptor.storage.seededInAllMode,
+                  !UserDefaults.standard.bool(forKey: flag) else { continue }
+            UserDefaults.standard.set(true, forKey: flag)
+            let popover = popoverComposition.addingSection(for: descriptor)
             if popover != popoverComposition {
                 popoverComposition = popover
                 savePopoverComposition()
             }
-            let menuBar = menuBarComposition.addingCodexSegments()
+            let menuBar = menuBarComposition.addingSegments(for: descriptor)
             if menuBar != menuBarComposition {
                 menuBarComposition = menuBar
                 saveMenuBarComposition()
             }
         }
         Self.migrateLegacyCodexSeed()
+        self.registryChanges = ProviderRegistry.current.changes.sink { [weak self] in
+            MainActor.assumeIsolated { self?.providersDidChange() }
+        }
 
         // Last, and after those one-shot saves on purpose: they persist the
         // migrated layout, and until this point the mode is still `.all`, so
@@ -1186,7 +1263,7 @@ final class SettingsStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: popoverKey),
            let decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
            decoded.elements.contains(where: { element in
-               guard let provider = element.kind.provider else { return false }
+               guard let provider = element.provider else { return false }
                return mode.shows(provider)
            }) {
             popoverComposition = Self.reconcile(decoded)
@@ -1203,7 +1280,7 @@ final class SettingsStore: ObservableObject {
         let menuBarKey = "menuBarComposition" + suffix
         if let data = UserDefaults.standard.data(forKey: menuBarKey),
            let decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
-           decoded.segments.contains(where: { mode.shows($0.kind.provider) }) {
+           decoded.segments.contains(where: { mode.shows($0.provider) }) {
             menuBarComposition = decoded
         } else {
             menuBarComposition = Self.seededMenuBar(for: mode, account: account)
@@ -1226,10 +1303,10 @@ final class SettingsStore: ObservableObject {
         if mode == .claude, !account.isMain,
            let data = UserDefaults.standard.data(forKey: "popoverComposition" + mode.storageSuffix),
            let decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
-           decoded.elements.contains(where: { $0.kind.provider == .claude }) {
+           decoded.elements.contains(where: { $0.provider == .claude }) {
             var seeded = reconcile(decoded)
             seeded.elements = seeded.elements
-                .filter { mode.shows($0.kind.provider) && keepsInClaudeMode($0.account, focused: .main) }
+                .filter { mode.shows($0.provider) && keepsInClaudeMode($0.account, focused: .main) }
                 .map { var element = $0; element.account = nil; return element }
             return seeded.elements.isEmpty ? .default : seeded
         }
@@ -1241,25 +1318,30 @@ final class SettingsStore: ObservableObject {
         }()
         var seeded = base
         seeded.elements = base.elements.filter {
-            mode.shows($0.kind.provider)
+            mode.shows($0.provider)
                 && (mode != .claude || keepsInClaudeMode($0.account, focused: .main))
         }
         if mode == .claude {
             seeded.elements = seeded.elements.map { var element = $0; element.account = nil; return element }
         }
-        // Codex mode starts from Classic, as Claude does: two rings, then
-        // both paces. A filtered All layout gave it whatever Codex cells the
-        // All popover happened to hold, a compact section of two chips once
-        // Codex has its place there.
-        if mode == .codex { return .codexClassic }
+        // Every other provider's mode starts from Classic, as Claude does:
+        // two rings, then both paces, read from its seed windows
+        // (`PopoverComposition.modeSeed(for:)`, `codexClassic` for Codex). A
+        // filtered All layout gave it whatever cells the All popover happened
+        // to hold, a compact section of two chips once it has its place there.
+        if let provider = mode.provider, provider != .claude,
+           let descriptor = ProviderRegistry.descriptor(for: provider),
+           !descriptor.seeds.isEmpty {
+            return PopoverComposition.modeSeed(for: descriptor)
+        }
         // A provider the user has never placed leaves only chrome behind.
         // Start from the built-in instead of handing them an empty popover.
         // Claude mode needs this: an All layout built entirely out of Codex
         // elements would strand it with nothing but chrome.
-        let hasMetric = seeded.elements.contains { $0.kind.provider != nil }
+        let hasMetric = seeded.elements.contains { $0.provider != nil }
         if !hasMetric, mode.provider != nil {
             seeded.elements = PopoverBuiltinTemplate.sideBySide.composition.elements
-                .filter { mode.shows($0.kind.provider) }
+                .filter { mode.shows($0.provider) }
         }
         return seeded.elements.isEmpty ? .default : seeded
     }
@@ -1268,10 +1350,10 @@ final class SettingsStore: ObservableObject {
         if mode == .claude, !account.isMain,
            let data = UserDefaults.standard.data(forKey: "menuBarComposition" + mode.storageSuffix),
            let decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
-           decoded.segments.contains(where: { $0.kind.provider == .claude }) {
+           decoded.segments.contains(where: { $0.provider == .claude }) {
             var seeded = decoded
             seeded.segments = decoded.segments
-                .filter { mode.shows($0.kind.provider) && keepsInClaudeMode($0.account, focused: .main) }
+                .filter { mode.shows($0.provider) && keepsInClaudeMode($0.account, focused: .main) }
                 .map { var segment = $0; segment.account = nil; return segment }
             return seeded.segments.isEmpty ? .default : seeded
         }
@@ -1283,17 +1365,17 @@ final class SettingsStore: ObservableObject {
         }()
         var seeded = base
         seeded.segments = base.segments.filter {
-            mode.shows($0.kind.provider)
+            mode.shows($0.provider)
                 && (mode != .claude || keepsInClaudeMode($0.account, focused: .main))
         }
         if mode == .claude {
             seeded.segments = seeded.segments.map { var segment = $0; segment.account = nil; return segment }
         }
-        if seeded.segments.isEmpty, mode == .codex {
-            seeded.segments = [
-                MenuBarSegment(kind: .codexSession, style: .labelValue),
-                MenuBarSegment(kind: .codexWeekly, style: .labelValue),
-            ]
+        // Another provider's mode with nothing of its own in the All bar
+        // starts from its seed windows, label and value.
+        if seeded.segments.isEmpty, let provider = mode.provider, provider != .claude,
+           let descriptor = ProviderRegistry.descriptor(for: provider) {
+            seeded.segments = MenuBarComposition.modeSeed(for: descriptor).segments
         }
         return seeded.segments.isEmpty ? .default : seeded
     }

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 // MARK: - Descriptor
@@ -31,6 +32,31 @@ struct ProviderDescriptor: Identifiable, Sendable {
     let windowPolicy: ProviderWindowPolicy
     let setup: ProviderSetup
     let storage: ProviderStorageKeys
+    /// What the provider's first layouts are built from. Empty for Claude,
+    /// whose first layouts are the built-in templates themselves.
+    let seeds: ProviderSeeds
+
+    init(
+        id: ProviderID,
+        displayNameKey: String,
+        fallbackName: String,
+        glyph: ProviderGlyphShape,
+        capabilities: [ProviderCapability: DeclaredSupport],
+        windowPolicy: ProviderWindowPolicy,
+        setup: ProviderSetup,
+        storage: ProviderStorageKeys,
+        seeds: ProviderSeeds = .none
+    ) {
+        self.id = id
+        self.displayNameKey = displayNameKey
+        self.fallbackName = fallbackName
+        self.glyph = glyph
+        self.capabilities = capabilities
+        self.windowPolicy = windowPolicy
+        self.setup = setup
+        self.storage = storage
+        self.seeds = seeds
+    }
 
     var displayName: String {
         Bundle.main.localizedString(forKey: displayNameKey, value: fallbackName, table: nil)
@@ -55,6 +81,41 @@ struct ProviderDescriptor: Identifiable, Sendable {
     func support(for capability: ProviderCapability) -> ProviderCapability.Support {
         (capabilities[capability] ?? .none).resolved
     }
+
+    func supports(_ capability: ProviderCapability) -> Bool {
+        (capabilities[capability] ?? .none) != .none
+    }
+
+    /// The dashboard blocks this provider can draw, in the default order
+    /// (see `DashboardBlock.requiredCapability`).
+    var dashboardBlocks: [DashboardBlock] {
+        DashboardBlock.allCases.filter { supports($0.requiredCapability) }
+    }
+}
+
+/// What a provider's first layouts are made of, as data: the windows its
+/// seeds show, most important first. Every seed is derived from this list
+/// (`PopoverComposition.addingSection(for:)`, `MenuBarComposition.addingSegments(for:)`,
+/// `PopoverComposition.modeSeed(for:)`, `MenuBarComposition.modeSeed(for:)`),
+/// so a provider declares two windows and gets the same first layouts Codex
+/// has, built the same way.
+///
+/// Codex declares its session and weekly windows, and its seeds come out as
+/// the frozen Codex kinds (`codexSession`, ...), byte for byte what 6.x wrote.
+struct ProviderSeeds: Sendable, Equatable {
+    /// Two at most are used: the All section and the bar take the first two,
+    /// a provider mode's Classic layout maps Claude's session onto the first
+    /// and its week onto the second.
+    let windows: [WindowRef]
+
+    init(windows: [WindowRef]) {
+        self.windows = windows
+    }
+
+    /// Nothing to seed: Claude, and a provider that cannot say yet.
+    static let none = ProviderSeeds(windows: [])
+
+    var isEmpty: Bool { windows.isEmpty }
 }
 
 /// The provider's mark (see `ProviderGlyph`). One construction on a shared
@@ -137,8 +198,26 @@ struct ProviderStorageKeys: Sendable, Equatable {
 
 /// The providers this build knows, in display order. The one list every
 /// "for each provider" in the app ranges over: the Coverage page, the support
-/// badges, the dashboard's block filter, `ProviderMode.allCases`.
-enum ProviderRegistry {
+/// badges, the dashboard's block filter, `ProviderMode.allCases`, the home
+/// sections, the mode pills.
+///
+/// Claude and Codex are built in and always there, first. Providers can also
+/// be registered at run time (a custom source, `custom-<uuid>`), after them
+/// in the order they were registered: `ProvidersStore.register(_:)` does it
+/// together with the provider's store, and is the call to use from the app.
+///
+/// Everything reads `ProviderRegistry.current`, which is `shared` in the app.
+/// A test binds its own instance for its duration
+/// (`ProviderRegistry.$current.withValue(ProviderRegistry(registering: [fake])) { ... }`),
+/// so a fake provider never leaks into a test running next to it.
+///
+/// Reads are thread safe (the widget, `nonisolated` helpers and decoders run
+/// off the main actor); writes happen on the main actor, so `changes` fires
+/// there.
+final class ProviderRegistry: @unchecked Sendable {
+
+    // MARK: Built in
+
     static let claude = ProviderDescriptor(
         id: .claude,
         displayNameKey: "provider.claude.name",
@@ -199,14 +278,102 @@ enum ProviderRegistry {
             historyCache: "codex-history-cache.json",
             notificationsEnabled: "notifCodexEnabled",
             alertSurfaces: ["codexSession", "codexWeekly"]
-        )
+        ),
+        seeds: ProviderSeeds(windows: [.cadence(.session), .cadence(.weekly)])
     )
 
-    static let all: [ProviderDescriptor] = [claude, codex]
+    /// The providers every build has, in display order.
+    static let builtIn: [ProviderDescriptor] = [claude, codex]
 
-    static let ids: [ProviderID] = all.map(\.id)
+    static func isBuiltIn(_ id: ProviderID) -> Bool {
+        builtIn.contains { $0.id == id }
+    }
+
+    // MARK: Instances
+
+    /// The app's registry.
+    static let shared = ProviderRegistry()
+
+    /// The registry every read goes through: `shared`, unless a test bound
+    /// its own.
+    @TaskLocal static var current: ProviderRegistry = .shared
+
+    private let lock = NSLock()
+    private var added: [ProviderDescriptor] = []
+    private let subject = PassthroughSubject<Void, Never>()
+
+    /// A registry holding the built-in providers, then `extra` (a test's
+    /// fake provider).
+    init(registering extra: [ProviderDescriptor] = []) {
+        for descriptor in extra where !Self.isBuiltIn(descriptor.id)
+            && !added.contains(where: { $0.id == descriptor.id }) {
+            added.append(descriptor)
+        }
+    }
+
+    /// Built in first, then the providers registered at run time, in the
+    /// order they arrived.
+    var descriptors: [ProviderDescriptor] {
+        lock.lock(); defer { lock.unlock() }
+        return Self.builtIn + added
+    }
+
+    func descriptor(for id: ProviderID) -> ProviderDescriptor? {
+        if let builtIn = Self.builtIn.first(where: { $0.id == id }) { return builtIn }
+        lock.lock(); defer { lock.unlock() }
+        return added.first { $0.id == id }
+    }
+
+    /// Fires on the main actor after every registration or removal, so a
+    /// store holding per-provider state (the switches in `SettingsStore`)
+    /// can pick the new list up.
+    var changes: AnyPublisher<Void, Never> { subject.eraseToAnyPublisher() }
+
+    /// Adds a provider after the ones already there. Refused (false) for a
+    /// built-in id or one already registered: a provider is registered once,
+    /// and replacing a descriptor under a live store would change what the
+    /// store's layouts point at.
+    @MainActor
+    @discardableResult
+    func register(_ descriptor: ProviderDescriptor) -> Bool {
+        lock.lock()
+        guard !Self.isBuiltIn(descriptor.id), !added.contains(where: { $0.id == descriptor.id }) else {
+            lock.unlock()
+            return false
+        }
+        added.append(descriptor)
+        lock.unlock()
+        subject.send()
+        return true
+    }
+
+    /// Removes a provider registered at run time. Built-in providers stay.
+    @MainActor
+    @discardableResult
+    func unregister(_ id: ProviderID) -> Bool {
+        lock.lock()
+        guard let index = added.firstIndex(where: { $0.id == id }) else {
+            lock.unlock()
+            return false
+        }
+        added.remove(at: index)
+        lock.unlock()
+        subject.send()
+        return true
+    }
+
+    // MARK: Reads
+
+    /// Every provider of `current`, in display order.
+    static var all: [ProviderDescriptor] { current.descriptors }
+
+    static var ids: [ProviderID] { all.map(\.id) }
 
     static func descriptor(for id: ProviderID) -> ProviderDescriptor? {
-        all.first { $0.id == id }
+        current.descriptor(for: id)
     }
+
+    /// The providers that are not Claude, in display order: the ones that
+    /// run on a `ProviderUsageStore` and get a home section of their own.
+    static var others: [ProviderDescriptor] { all.filter { $0.id != .claude } }
 }
