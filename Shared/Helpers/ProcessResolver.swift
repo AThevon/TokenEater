@@ -149,6 +149,13 @@ enum ProcessResolver {
         try? "\(parentPid)".write(toFile: triggerPath, atomically: true, encoding: .utf8)
     }
 
+    /// The line that starts the watcher from `~/.tmux.conf`, shown in
+    /// Settings > Agent Watchers > Terminal setup. Silent when the script is
+    /// missing (TokenEater removed, shared folder reset): `run-shell` would
+    /// otherwise print the failure over the user's pane.
+    static let tmuxConfigSnippet =
+        #"run-shell -b 'f="$HOME/Library/Application Support/com.tokeneater.shared/tmux-watcher.sh"; [ ! -f "$f" ] || exec bash "$f"'"#
+
     /// Install the tmux watcher script (polling loop, started via tmux.conf).
     /// Re-installs automatically when the embedded version changes.
     static func installTmuxWatcherIfNeeded() {

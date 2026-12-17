@@ -64,6 +64,14 @@ struct AgentWatchersSectionView: View {
         }
     }
 
+    private func displayModeIcon(_ mode: WatcherDisplayMode) -> String {
+        switch mode {
+        case .branchPriority: return "arrow.triangle.branch"
+        case .projectAndBranch: return "folder.fill"
+        case .sessionTitle: return "text.quote"
+        }
+    }
+
     // MARK: - Behavior group
 
     private var behaviorGroup: some View {
@@ -75,7 +83,7 @@ struct AgentWatchersSectionView: View {
                     ForEach(WatcherDisplayMode.allCases, id: \.self) { mode in
                         BinaryChoiceChip(
                             label: mode.label,
-                            icon: mode == .branchPriority ? "arrow.triangle.branch" : "folder.fill",
+                            icon: displayModeIcon(mode),
                             isActive: settingsStore.watcherDisplayMode == mode
                         ) {
                             settingsStore.watcherDisplayMode = mode
@@ -489,9 +497,6 @@ private struct TerminalSetupSheet: View {
     @State private var activeTab: Tab = .tmux
     @State private var copied: Tab? = nil
 
-    private let tmuxSnippet = """
-    set-option -g update-environment "TERM_PROGRAM"
-    """
     private let weztermSnippet = """
     wezterm.on('gui-startup', function()
       local script = os.getenv('HOME') .. '/Library/Application Support/com.tokeneater.shared/wezterm-watcher.sh'
@@ -529,6 +534,15 @@ private struct TerminalSetupSheet: View {
         .frame(width: 520)
         .background(.ultraThinMaterial)
         .background(Color.black.opacity(0.55))
+        .onAppear {
+            // Both snippets start a script that a first click would otherwise
+            // be the one to write: it has to be there before the user reloads
+            // their terminal's config.
+            DispatchQueue.global(qos: .utility).async {
+                ProcessResolver.installTmuxWatcherIfNeeded()
+                ProcessResolver.installWezTermWatcherIfNeeded()
+            }
+        }
     }
 
     private var header: some View {
@@ -612,7 +626,7 @@ private struct TerminalSetupSheet: View {
 
     private var activeSnippet: String {
         switch activeTab {
-        case .tmux:    return tmuxSnippet
+        case .tmux:    return ProcessResolver.tmuxConfigSnippet
         case .wezterm: return weztermSnippet
         case .kitty:   return kittySnippet
         }

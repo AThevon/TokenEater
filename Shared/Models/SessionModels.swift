@@ -47,6 +47,16 @@ struct ClaudeSession: Identifiable, Sendable {
     /// session only has an auto-derived name or no registry entry exists.
     var userSessionName: String?
 
+    /// The title Claude Code wrote for the conversation, as its session list
+    /// shows it. Nil until it has written one.
+    var sessionTitle: String? = nil
+
+    /// Title for session-title mode: the user's own name first, then Claude
+    /// Code's title, then the project while there is neither.
+    var titledName: String {
+        userSessionName ?? sessionTitle ?? projectName
+    }
+
     var model: String?
     var state: SessionState
     var lastUpdate: Date
