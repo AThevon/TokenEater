@@ -195,7 +195,7 @@ struct ThemesSectionView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Toggle("", isOn: $glowOn)
+                Toggle(String(localized: "settings.glow.title"), isOn: $glowOn)
                     .toggleStyle(.switch)
                     .tint(DS.Palette.accentStudio)
                     .labelsHidden()

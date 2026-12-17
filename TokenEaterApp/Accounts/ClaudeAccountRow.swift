@@ -113,7 +113,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
             }
             Spacer(minLength: DS.Spacing.xs)
             if !record.id.isMain {
-                Toggle("", isOn: $tracking)
+                Toggle(record.name, isOn: $tracking)
                     .toggleStyle(.switch)
                     .labelsHidden()
                     .scaleEffect(0.7)

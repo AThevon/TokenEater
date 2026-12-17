@@ -106,6 +106,8 @@ struct MetricTile: View {
             .dsShadow(isHovered ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovered, accent: color, cornerRadius: DS.Radius.card))
+        .help(String(localized: "dashboard.flip.hint"))
+        .accessibilityHint(Text("dashboard.flip.hint"))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovered = hovering }
         }
@@ -133,7 +135,7 @@ struct MetricTile: View {
                 if hasNumbers {
                     Text("%")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(color.opacity(0.55))
+                        .foregroundStyle(color.opacity(0.8))
                         .baselineOffset(3)
                 }
             }
@@ -311,7 +313,7 @@ struct MetricTile: View {
                 richBackBody(snapshot: snapshot, color: color)
             } else if !insightsLoaded {
                 Spacer(minLength: 0)
-                Text("Loading...")
+                Text(String(localized: "metric.back.loading"))
                     .font(.system(size: 10))
                     .foregroundStyle(DS.Palette.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -331,7 +333,7 @@ struct MetricTile: View {
 
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("TOTAL")
+                Text(String(localized: "metric.back.total"))
                     .font(.system(size: 8, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(DS.Palette.textTertiary)
@@ -342,7 +344,7 @@ struct MetricTile: View {
             }
             if let heaviest = snapshot.heaviestDay {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("PEAK")
+                    Text(String(localized: "metric.back.peak"))
                         .font(.system(size: 8, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(DS.Palette.textTertiary)
@@ -369,7 +371,7 @@ struct MetricTile: View {
         Spacer(minLength: 0)
         if let resetDate {
             VStack(alignment: .leading, spacing: 2) {
-                Text("RESETS")
+                Text(String(localized: "metric.back.resets"))
                     .font(.system(size: 8, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(DS.Palette.textTertiary)
@@ -410,9 +412,9 @@ struct MetricTile: View {
 
     private var windowText: String {
         let hours = Int(windowDuration / 3600)
-        if hours <= 24 { return "\(hours)h rolling" }
+        if hours <= 24 { return String(format: String(localized: "metric.back.rolling.hours"), hours) }
         let days = Int(windowDuration / 86_400)
-        return "\(days)d rolling"
+        return String(format: String(localized: "metric.back.rolling.days"), days)
     }
 
     private func triggerFlip() {

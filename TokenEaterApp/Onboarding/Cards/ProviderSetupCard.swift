@@ -414,6 +414,7 @@ struct ProviderSetupCard: View {
                 .toggleStyle(SwitchToggleStyle(tint: DS.Palette.brandPrimary))
                 .controlSize(.mini)
                 .labelsHidden()
+                .accessibilityLabel(Text(verbatim: provider.displayName))
                 .disabled(isLastTracked)
                 .opacity(isLastTracked ? 0.45 : 1)
                 .help(isLastTracked ? String(localized: "onboarding.provider.lastOne") : "")

@@ -817,6 +817,8 @@ struct MonitoringView: View {
             .dsShadow(heroHover ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: heroHover, accent: accent, cornerRadius: DS.Radius.cardLg))
+        .help(hasBack ? String(localized: "dashboard.flip.hint") : "")
+        .accessibilityHint(hasBack ? Text("dashboard.flip.hint") : Text(verbatim: ""))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { heroHover = hovering }
         }

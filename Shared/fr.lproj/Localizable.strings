@@ -92,7 +92,7 @@
 "pacing.session.label" = "Rythme session";
 "pacing.weekly.label" = "Rythme hebdomadaire";
 "pacing.fable.label" = "Rythme Fable";
-"pacing.cooldown" = "retour à 0%% dans %@";
+"pacing.cooldown" = "de retour dans le rythme dans %@";
 "settings.metrics.pinned" = "Métriques épinglées";
 "settings.metrics.pinned.footer" = "Choisissez les métriques affichées dans la barre de menu.";
 "settings.pacing.display" = "Affichage rythme";
@@ -142,7 +142,7 @@
 "guide.widget.detail" = "Clic droit sur le bureau > **Modifier les widgets** > **TokenEater**";
 
 /* Errors - API */
-"error.notoken" = "Aucun token OAuth trouvé. Installez Claude Code et cliquez sur Connexion.";
+"error.notoken" = "Aucune connexion Claude Code trouvée. Ouvre TokenEater pour la relier.";
 "error.tokenexpired" = "Token OAuth expiré - relancez Claude Code pour le rafraîchir";
 "error.invalidurl" = "URL invalide";
 "error.invalidresponse" = "Réponse invalide du serveur";
@@ -1273,3 +1273,25 @@
 "accounts.mainFolder.note" = "Le changer lit une fois la connexion du nouveau dossier, puis efface les chiffres de l'ancienne.";
 "onboarding.claude.configDir" = "Tu utilises CLAUDE_CONFIG_DIR ? Choisis son dossier";
 "onboarding.claude.configDir.current" = "Dossier : %@ · Modifier";
+
+"settings.notifications.master.off" = "Notifs coupées";
+"update.failed.title" = "La mise à jour a échoué";
+"update.retry" = "Réessayer";
+"update.dismiss" = "Fermer";
+"dashboard.flip.hint" = "Clique pour voir l'autre face";
+"editor.show" = "Afficher";
+"editor.hide" = "Masquer";
+"editor.remove" = "Retirer";
+"metric.back.loading" = "Chargement...";
+"metric.back.total" = "TOTAL";
+"metric.back.peak" = "PIC";
+"metric.back.resets" = "RESET";
+"metric.back.rolling.hours" = "%d h glissantes";
+"metric.back.rolling.days" = "%d j glissants";
+"watcher.state.idle" = "au repos";
+"watcher.state.thinking" = "réfléchit…";
+"watcher.state.executing" = "exécute";
+"watcher.state.waiting" = "attend…";
+"watcher.state.subagent" = "sous-agent";
+"watcher.state.compacting" = "compacte";
+"watcher.state.working" = "travaille…";
