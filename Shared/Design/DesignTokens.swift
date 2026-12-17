@@ -227,6 +227,12 @@ enum DS {
 
 extension View {
     /// Apply a `DS.Shadow` / `DS.Glow` token directly.
+    ///
+    /// On a card, put it on the shape that fills the background, never on the
+    /// card itself: a shadow on a container is drawn for each text, icon and
+    /// bar inside it, one off-screen pass each. macOS composes the active
+    /// window live, so those passes slow the whole desktop down (Mission
+    /// Control, window moves) without showing in the app's own CPU use.
     func dsShadow(_ token: DS.ShadowToken) -> some View {
         self.shadow(color: token.color, radius: token.radius, x: 0, y: token.y)
     }
@@ -238,11 +244,12 @@ extension View {
 
     /// Standard glass surface : `bgElevated` at partial alpha, `.ultraThinMaterial`
     /// underneath for the blur, a soft inner border on top.
-    func dsGlass(radius: CGFloat = DS.Radius.card) -> some View {
+    func dsGlass(radius: CGFloat = DS.Radius.card, shadow: DS.ShadowToken = DS.Shadow.flat) -> some View {
         self
             .background(
                 RoundedRectangle(cornerRadius: radius)
                     .fill(DS.Palette.bgElevated.opacity(0.72))
+                    .dsShadow(shadow)
                     .background(
                         .ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: radius)

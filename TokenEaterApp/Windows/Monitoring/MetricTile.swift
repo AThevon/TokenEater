@@ -94,6 +94,7 @@ struct MetricTile: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: DS.Radius.card)
                         .fill(DS.Palette.bgPanel.opacity(0.92))
+                        .dsShadow(isHovered ? DS.Shadow.lift : DS.Shadow.subtle)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card))
                     RoundedRectangle(cornerRadius: DS.Radius.card)
                         .fill(LinearGradient(colors: [color.opacity(isHovered ? 0.10 : 0.05), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -103,7 +104,6 @@ struct MetricTile: View {
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .stroke(color.opacity(isHovered ? 0.40 : 0.18), lineWidth: 1)
             )
-            .dsShadow(isHovered ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovered, accent: color, cornerRadius: DS.Radius.card))
         .onHover { hovering in

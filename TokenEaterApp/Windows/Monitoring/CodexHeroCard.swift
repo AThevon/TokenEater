@@ -122,6 +122,7 @@ struct CodexHeroCard: View {
                 // shows that gradient directly instead of a costly copy of it.
                 RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                     .fill(DS.Palette.bgElevated.opacity(0.85))
+                    .dsShadow(hovering ? DS.Shadow.lift : DS.Shadow.subtle)
                 RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                     .fill(
                         LinearGradient(
@@ -136,7 +137,6 @@ struct CodexHeroCard: View {
             RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                 .stroke(accent.opacity(hovering ? 0.40 : 0.18), lineWidth: 1)
         )
-        .dsShadow(hovering ? DS.Shadow.lift : DS.Shadow.subtle)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)

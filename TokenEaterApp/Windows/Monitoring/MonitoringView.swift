@@ -800,6 +800,7 @@ struct MonitoringView: View {
                     // 15% the fill lets through shows it directly now.
                     RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                         .fill(DS.Palette.bgElevated.opacity(0.85))
+                        .dsShadow(heroHover ? DS.Shadow.lift : DS.Shadow.subtle)
                     RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                         .fill(
                             LinearGradient(
@@ -814,7 +815,6 @@ struct MonitoringView: View {
                 RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                     .stroke(accent.opacity(heroHover ? 0.40 : 0.18), lineWidth: 1)
             )
-            .dsShadow(heroHover ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: heroHover, accent: accent, cornerRadius: DS.Radius.cardLg))
         .onHover { hovering in
@@ -1203,6 +1203,7 @@ struct MonitoringView: View {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .fill(DS.Palette.bgElevated.opacity(0.85))
+                    .dsShadow(DS.Shadow.subtle)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card))
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .fill(LinearGradient(colors: [tint.opacity(0.06), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -1212,7 +1213,6 @@ struct MonitoringView: View {
             RoundedRectangle(cornerRadius: DS.Radius.card)
                 .stroke(tint.opacity(0.2), lineWidth: 1)
         )
-        .dsShadow(DS.Shadow.subtle)
     }
 
     private func pacingTrack(actual: Double, expected: Double, tint: Color, offDayRanges: [ClosedRange<Double>] = [], nowInOffDay: Bool = false, markerFraction: Double? = nil) -> some View {
@@ -1319,8 +1319,7 @@ struct MonitoringView: View {
         }
         .padding(DS.Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .dsGlass(radius: DS.Radius.card)
-        .dsShadow(DS.Shadow.subtle)
+        .dsGlass(radius: DS.Radius.card, shadow: DS.Shadow.subtle)
     }
 
     // MARK: - Footer pills

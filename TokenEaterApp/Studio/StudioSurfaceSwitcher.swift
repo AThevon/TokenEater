@@ -100,6 +100,7 @@ private struct StudioSurfaceCard: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                         .fill(DS.Palette.bgPanel.opacity(0.92))
+                        .dsShadow(isActive || isHovering ? DS.Shadow.lift : DS.Shadow.subtle)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous))
                     RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                         .fill(LinearGradient(colors: [accent.opacity(washOpacity), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -109,7 +110,6 @@ private struct StudioSurfaceCard: View {
                 RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                     .stroke(accent.opacity(strokeOpacity), lineWidth: 1)
             )
-            .dsShadow(isActive || isHovering ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovering, accent: accent, cornerRadius: DS.Radius.card))
         .help(showsPreview ? "" : surface.hint)
