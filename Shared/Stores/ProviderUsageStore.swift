@@ -233,6 +233,17 @@ final class ProviderUsageStore: ObservableObject {
         fastModeStart = Date()
     }
 
+    /// What the source finds right now, read fresh and silently
+    /// (`UsageSource.authState()`), and published as `auth`. For the
+    /// screens that ask "is it installed, is it signed in" (onboarding):
+    /// it drops no cached login and changes nothing about the refresh.
+    @discardableResult
+    func detectAuthState() -> ProviderAuthState {
+        let state = source.authState()
+        if state != auth { auth = state }
+        return state
+    }
+
     /// True when the caller should force a refresh because the credentials
     /// changed under us.
     func reconcileCredentialsIfChanged() -> Bool {

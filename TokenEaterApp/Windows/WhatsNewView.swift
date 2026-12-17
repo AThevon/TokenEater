@@ -181,7 +181,7 @@ struct WhatsNewView: View {
             }
             .padding(.top, DS.Spacing.xxs)
 
-            ProvidersSectionProviders(showsCodex: false)
+            ProvidersSectionProviders(showsOtherProviders: false)
 
             Text("whatsNew.setup.hint")
                 .font(.system(size: 11))

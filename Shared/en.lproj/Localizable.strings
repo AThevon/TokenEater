@@ -1371,3 +1371,25 @@
 "tile.reason.ahead" = "+%d%% ahead of pace";
 "tile.reason.projected" = "At this pace, %d%% by the reset";
 "tile.reason.nearLimit" = "Close to the limit";
+
+/* Any provider but Claude and Codex: Settings > Providers and onboarding */
+"provider.status.notInstalled" = "%@ isn't on this Mac yet";
+"provider.status.signedOut" = "Not signed in yet";
+"provider.status.untrackable" = "This login has no usage limits to track";
+"provider.status.expired" = "Login expired";
+"provider.status.expired.hint" = "Login expired. Run %@ to renew it, then check again.";
+"provider.status.connected" = "Signed in";
+"provider.status.validUntil" = "Token valid until %@";
+"settings.providers.signIn.hint" = "Sign in from a terminal, then check the connection:";
+"settings.providers.supports" = "Supports: %@";
+"settings.providers.installHelp" = "How to install %@";
+"settings.providers.custom.title" = "Add your own source";
+"settings.providers.custom.subtitle" = "Track any other tool: a script of yours fills a small file, TokenEater reads it.";
+"coverage.subtitle.many" = "Every provider is monitored the same way. They do not carry the same features.";
+"onboarding.providers.rule.many" = "at least one, any of them works on its own";
+"onboarding.provider.generic.source" = "LOCAL LOGIN";
+"onboarding.provider.generic.signin.scene" = "Run this in a terminal to sign in, then re-detect.";
+"onboarding.provider.generic.untrackable.scene" = "This login has no usage limits. Sign in with an account that has some, then re-detect.";
+"onboarding.provider.generic.notfound.step1" = "install %@ on this Mac";
+"onboarding.provider.generic.notfound.step2" = "sign in once: run %@";
+"onboarding.provider.generic.notfound.step3" = "come back, hit re-detect";

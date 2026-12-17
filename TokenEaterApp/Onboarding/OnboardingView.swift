@@ -47,12 +47,18 @@ struct OnboardingView: View {
     /// gave Claude two cards to OpenAI's one before a word had been read.
     private var cardsGrid: some View {
         VStack(spacing: 12) {
-            groupLabel("onboarding.providers.heading", aside: "onboarding.providers.rule")
+            groupLabel("onboarding.providers.heading", aside: providersRule)
 
+            // One card per provider the registry knows, Claude first: the
+            // two of today side by side as they always were, three in a
+            // row, then rows (`OnboardingViewModel.setupRows`).
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    ProviderSetupCard(provider: .claude, viewModel: viewModel)
-                    ProviderSetupCard(provider: .codex, viewModel: viewModel)
+                ForEach(Array(OnboardingViewModel.setupRows(ProviderRegistry.ids).enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.element) { index, provider in
+                            ProviderSetupCard(provider: provider, index: index, viewModel: viewModel)
+                        }
+                    }
                 }
             }
 
@@ -67,6 +73,11 @@ struct OnboardingView: View {
             }
             .frame(maxHeight: .infinity)
         }
+    }
+
+    /// "Either works on its own" speaks of two.
+    private var providersRule: LocalizedStringResource {
+        ProviderRegistry.ids.count > 2 ? "onboarding.providers.rule.many" : "onboarding.providers.rule"
     }
 
     private func groupLabel(_ key: LocalizedStringResource, aside: LocalizedStringResource?) -> some View {

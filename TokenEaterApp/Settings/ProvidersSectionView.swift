@@ -11,10 +11,10 @@ import SwiftUI
 /// the what's-new step, which already explains itself above them and may
 /// only need Claude's card.
 struct ProvidersSectionProviders: View {
-    var showsCodex: Bool = true
+    var showsOtherProviders: Bool = true
 
     var body: some View {
-        ProvidersSectionView(showsCoverage: false, showsCodex: showsCodex, isSettingsPage: false)
+        ProvidersSectionView(showsCoverage: false, showsOtherProviders: showsOtherProviders, isSettingsPage: false)
     }
 }
 
@@ -22,26 +22,27 @@ struct ProvidersSectionView: View {
     /// Settings shows the matrix under the cards; the what's-new step has its
     /// own pane for it and would be repeating itself.
     var showsCoverage: Bool = true
-    /// The 6.1 what's-new step is about Claude accounts; Codex's card there
-    /// would be a second subject on a screen that has one.
-    var showsCodex: Bool = true
+    /// The 6.1 what's-new step is about Claude accounts; the other
+    /// providers' cards there would be a second subject on a screen that
+    /// has one.
+    var showsOtherProviders: Bool = true
+    /// Off until the custom source's guided screen exists (see the slot at
+    /// the end of the provider list).
+    static let offersCustomSource = false
     /// The Settings page: the title, subtitle and margins every other
     /// settings page has, so switching tabs no longer makes the page jump.
     var isSettingsPage: Bool = true
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
     @State private var isRedetecting = false
     @State private var claudeMessage: String?
     @State private var claudeSucceeded = false
-    @State private var isTestingCodex = false
-    @State private var codexResult: ConnectionTestResult?
     @State private var isResettingClaude = false
-    @State private var isResettingCodex = false
     @State private var showsAddAccount = false
 
     var body: some View {
@@ -70,7 +71,7 @@ struct ProvidersSectionView: View {
                 } footer: {
                     claudeAccountsFooter
                 }
-                resultLine(claudeMessage, success: claudeSucceeded)
+                ProviderResultLine(message: claudeMessage, success: claudeSucceeded)
                 if usageStore.errorState == .rateLimited, !tracksSeveralAccounts {
                     Label {
                         Text("error.banner.apiunavailable.settings").font(.system(size: 11))
@@ -81,21 +82,28 @@ struct ProvidersSectionView: View {
                     .padding(.horizontal, DS.Spacing.xs)
                 }
 
-                if showsCodex {
-                    ProviderCard(
-                        provider: .codex,
-                        name: "Codex",
-                        isEnabled: settingsStore.codexEnabled,
-                        isLive: settingsStore.codexEnabled
-                            && codexStore.authState.isTrackable
-                            && !codexStore.authState.isExpired(),
-                        status: codexStore.connectionStatus,
-                        lockedReason: lockedReason(for: .codex),
-                        enabled: $settingsStore.codexEnabled
-                    ) {
-                        codexActions
+                if showsOtherProviders {
+                    // Every provider but Claude, in registry order, each on
+                    // the card its own store and descriptor fill in.
+                    ForEach(ProviderRegistry.others) { descriptor in
+                        if let store = providersStore.store(for: descriptor.id) {
+                            ProviderStoreCard(
+                                store: store,
+                                lockedReason: lockedReason(for: descriptor.id),
+                                showsSupport: showsCoverage
+                            )
+                        }
                     }
-                    resultLine(codexResult?.message, success: codexResult?.success ?? false)
+
+                    // The way in for a tool TokenEater has no source for:
+                    // the user's own script fills a file, the app reads it.
+                    // The row is drawn but held back until the guided
+                    // screen behind it exists (the custom source step), so
+                    // that step only has to switch it on and give it its
+                    // sheet, at the end of the list where it belongs.
+                    if Self.offersCustomSource {
+                        AddCustomSourceRow {}
+                    }
                 }
 
                 // App-level, not provider-level: it reports on the whole
@@ -110,7 +118,7 @@ struct ProvidersSectionView: View {
 
             if showsCoverage {
                 VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    Text("coverage.subtitle")
+                    Text(coverageSubtitle)
                         .font(.system(size: 12))
                         .foregroundStyle(DS.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -205,14 +213,6 @@ struct ProvidersSectionView: View {
         }
     }
 
-    @ViewBuilder
-    private var codexActions: some View {
-        HStack(spacing: 6) {
-            resetButton(isRunning: isResettingCodex, action: resetCodex)
-            checkButton(isRunning: isTestingCodex, action: testCodex)
-        }
-    }
-
     private func resetButton(isRunning: Bool, action: @escaping () -> Void) -> some View {
         providerResetButton(isRunning: isRunning, action: action)
     }
@@ -221,20 +221,12 @@ struct ProvidersSectionView: View {
         providerCheckButton(isRunning: isRunning, action: action)
     }
 
-    /// Results sit under the card rather than inside it, so a card never
-    /// changes height just because you pressed its button.
-    @ViewBuilder
-    private func resultLine(_ message: String?, success: Bool) -> some View {
-        if let message {
-            Text(message)
-                .font(.system(size: 11))
-                .foregroundStyle(success ? .green : .orange)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, DS.Spacing.xs)
-        }
-    }
-
     // MARK: - State
+
+    /// "Both providers" stops being true at three.
+    private var coverageSubtitle: LocalizedStringKey {
+        ProviderRegistry.ids.count > 2 ? "coverage.subtitle.many" : "coverage.subtitle"
+    }
 
     /// The last provider on cannot be turned off: with none left there is
     /// nothing to show. The switch is disabled rather than hidden, so the
@@ -319,31 +311,6 @@ struct ProvidersSectionView: View {
             usageStore.proxyConfig = settingsStore.proxyConfig
             usageStore.reloadConfig(thresholds: themeStore.thresholds)
             themeStore.syncToSharedFile()
-        }
-    }
-
-    private func resetCodex() {
-        isResettingCodex = true
-        codexResult = nil
-        Task {
-            let result = await codexStore.resetConnection(thresholds: themeStore.thresholds)
-            isResettingCodex = false
-            codexResult = result.success
-                ? ConnectionTestResult(
-                    success: true,
-                    message: String(localized: "settings.providers.reset.done")
-                )
-                : result
-        }
-    }
-
-    private func testCodex() {
-        isTestingCodex = true
-        codexResult = nil
-        Task {
-            codexStore.handleAuthChange()
-            codexResult = await codexStore.testConnection()
-            isTestingCodex = false
         }
     }
 }
