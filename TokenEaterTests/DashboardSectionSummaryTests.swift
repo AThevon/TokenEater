@@ -4,12 +4,27 @@ import Foundation
 @Suite("All dashboard rows")
 struct DashboardSectionSummaryTests {
 
-    private func window(_ kind: CodexWindowKind, pct: Int, duration: TimeInterval, resetIn: TimeInterval, pace: Double?) -> CodexWindowSnapshot {
-        CodexWindowSnapshot(
-            kind: kind, pct: pct, utilization: Double(pct),
-            resetDate: Date().addingTimeInterval(resetIn), windowDuration: duration,
-            isIdle: false, relativeReset: "\(Int(resetIn / 3600))h", absoluteReset: "",
-            pacing: pace.map { PacingResult(delta: $0, expectedUsage: 40, actualUsage: 40 + $0, zone: .onTrack, message: "", resetDate: nil) }
+    private let now = Date()
+
+    private func window(_ id: String, pct: Double, duration: TimeInterval, resetIn: TimeInterval, title: String? = nil) -> ProviderWindow {
+        ProviderWindow(id: id, title: title, usedPercent: pct, resetsAt: now.addingTimeInterval(resetIn), duration: duration)
+    }
+
+    /// The row of Codex over these windows, built the way the dashboard
+    /// builds it from Codex's store.
+    private func codexRow(
+        _ windows: [ProviderWindow],
+        lastNumbersDate: Date? = nil,
+        hasProblem: Bool = false
+    ) -> DashboardSectionSummary {
+        let snapshots = ProviderWindowResolver.windows(windows, now: now)
+        return DashboardSectionSummary.provider(
+            ProviderRegistry.codex,
+            windows: snapshots,
+            resolve: { ref in ref.map { $0.pick(from: snapshots) } ?? snapshots.first },
+            lastNumbersDate: lastNumbersDate,
+            hasNumbers: true,
+            hasProblem: hasProblem
         )
     }
 
@@ -24,34 +39,46 @@ struct DashboardSectionSummaryTests {
     }
 
     @Test("A Codex row takes the session, the week and the week's pace")
-    func codexRow() {
-        let summary = DashboardSectionSummary.codex(
-            windows: [
-                window(.weekly, pct: 55, duration: 7 * 86_400, resetIn: 3 * 86_400, pace: -2),
-                window(.session, pct: 38, duration: 5 * 3600, resetIn: 2 * 3600, pace: -10),
-            ],
-            lastNumbersDate: nil, hasNumbers: true, hasProblem: false
+    func codexRow() throws {
+        let summary = codexRow([
+            window("weekly", pct: 55, duration: 7 * 86_400, resetIn: 3 * 86_400),
+            window("session", pct: 38, duration: 5 * 3600, resetIn: 2 * 3600),
+        ])
+        #expect(summary.cells.map(\.label) == [
+            String(localized: "dashboard.row.session"),
+            String(localized: "metric.weekly"),
+        ])
+        #expect(summary.cells.map(\.window?.pct) == [38, 55])
+        // The week's pace, not the session's.
+        let weekly = ProviderWindowResolver.snapshot(
+            for: window("weekly", pct: 55, duration: 7 * 86_400, resetIn: 3 * 86_400), now: now
         )
-        #expect(summary.session?.pct == 38)
-        #expect(summary.weekly?.pct == 55)
-        #expect(summary.pace?.delta == -2)
+        #expect(summary.pace != nil)
+        #expect(summary.pace?.delta == weekly.pacing?.delta)
         // The countdown is the window that resets first.
         #expect(summary.nextReset?.pct == 38)
     }
 
-    @Test("Kept numbers have no pace, a weekly-only plan falls back to its week")
+    @Test("Kept numbers have no pace, a weekly-only plan keeps its empty session cell and falls back to its week")
     func staleAndWeeklyOnly() {
-        let weekly = window(.weekly, pct: 70, duration: 7 * 86_400, resetIn: 86_400, pace: 5)
-        let stale = DashboardSectionSummary.codex(
-            windows: [weekly], lastNumbersDate: Date(), hasNumbers: true, hasProblem: true
-        )
+        let weekly = window("weekly", pct: 70, duration: 7 * 86_400, resetIn: 86_400)
+        let stale = codexRow([weekly], lastNumbersDate: Date(), hasProblem: true)
         #expect(stale.pace == nil)
         #expect(stale.hasProblem)
-        let live = DashboardSectionSummary.codex(
-            windows: [weekly], lastNumbersDate: nil, hasNumbers: true, hasProblem: false
-        )
-        #expect(live.session == nil)
+        let live = codexRow([weekly])
+        #expect(live.cells.count == 2)
+        #expect(live.cells[0].window == nil)
+        #expect(live.cells[0].label == String(localized: "dashboard.row.session"))
         #expect(live.nextReset?.pct == 70)
-        #expect(live.pace?.delta == 5)
+        #expect(live.pace != nil)
+    }
+
+    @Test("A Codex 30-day window stays out of the row, as it always has")
+    func codexOtherWindow() {
+        let summary = codexRow([
+            window("session", pct: 10, duration: 5 * 3600, resetIn: 3600),
+            window("monthly", pct: 90, duration: 30 * 86_400, resetIn: 10 * 86_400),
+        ])
+        #expect(summary.cells.map(\.window?.pct) == [10, nil])
     }
 }
