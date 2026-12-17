@@ -54,7 +54,7 @@ struct CodexUsageWidgetView: View {
                 } else if credits.hasCredits == true {
                     Text(credits.unlimited == true
                          ? String(localized: "codex.credits.unlimited")
-                         : String(format: String(localized: "codex.credits.balance"), credits.balance ?? "—"))
+                         : String(format: String(localized: "codex.credits.balance"), credits.displayBalance() ?? "-"))
                         .font(WidgetTokens.micro)
                         .foregroundStyle(.secondary)
                 }

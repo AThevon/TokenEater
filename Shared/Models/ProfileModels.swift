@@ -119,17 +119,6 @@ enum PlanType: String, Codable {
         }
     }
 
-    var badgeColor: Color {
-        switch self {
-        case .max: return .purple
-        case .ultra: return .pink
-        case .pro: return .blue
-        case .team: return .teal
-        case .enterprise: return .orange
-        case .free: return .gray
-        case .unknown: return .clear
-        }
-    }
 
     /// Whether the plan is known to come without the 5-hour session window.
     /// Only a fallback for before any usage has landed: once it has, whether

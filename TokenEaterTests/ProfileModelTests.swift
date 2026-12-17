@@ -116,17 +116,6 @@ struct ProfileModelTests {
         #expect(PlanType.unknown.displayLabel == "")
     }
 
-    // MARK: - badgeColor
-
-    @Test("badgeColor returns correct colors for all plan types")
-    func badgeColors() {
-        #expect(PlanType.max.badgeColor == .purple)
-        #expect(PlanType.pro.badgeColor == .blue)
-        #expect(PlanType.team.badgeColor == .teal)
-        #expect(PlanType.enterprise.badgeColor == .orange)
-        #expect(PlanType.free.badgeColor == .gray)
-        #expect(PlanType.unknown.badgeColor == .clear)
-    }
 
     // MARK: - formattedRateLimitTier
 

@@ -305,7 +305,7 @@ struct PopoverSectionView: View {
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .tint(DS.Palette.brandPrimary)
+            .tint(DS.Palette.accentStudio)
             .help(String(localized: "popover.editor.providerSwitch.hint"))
         }
     }
@@ -447,13 +447,13 @@ private struct TemplateCard: View {
 
     private var fill: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.16) }
-        if hovering { return Color.blue.opacity(0.12) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.12) }
         return Color.white.opacity(0.03)
     }
 
     private var stroke: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.6) }
-        if hovering { return Color.blue.opacity(0.5) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.5) }
         return Color.white.opacity(0.07)
     }
 
@@ -564,7 +564,7 @@ private struct TemplateSchematic: View {
                 HStack(spacing: 3) {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, element in
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(highlighted ? Color.blue.opacity(0.55) : Color.white.opacity(0.22))
+                            .fill(highlighted ? DS.Palette.accentStudio.opacity(0.55) : Color.white.opacity(0.22))
                             .frame(maxWidth: .infinity)
                             .frame(height: schematicHeight(for: element.style))
                     }
@@ -906,7 +906,7 @@ private struct ElementRow: View {
                 Button(action: onToggleHidden) {
                     Image(systemName: element.isHidden ? "eye.slash.fill" : "eye.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(element.isHidden ? .white.opacity(0.35) : .blue)
+                        .foregroundStyle(element.isHidden ? .white.opacity(0.35) : DS.Palette.accentStudio)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
@@ -974,13 +974,13 @@ private struct ElementRow: View {
     }
 
     private var rowFill: Color {
-        if isDragging { return Color.blue.opacity(0.12) }
-        if isSelected { return Color.blue.opacity(0.08) }
+        if isDragging { return DS.Palette.accentStudio.opacity(0.12) }
+        if isSelected { return DS.Palette.accentStudio.opacity(0.08) }
         return element.isHidden ? Color.white.opacity(0.015) : Color.white.opacity(0.04)
     }
 
     private var rowStroke: Color {
-        if isDragging || isSelected { return Color.blue.opacity(0.6) }
+        if isDragging || isSelected { return DS.Palette.accentStudio.opacity(0.6) }
         return element.isHidden ? Color.white.opacity(0.04) : Color.white.opacity(0.08)
     }
 
@@ -1022,7 +1022,7 @@ private struct ElementRow: View {
                         .frame(width: 24, height: 20)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(active ? Color.blue.opacity(0.35) : Color.clear)
+                                .fill(active ? DS.Palette.accentStudio.opacity(0.35) : Color.clear)
                         )
                         .contentShape(Rectangle())
                 }
@@ -1061,7 +1061,7 @@ private struct ElementRow: View {
                 .frame(width: 24, height: 20)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(active ? Color.blue.opacity(0.35) : Color.clear)
+                        .fill(active ? DS.Palette.accentStudio.opacity(0.35) : Color.clear)
                 )
                 .contentShape(Rectangle())
         }
@@ -1079,7 +1079,7 @@ private struct ElementRow: View {
                 .frame(width: 24, height: 20)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(element.options.showReset ? Color.blue.opacity(0.35) : Color.white.opacity(0.05))
+                        .fill(element.options.showReset ? DS.Palette.accentStudio.opacity(0.35) : Color.white.opacity(0.05))
                 )
                 .contentShape(Rectangle())
         }

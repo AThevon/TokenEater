@@ -1065,6 +1065,7 @@
 "mode.caption.hiding" = "%@ only. %lld features are hidden in this mode.";
 "mode.caption.one" = "%@ only. One feature is hidden in this mode.";
 "sidebar.providers" = "Providers";
+"sidebar.providers.subtitle" = "Who TokenEater watches, and what each one brings.";
 
 // MARK: - What's new
 "whatsNew.skip" = "Skip";

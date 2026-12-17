@@ -11,7 +11,6 @@ struct MainAppView: View {
     @State private var selectedSpace: AppSpace = .monitoring
     @State private var selectedSettingsSection: SettingsSection = .general
     @State private var selectedStudioSection: StudioSection = .popover
-    @State private var powerHovering = false
     @State private var showWhatsNew = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -73,8 +72,12 @@ struct MainAppView: View {
                     HistoryView(store: historyStore)
                 case .studio:
                     StudioRootView(selection: $selectedStudioSection)
+                        // A selection takes the module's accent, system
+                        // switches and sliders included (MASTER.md 7.1).
+                        .tint(DS.Palette.accentStudio)
                 case .settings:
                     SettingsRootView(selection: $selectedSettingsSection)
+                        .tint(DS.Palette.accentSettings)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -189,41 +192,12 @@ struct MainAppView: View {
             // screens it changed nothing on, which reads as a broken
             // control rather than as a global one (#267).
             if displayedSpace == .monitoring || displayedSpace == .history {
-                ProviderModeSwitcher(size: switcher)
+                ProviderModeSwitcher(
+                    size: switcher,
+                    accent: displayedSpace == .monitoring ? DS.Palette.accentStats : DS.Palette.accentHistory
+                )
                     .fixedSize()
                     .padding(.trailing, DS.Spacing.xs)
-            }
-
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(powerHovering ? DS.Palette.semanticError : DS.Palette.textTertiary)
-                    .frame(width: 28, height: 28)
-                    .background(
-                        Circle()
-                            .fill(powerHovering
-                                  ? DS.Palette.semanticError.opacity(0.18)
-                                  : DS.Palette.glassFill)
-                            .overlay(
-                                Circle().stroke(
-                                    powerHovering
-                                        ? DS.Palette.semanticError.opacity(0.55)
-                                        : DS.Palette.glassBorderLo,
-                                    lineWidth: 1
-                                )
-                            )
-                    )
-                    .shadow(color: powerHovering ? DS.Palette.semanticError.opacity(0.55) : .clear,
-                            radius: powerHovering ? 8 : 0)
-                    .scaleEffect(powerHovering && !reduceMotion ? 1.05 : 1.0)
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "menubar.quit"))
-            .padding(.trailing, DS.Spacing.xs)
-            .onHover { hovering in
-                withAnimation(DS.Motion.springSnap) { powerHovering = hovering }
             }
         }
     }

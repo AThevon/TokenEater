@@ -1065,6 +1065,7 @@
 "mode.caption.hiding" = "%@ seul. %lld fonctionnalités sont masquées dans ce mode.";
 "mode.caption.one" = "%@ seul. Une fonctionnalité est masquée dans ce mode.";
 "sidebar.providers" = "Fournisseurs";
+"sidebar.providers.subtitle" = "Ce que TokenEater suit, et ce que chacun apporte.";
 
 // MARK: - What's new
 "whatsNew.skip" = "Passer";
