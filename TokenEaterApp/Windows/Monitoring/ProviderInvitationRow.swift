@@ -42,8 +42,11 @@ struct ProviderInvitationRow: View {
 
     /// A login that cannot be tracked, or one that has expired, is not an
     /// invitation: turning tracking on would only produce an error.
+    /// A custom source is never invited: the user added it, so one that is
+    /// off was switched off on purpose.
     private var shouldShow: Bool {
         !isDismissed
+            && !store.descriptor.isCustomSource
             && !settingsStore.isProviderEnabled(provider)
             && store.auth.isTrackable
             && !store.auth.isExpired()
