@@ -400,12 +400,14 @@ struct HistoryView: View {
                        total: store.buckets.reduce(0) { $0 + $1.totalActive },
                        color: DS.Palette.accentHistory,
                        isPresent: true)
-            ForEach(store.availableFamilies, id: \.self) { family in
+            // A family with nothing in the range is left out rather than
+            // drawn as a dimmed "0" next to the others.
+            ForEach(store.availableFamilies.filter { store.activeFamilies.contains($0) || store.filter == .family($0) }, id: \.self) { family in
                 filterChip(
                     filter: .family(family),
                     label: family.displayName,
                     total: store.familyTotals[family] ?? 0,
-                    color: chipColor(for: family),
+                    color: legendColor(for: family),
                     isPresent: store.activeFamilies.contains(family)
                 )
             }
@@ -628,12 +630,12 @@ struct HistoryView: View {
         .chartForegroundStyleScale(domain: visibleKinds.map { $0.displayName },
                                    range: visibleKinds.map { gradient(for: $0) })
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisValueLabel {
                     if let intValue = value.as(Int.self) {
                         Text(TokenFormatter.compact(intValue))
-                            .font(.system(size: 9))
-                            .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
+                            .font(.system(size: 10))
+                            .foregroundStyle(DS.Palette.textTertiary)
                             .monospacedDigit()
                     }
                 }
@@ -645,8 +647,8 @@ struct HistoryView: View {
             AxisMarks(values: .automatic(desiredCount: 7)) { _ in
                 AxisValueLabel(format: store.range.isHourly ? .dateTime.hour() : .dateTime.month(.abbreviated).day(),
                                centered: true)
-                    .font(.system(size: 9))
-                    .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
+                    .font(.system(size: 10))
+                    .foregroundStyle(DS.Palette.textTertiary)
             }
         }
         .chartLegend(.hidden)
@@ -957,7 +959,7 @@ struct HistoryView: View {
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                     AxisValueLabel {
                         if let intValue = value.as(Int.self) {
                             Text("\(intValue)")
@@ -1396,6 +1398,17 @@ struct HistoryView: View {
         case .haiku:    return Color(hex: "#4FB7B0")
         default:        return chipColor(for: kind.family)
         }
+    }
+
+    /// The chip is the chart's only key, so it wears the colour of the
+    /// family's bars: the version that weighs most in the range.
+    private func legendColor(for family: ModelFamily) -> Color {
+        var totals: [ModelKind: Int] = [:]
+        for bucket in store.buckets {
+            for (kind, tokens) in bucket.tokensByModel where kind.family == family { totals[kind, default: 0] += tokens }
+        }
+        guard let top = totals.max(by: { $0.value < $1.value })?.key else { return chipColor(for: family) }
+        return gradient(for: top)
     }
 
     private func chipColor(for family: ModelFamily) -> Color {

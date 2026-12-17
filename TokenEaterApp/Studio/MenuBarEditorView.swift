@@ -373,7 +373,7 @@ private struct MenuBarTemplateCard: View {
                         Image(systemName: "person.fill").font(.system(size: 7)).foregroundStyle(.white.opacity(0.4))
                     }
                     Text(name).font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(1)
+                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                 }
             }
             .padding(8)
@@ -796,11 +796,15 @@ private struct MenuBarSegmentRow: View {
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: segment.isHidden ? "editor.show" : "editor.hide"))
+                .accessibilityLabel(Text(segment.isHidden ? "editor.show" : "editor.hide"))
                 Button(action: onDelete) {
                     Image(systemName: "trash").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4)).frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "editor.remove"))
+                .accessibilityLabel(Text("editor.remove"))
             }
 
             HStack(spacing: 8) {

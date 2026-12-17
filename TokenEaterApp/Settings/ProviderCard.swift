@@ -113,7 +113,7 @@ struct ProviderCard<Action: View, Footer: View>: View {
 
             Spacer(minLength: DS.Spacing.xs)
 
-            Toggle("", isOn: $enabled)
+            Toggle(name, isOn: $enabled)
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .scaleEffect(0.8)

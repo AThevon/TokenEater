@@ -45,7 +45,7 @@ struct DisplaySectionView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                Toggle("", isOn: $settingsStore.display.showMenuBarAccountRings)
+                Toggle(String(localized: "menuBar.editor.accounts.ring"), isOn: $settingsStore.display.showMenuBarAccountRings)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .tint(.blue)

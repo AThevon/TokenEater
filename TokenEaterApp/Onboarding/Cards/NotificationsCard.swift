@@ -145,6 +145,7 @@ struct NotificationsCard: View {
             .toggleStyle(SwitchToggleStyle(tint: accent))
             .controlSize(.mini)
             .labelsHidden()
+            .accessibilityLabel(Text("sidebar.notifications"))
 
         case .authorized:
             Button {

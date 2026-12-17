@@ -470,7 +470,9 @@ private struct TemplateCard: View {
                     Text(name)
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65))
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .padding(8)
@@ -909,6 +911,8 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: element.isHidden ? "editor.show" : "editor.hide"))
+                .accessibilityLabel(Text(element.isHidden ? "editor.show" : "editor.hide"))
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
 
@@ -920,6 +924,8 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "editor.remove"))
+                .accessibilityLabel(Text("editor.remove"))
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
             }

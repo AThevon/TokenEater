@@ -817,6 +817,8 @@ struct MonitoringView: View {
             )
         }
         .buttonStyle(CardPressStyle(isHovered: heroHover, accent: accent, cornerRadius: DS.Radius.cardLg))
+        .help(hasBack ? String(localized: "dashboard.flip.hint") : "")
+        .accessibilityHint(hasBack ? Text("dashboard.flip.hint") : Text(verbatim: ""))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { heroHover = hovering }
         }
@@ -891,9 +893,11 @@ struct MonitoringView: View {
                     .foregroundStyle(DS.Palette.textSecondary)
                 Spacer(minLength: 0)
                 if let pacing {
-                    Text(String(format: "%+.1f%%", pacing.delta))
+                    // Same number and colour as the pacing card: the zone's,
+                    // never orange over an "on track" one.
+                    Text("\(pacing.delta >= 0 ? "+" : "")\(Int(pacing.delta))%")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(pacing.delta > 0 ? DS.Palette.semanticWarning : DS.Palette.brandPrimary)
+                        .foregroundStyle(themeStore.current.pacingColor(for: pacing.zone))
                         .monospacedDigit()
                 }
             }
@@ -902,7 +906,7 @@ struct MonitoringView: View {
                 HeroPacingGraph(
                     actualUsage: pacing.actualUsage,
                     expectedUsage: pacing.expectedUsage,
-                    deltaColor: pacing.delta > 0 ? DS.Palette.semanticWarning : DS.Palette.brandPrimary,
+                    deltaColor: themeStore.current.pacingColor(for: pacing.zone),
                     trajectoryColor: gaugeColor,
                     trajectory: window == .session
                         ? PacingSampleBuffer.trajectory(
@@ -1259,7 +1263,7 @@ struct MonitoringView: View {
         // 0 %. Show the amount actually spent instead: neutral while nothing is
         // spent, in the warning colour once something is.
         let uncapped = extra.isUncapped
-        let spent = CurrencyFormatter.formatMinorUnits(used, currencyCode: currency, locale: Locale(identifier: "en_US"))
+        let spent = CurrencyFormatter.formatMinorUnits(used, currencyCode: currency, locale: .current)
         // Grey while these are the last numbers of a login that no longer
         // answers: a frozen amount carries no risk colour.
         let tint: Color = usageStore.lastNumbersDate != nil ? DS.Palette.textTertiary : uncapped
@@ -1292,13 +1296,13 @@ struct MonitoringView: View {
                 }
                 .frame(height: 6)
                 HStack(spacing: DS.Spacing.xs) {
-                    Text(CurrencyFormatter.formatMinorUnits(used, currencyCode: currency, locale: Locale(identifier: "en_US")))
+                    Text(CurrencyFormatter.formatMinorUnits(used, currencyCode: currency, locale: .current))
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.textSecondary)
                     Text(String(localized: "dashboard.extra.separator"))
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.textTertiary)
-                    Text(CurrencyFormatter.formatMinorUnits(limit, currencyCode: currency, locale: Locale(identifier: "en_US")))
+                    Text(CurrencyFormatter.formatMinorUnits(limit, currencyCode: currency, locale: .current))
                         .font(DS.Typography.label)
                         .foregroundStyle(DS.Palette.textSecondary)
                     Spacer()

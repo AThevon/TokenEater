@@ -17,7 +17,7 @@
 "dashboard.extra.uncapped" = "Dépensé ce mois-ci · aucune limite mensuelle";
 "metric.extraCredits" = "Crédits sup.";
 "metric.sessionReset" = "Compte à rebours de session";
-"settings.pacing.style" = "Style du pacing";
+"settings.pacing.style" = "Style du rythme";
 "settings.group.session" = "Session (5h)";
 "settings.group.weekly" = "Weekly";
 "metric.weekly" = "Hebdo";
@@ -37,33 +37,33 @@
 "widget.updated" = "Maj %@";
 "widget.refresh.interval" = "15 min";
 "widget.refresh.button" = "Rafraîchir";
-"widget.description.usage" = "Affiche votre consommation Claude en temps réel";
-"widget.description.pacing" = "Votre rythme de consommation Claude";
+"widget.description.usage" = "Affiche ta consommation Claude en temps réel";
+"widget.description.pacing" = "Ton rythme de consommation Claude";
 "widget.title.sessionRing" = "Session Ring";
-"widget.description.sessionRing" = "Grosse jauge en anneau pour votre fenêtre 5h, en Smart Color, ou pour votre semaine sur les offres qui n'en ont pas";
-"widget.title.pacingGraph" = "Graphique de pacing";
-"widget.description.pacingGraph" = "Voyez votre rythme face à la trajectoire idéale en un coup d'œil";
+"widget.description.sessionRing" = "Grosse jauge en anneau pour ta fenêtre 5h, en Smart Color, ou pour ta semaine sur les offres qui n'en ont pas";
+"widget.title.pacingGraph" = "Graphique de rythme";
+"widget.description.pacingGraph" = "Vois ton rythme face à la trajectoire idéale en un coup d'œil";
 "widget.title.historySparkline" = "Historique tokens";
 "widget.description.historySparkline" = "Tokens Claude + Codex des 7 derniers jours";
 "widget.title.usage" = "Claude";
-"widget.title.pacingGlance" = "Coup d'œil pacing";
+"widget.title.pacingGlance" = "Rythme en bref";
 "widget.pacing.title" = "Rythme hebdo";
 "widget.pacing.session" = "Rythme session";
 "widget.pacing.weekly" = "Rythme hebdo";
 "widget.extra" = "Crédits sup.";
 "widget.title.extraCredits" = "Crédits supplémentaires";
-"widget.description.extraCredits" = "Suivez votre pool de crédits supplémentaires payants : dépenses, limite mensuelle et pourcentage utilisé";
+"widget.description.extraCredits" = "Suis ton pool de crédits supplémentaires payants : dépenses, limite mensuelle et pourcentage utilisé";
 "widget.extra.disabled" = "Crédits supplémentaires non activés";
 "widget.history.title" = "Historique";
 "widget.history.last7days" = "7 derniers jours";
 "widget.history.total" = "Total";
 "widget.history.vsYesterday" = "vs hier";
-"widget.history.stale" = "Ouvrez l'app pour rafraîchir";
+"widget.history.stale" = "Ouvre l'app pour rafraîchir";
 "widget.history.empty.title" = "Pas encore d'historique";
-"widget.history.empty.body" = "Ouvrez TokenEater pour qu'il indexe vos sessions";
+"widget.history.empty.body" = "Ouvre TokenEater pour qu'il indexe tes sessions";
 
 /* Settings */
-"settings.subtitle" = "Surveillez votre consommation Claude";
+"settings.subtitle" = "Surveille ta consommation Claude";
 "settings.test" = "Tester";
 "settings.refresh" = "Rafraîchir";
 "settings.refresh.title" = "Rafraîchissement";
@@ -71,30 +71,30 @@
 "settings.refresh.warning" = "En dessous de 5 min, risque d'erreurs 429 (rate limit API)";
 "settings.guide" = "Guide";
 "settings.testing" = "Test en cours...";
-"settings.clickbehavior" = "Clic barre de menu";
+"settings.clickbehavior" = "Clic barre des menus";
 "settings.clickbehavior.popover" = "Aperçu rapide";
 "settings.clickbehavior.dashboard" = "Dashboard";
-"settings.menubar.toggle" = "Afficher dans la barre de menu";
+"settings.menubar.toggle" = "Afficher dans la barre des menus";
 "settings.menubar.preview" = "Aperçu en direct";
 "settings.group.chrome" = "Chrome";
 "settings.group.chrome.hint" = "Style et forme de la barre.";
 "settings.group.pin" = "À épingler";
 "settings.group.pin.hint" = "Clique sur une puce pour épingler une métrique. Les puces actives ouvrent leurs options en place.";
 "settings.group.colors" = "Couleurs";
-"settings.group.colors.hint" = "Couleur du texte. Smart Color (dans Themes) reprend la main sur le countdown quand il est activé.";
+"settings.group.colors.hint" = "Couleur du texte. Smart Color (dans Thèmes) reprend la main sur le compte à rebours quand il est activé.";
 "settings.metric.format" = "Format";
 "settings.theme.color.custom" = "Personnalisé";
 "settings.theme.color.mono" = "Monochrome";
-"settings.menubar.title" = "Barre de menu";
+"settings.menubar.title" = "Barre des menus";
 "settings.tab.connection" = "Connexion";
 "settings.tab.display" = "Affichage";
 "settings.session.reset" = "Afficher le compte à rebours";
 "pacing.session.label" = "Rythme session";
 "pacing.weekly.label" = "Rythme hebdomadaire";
 "pacing.fable.label" = "Rythme Fable";
-"pacing.cooldown" = "retour à 0%% dans %@";
+"pacing.cooldown" = "de retour dans le rythme dans %@";
 "settings.metrics.pinned" = "Métriques épinglées";
-"settings.metrics.pinned.footer" = "Choisissez les métriques affichées dans la barre de menu.";
+"settings.metrics.pinned.footer" = "Choisis les métriques affichées dans la barre des menus.";
 "settings.pacing.display" = "Affichage rythme";
 "settings.pacing.dot" = "Point seul";
 "settings.pacing.dotdelta" = "Point + delta (%)";
@@ -104,7 +104,7 @@
 "settings.proxy.config" = "Configuration proxy";
 "settings.proxy.host" = "Hôte";
 "settings.proxy.port" = "Port";
-"settings.proxy.hint" = "Exemple : ssh -D 1080 user@bastion puis activez le proxy ici.";
+"settings.proxy.hint" = "Exemple : ssh -D 1080 user@bastion puis active le proxy ici.";
 "settings.about.title" = "À propos";
 "settings.about.repository" = "Code source";
 "settings.about.repository.hint" = "Parcourir le code sur GitHub";
@@ -117,9 +117,9 @@
 "settings.redetect" = "Re-détecter";
 "settings.general.title" = "Général";
 "settings.launchAtLogin" = "Lancer au démarrage";
-"settings.launchAtLogin.hint" = "Ouvre TokenEater automatiquement quand vous vous connectez à macOS. Vous pouvez aussi gérer ce réglage depuis Réglages système → Général → Éléments de connexion.";
+"settings.launchAtLogin.hint" = "Ouvre TokenEater automatiquement quand tu te connectes à macOS. Tu peux aussi gérer ce réglage depuis Réglages système → Général → Éléments de connexion.";
 "settings.launchInBackground" = "Lancer en arrière-plan";
-"settings.launchInBackground.hint" = "Démarre uniquement dans la barre des menus, sans ouvrir la fenêtre du tableau de bord. Ouvrez-la quand vous voulez depuis la barre des menus (clic droit sur l'icône, puis Ouvrir).";
+"settings.launchInBackground.hint" = "Démarre uniquement dans la barre des menus, sans ouvrir la fenêtre du tableau de bord. Ouvre-la quand tu veux depuis la barre des menus (clic droit sur l'icône, puis Ouvrir).";
 "settings.general.replayOnboarding" = "Rejouer l'onboarding";
 "settings.general.replayOnboarding.hint" = "Relance le tutoriel depuis le début. Utile pour te reconnecter, revoir les permissions de notifications, ou redécouvrir les features.";
 "settings.general.replayOnboarding.action" = "Rejouer";
@@ -129,48 +129,48 @@
 "connect.subtitle" = "Détection auto du token OAuth Claude Code";
 "connect.oauth.success" = "Connecté via Claude Code";
 "connect.method.oauth" = "Claude Code (auto)";
-"connect.noclaudecode" = "Claude Code non détecté. Installez-le et connectez-vous d'abord.";
+"connect.noclaudecode" = "Claude Code non détecté. Installe-le et connecte-toi d'abord.";
 
 /* Guide */
 "guide.title" = "Configuration";
 "guide.oauth.title" = "Claude Code";
 "guide.oauth.badge" = "Recommandé";
-"guide.oauth.step1" = "Installez **Claude Code** (le CLI d'Anthropic)";
-"guide.oauth.step2" = "Ouvrez TokenEater et cliquez sur **Connecter**";
+"guide.oauth.step1" = "Installe **Claude Code** (le CLI d'Anthropic)";
+"guide.oauth.step2" = "Ouvre TokenEater et clique sur **Connecter**";
 "guide.oauth.step3" = "Terminé - le token se rafraîchit automatiquement";
 "guide.widget" = "Ajouter le widget";
 "guide.widget.detail" = "Clic droit sur le bureau > **Modifier les widgets** > **TokenEater**";
 
 /* Errors - API */
-"error.notoken" = "Aucun token OAuth trouvé. Installez Claude Code et cliquez sur Connexion.";
-"error.tokenexpired" = "Token OAuth expiré - relancez Claude Code pour le rafraîchir";
+"error.notoken" = "Aucune connexion Claude Code trouvée. Ouvre TokenEater pour la relier.";
+"error.tokenexpired" = "Token OAuth expiré - relance Claude Code pour le rafraîchir";
 "error.invalidurl" = "URL invalide";
 "error.invalidresponse" = "Réponse invalide du serveur";
 "error.http" = "Erreur HTTP %d";
 "error.ratelimited" = "Limite de requêtes atteinte";
 "error.network" = "Erreur réseau : %@";
 "error.nodata" = "Aucune donnée pour l'instant";
-"error.network.generic" = "Erreur réseau - impossible de joindre l'API usage. Vérifiez votre connexion.";
+"error.network.generic" = "Erreur réseau - impossible de joindre l'API usage. Vérifie ta connexion.";
 "error.invalidresponse.short" = "Réponse invalide";
 "error.keychainlocked" = "Keychain verrouillé - nouvelle tentative automatique";
 "error.unsupportedplan" = "Données d'utilisation indisponibles : un plan Claude Pro, Max, Ultra ou Team est requis";
 "error.banner.keychain" = "Keychain verrouillé";
-"error.banner.keychain.hint" = "Nouvelle tentative automatique - ou ouvrez les Réglages pour ré-autoriser";
-"error.keychain.shadowed" = "Plusieurs éléments du trousseau s'appellent Claude Code-credentials et aucun ne contient de connexion Claude Code, TokenEater n'a donc aucun token vivant à lire. Reconnectez-vous à Claude Code, ou supprimez l'élément en trop.";
-"error.keychain.denied.fallback" = "macOS a refusé l'accès à l'élément de trousseau de Claude Code, TokenEater a donc utilisé le token plus ancien de ~/.claude/.credentials.json. Autorisez l'accès quand macOS le demande, puis réessayez.";
-"error.keychain.denied.notoken" = "macOS a refusé l'accès à l'élément de trousseau de Claude Code, et il n'y a aucun autre token sur ce Mac. Autorisez l'accès quand macOS le demande, puis réessayez.";
-"error.keychain.timeout.fallback" = "La lecture du trousseau a expiré, TokenEater a donc utilisé le token plus ancien de ~/.claude/.credentials.json. Réessayez, et relancez TokenEater si ça se reproduit.";
-"error.keychain.timeout.notoken" = "La lecture du trousseau a expiré et il n'y a aucun autre token sur ce Mac. Réessayez, et relancez TokenEater si ça se reproduit.";
+"error.banner.keychain.hint" = "Nouvelle tentative automatique - ou ouvre les Réglages pour ré-autoriser";
+"error.keychain.shadowed" = "Plusieurs éléments du trousseau s'appellent Claude Code-credentials et aucun ne contient de connexion Claude Code, TokenEater n'a donc aucun token vivant à lire. Reconnecte-toi à Claude Code, ou supprime l'élément en trop.";
+"error.keychain.denied.fallback" = "macOS a refusé l'accès à l'élément de trousseau de Claude Code, TokenEater a donc utilisé le token plus ancien de ~/.claude/.credentials.json. Autorise l'accès quand macOS le demande, puis réessaie.";
+"error.keychain.denied.notoken" = "macOS a refusé l'accès à l'élément de trousseau de Claude Code, et il n'y a aucun autre token sur ce Mac. Autorise l'accès quand macOS le demande, puis réessaie.";
+"error.keychain.timeout.fallback" = "La lecture du trousseau a expiré, TokenEater a donc utilisé le token plus ancien de ~/.claude/.credentials.json. Réessaie, et relance TokenEater si ça se reproduit.";
+"error.keychain.timeout.notoken" = "La lecture du trousseau a expiré et il n'y a aucun autre token sur ce Mac. Réessaie, et relance TokenEater si ça se reproduit.";
 "error.banner.reauth" = "Autorisation requise";
 "error.banner.reauth.hint" = "Token expiré et la récupération automatique a échoué";
 "error.banner.reauth.button" = "Ré-autoriser";
 "error.banner.waiting" = "En attente du rafraîchissement par Claude Code";
-"error.login.expired" = "Votre connexion Claude Code a expiré %@";
-"error.login.expired.hint" = "TokenEater ne fait que lire cette connexion, il ne la renouvelle jamais. Lancez « claude » une fois dans un terminal, ou ouvrez Claude Code, et le suivi reprend tout seul.";
-"error.login.expired.hint.dir" = "TokenEater ne fait que lire cette connexion, il ne la renouvelle jamais. Lancez « %@ » une fois dans un terminal, et le suivi reprend tout seul.";
+"error.login.expired" = "Ta connexion Claude Code a expiré %@";
+"error.login.expired.hint" = "TokenEater ne fait que lire cette connexion, il ne la renouvelle jamais. Lance « claude » une fois dans un terminal, ou ouvre Claude Code, et le suivi reprend tout seul.";
+"error.login.expired.hint.dir" = "TokenEater ne fait que lire cette connexion, il ne la renouvelle jamais. Lance « %@ » une fois dans un terminal, et le suivi reprend tout seul.";
 "error.banner.apiunavailable" = "API usage throttle par Anthropic";
-"error.banner.apiunavailable.hint" = "C'est une limite de débit côté Anthropic (leur API usage), pas votre token ni votre configuration. Rien à corriger de votre côté - TokenEater réessaie tout seul et se met à jour dès que la limite se lève (bug connu : anthropics/claude-code#31637).";
-"error.banner.apiunavailable.settings" = "C'est côté Anthropic (leur API usage), pas votre token ni votre configuration. TokenEater réessaie automatiquement et repart dès que la limite se lève.";
+"error.banner.apiunavailable.hint" = "C'est une limite de débit côté Anthropic (leur API usage), pas ton token ni ta configuration. Rien à corriger de ton côté - TokenEater réessaie tout seul et se met à jour dès que la limite se lève (bug connu : anthropics/claude-code#31637).";
+"error.banner.apiunavailable.settings" = "C'est côté Anthropic (leur API usage), pas ton token ni ta configuration. TokenEater réessaie automatiquement et repart dès que la limite se lève.";
 "error.banner.apiunavailable.learnmore" = "En savoir plus";
 "error.banner.lastupdate" = "Dernière mise à jour réussie : %@";
 "error.banner.retry.button" = "Réessayer";
@@ -215,9 +215,9 @@
 "pacing.reset" = "reset %@";
 
 /* Marge pacing */
-"settings.pacing.margin" = "Sensibilité du pacing";
+"settings.pacing.margin" = "Marge du rythme";
 "settings.pacing.margin.value" = "Marge";
-"settings.pacing.margin.hint" = "Bande de tolérance autour du rythme idéal. On track reste dans ±marge, warning quand tu dépasses, hot au-delà de 2x la marge.";
+"settings.pacing.margin.hint" = "Bande de tolérance autour du rythme idéal. Pile-poil reste dans ±marge, Attention quand tu dépasses, Chaud au-delà de 2x la marge.";
 "settings.pacing.workweek" = "Rythme jours ouvrés";
 "settings.pacing.workweek.hint" = "Le rythme ne compte que tes jours actifs, donc tes jours off ne te font plus paraître en avance. S'applique aux jauges 7 jours, pas à la session 5h.";
 "settings.pacing.workweek.hours" = "Heures actives";
@@ -301,9 +301,9 @@
 "notif.body.sonnet.green.fallback" = "Sonnet rechargé, t'es de retour";
 
 /* Notifications - Extra credits */
-"notif.title.extra.orange" = "Pool extra qui baisse";
-"notif.title.extra.red" = "Pool extra presque sec";
-"notif.title.extra.green" = "Pool extra rechargé";
+"notif.title.extra.orange" = "Crédits supplémentaires en baisse";
+"notif.title.extra.red" = "Crédits supplémentaires presque épuisés";
+"notif.title.extra.green" = "Crédits supplémentaires rechargés";
 "notif.body.extra.orange" = "%d%% de tes crédits utilisés";
 "notif.body.extra.red" = "%d%% consommé, temps de recharger ?";
 "notif.body.extra.green" = "Pool de retour dans le vert";
@@ -356,17 +356,17 @@
 "settings.notifications.row.recovery" = "Le quota est revenu";
 "settings.notifications.row.recovery.hint" = "Se déclenche quand la fenêtre repart vraiment à zéro, pas quand la consommation ralentit.";
 "settings.notifications.row.credentials" = "Identifiants expirés";
-"settings.notifications.group.providers" = "Par provider";
-"settings.notifications.group.providers.hint" = "Coupe un provider sans toucher à l'autre. L'interrupteur principal ci-dessus reste prioritaire.";
+"settings.notifications.group.providers" = "Par fournisseur";
+"settings.notifications.group.providers.hint" = "Coupe un fournisseur sans toucher à l'autre. L'interrupteur principal ci-dessus reste prioritaire.";
 "settings.notifications.group.accounts" = "Comptes Claude";
 "settings.notifications.group.accounts.hint" = "Un interrupteur par compte. Les événements et délais de cette page valent pour tous les comptes, et chaque alerte nomme le compte concerné.";
 "settings.notifications.account.help" = "Alertes de %@";
 "settings.notifications.shared" = "COMMUN";
-"settings.notifications.shared.hint" = "Un seul réglage, appliqué à tous les providers.";
+"settings.notifications.shared.hint" = "Un seul réglage, appliqué à tous les fournisseurs.";
 "settings.notifications.unsupported" = "%@ n'a pas cet évènement";
-"settings.notifications.test.hint" = "Envoie une bannière par provider suivi.";
-"settings.notifications.group.pacing" = "Pacing";
-"settings.notifications.group.pacing.hint" = "Basé sur les 4 zones de pacing, indépendant des alertes par seuil.";
+"settings.notifications.test.hint" = "Envoie une bannière par fournisseur suivi.";
+"settings.notifications.group.pacing" = "Rythme";
+"settings.notifications.group.pacing.hint" = "Basé sur les 4 zones de rythme, indépendant des alertes par seuil.";
 "settings.notifications.pacing.hot" = "Surchauffe";
 "settings.notifications.pacing.warning" = "Dérive rapide";
 "settings.notifications.group.reset" = "Rappels avant reset";
@@ -376,9 +376,9 @@
 "settings.notifications.reset.offset.label" = "Déclencher";
 "settings.notifications.reset.offset.minutes" = "%d min avant";
 "settings.notifications.reset.offset.hours" = "%dh avant";
-"settings.notifications.group.extra" = "Extra credits";
+"settings.notifications.group.extra" = "Crédits supplémentaires";
 "settings.notifications.group.extra.hint" = "Ne se déclenche que si le pool payant est activé sur ton plan Anthropic.";
-"settings.notifications.extra" = "Pool warning / critique";
+"settings.notifications.extra" = "Seuil attention / critique";
 "settings.notifications.group.health" = "Santé";
 "settings.notifications.group.health.hint" = "Soucis de connexion qui peuvent bloquer le suivi.";
 "settings.notifications.status.degraded" = "Service dégradé";
@@ -408,17 +408,17 @@
 "settings.theme.gauge.normal" = "Jauge normal";
 "settings.theme.gauge.warning" = "Jauge attention";
 "settings.theme.gauge.critical" = "Jauge critique";
-"settings.theme.pacing.chill" = "Pacing détendu";
-"settings.theme.pacing.ontrack" = "Pacing en rythme";
-"settings.theme.pacing.hot" = "Pacing surchauffe";
+"settings.theme.pacing.chill" = "Rythme Chill";
+"settings.theme.pacing.ontrack" = "Rythme Pile-poil";
+"settings.theme.pacing.hot" = "Rythme Chaud";
 "settings.theme.widget.bg" = "Fond du widget";
 "settings.theme.widget.text" = "Texte du widget";
 "settings.theme.thresholds" = "Seuils d'utilisation";
-"settings.theme.thresholds.hint" = "Utilisés dans les deux modes. Smart Color les combine avec la zone de pacing (max des deux), donc une forte utilisation alerte toujours même si le pacing est on track.";
+"settings.theme.thresholds.hint" = "Utilisés dans les deux modes. Smart Color les combine avec la zone de rythme (max des deux), donc une forte utilisation alerte toujours même si le rythme est Pile-poil.";
 "settings.theme.warning" = "Attention";
 "settings.theme.critical" = "Critique";
-"settings.theme.menubar" = "Barre de menus";
-"settings.theme.monochrome" = "Barre de menus monochrome";
+"settings.theme.menubar" = "Barre des menus";
+"settings.theme.monochrome" = "Barre des menus monochrome";
 "settings.theme.preview" = "Aperçu";
 "settings.theme.preview.normal" = "Normal";
 "settings.theme.preview.warning" = "Attention";
@@ -434,7 +434,7 @@
 "settings.section.reset.action" = "Réinitialiser";
 "settings.display.reset.confirm" = "Réinitialiser tous les réglages d'affichage ?";
 "settings.popover.reset.confirm" = "Réinitialiser tous les réglages du popover ?";
-"settings.watchers.reset.confirm" = "Réinitialiser tous les réglages des watchers ?";
+"settings.watchers.reset.confirm" = "Réinitialiser tous les réglages des Agent Watchers ?";
 "settings.notifications.reset.confirm" = "Réinitialiser toutes les notifs ?";
 "settings.performance.reset.confirm" = "Réinitialiser tous les réglages de performance ?";
 "theme.default" = "Par défaut";
@@ -443,7 +443,7 @@
 "theme.pastel" = "Pastel";
 
 /* Dashboard */
-"dashboard.refreshAll" = "Rafraîchir tous les providers";
+"dashboard.refreshAll" = "Rafraîchir tous les fournisseurs";
 "dashboard.tier" = "Tier";
 "dashboard.org" = "Organisation";
 "dashboard.pacing.reset.days" = "Reset dans %dj %dh";
@@ -473,7 +473,7 @@
 "onboarding.mode.detailed" = "Détaillé";
 
 /* Onboarding - Connection (kept: referenced by OnboardingViewModel) */
-"onboarding.connection.failed.notoken" = "Impossible de lire le token. Vérifiez que Claude Code est installé et que vous êtes connecté.";
+"onboarding.connection.failed.notoken" = "Impossible de lire le token. Vérifie que Claude Code est installé et que tu es connecté.";
 
 /* Settings - Onboarding reset */
 "settings.onboarding.reset" = "Relancer la configuration";
@@ -485,8 +485,8 @@
 "settings.reset.format.both" = "Les deux";
 "settings.reset.color" = "Compte à rebours";
 "settings.session.periodcolor" = "Libellé de période (5h / 7d)";
-"settings.theme.menubar" = "Texte de la barre de menu";
-"settings.theme.menubar.hint" = "Personnalisez la couleur du compte à rebours et des libellés de période. Laissez vide pour que TokenEater utilise les couleurs par défaut du système.";
+"settings.theme.menubar" = "Texte de la barre des menus";
+"settings.theme.menubar.hint" = "Personnalise la couleur du compte à rebours et des libellés de période. Laisse vide pour que TokenEater utilise les couleurs par défaut du système.";
 "settings.theme.menubar.resetColor" = "Rétablir la valeur par défaut";
 "settings.theme.smartreset" = "Couleur intelligente du reset";
 "settings.theme.smartreset.hint" = "Colorise le compte à rebours selon l'urgence (couleurs du gauge) : vert quand tu as de la marge, orange / rouge quand l'usage est élevé vs le temps restant. Override la couleur manuelle ci-dessus quand activé.";
@@ -504,21 +504,21 @@
 "settings.smartcolor.popover.example1" = "Pourcentage critique mais reset imminent.\nRisque réel faible, reste vert.";
 "settings.smartcolor.popover.example2.label" = "Zone chaude";
 "settings.smartcolor.popover.example2" = "Usage modéré avec plusieurs heures devant.\nÀ ce rythme tu vas dépasser, donc rouge en avertissement.";
-"settings.smartcolor.popover.formula" = "risque = max(absolu, projection · c, pacing · c)";
+"settings.smartcolor.popover.formula" = "risque = max(absolu, projection · c, rythme · c)";
 
 /* Smart Color popover - décomposition des 3 signaux (algo v2) */
 "settings.smartcolor.popover.signals.title" = "Les 3 signaux de risque";
 "settings.smartcolor.popover.signal.absolute.title" = "Absolu";
-"settings.smartcolor.popover.signal.absolute.desc" = "À quel point tu es proche de la limite, sans tenir compte du rythme. Sous ton seuil warning c'est zéro, au-delà du critical c'est un, montée douce entre les deux - pas de palier.";
+"settings.smartcolor.popover.signal.absolute.desc" = "À quel point tu es proche de la limite, sans tenir compte du rythme. Sous ton seuil Attention c'est zéro, au-delà du seuil Critique c'est un, montée douce entre les deux - pas de palier.";
 "settings.smartcolor.popover.signal.projection.title" = "Projection";
 "settings.smartcolor.popover.signal.projection.desc" = "À ton rythme actuel, vas-tu dépasser avant le reset ? Le score grimpe avec l'ampleur du dépassement projeté. Atténué tôt dans la fenêtre quand le rythme n'est pas encore fiable.";
-"settings.smartcolor.popover.signal.pacing.title" = "Pacing";
+"settings.smartcolor.popover.signal.pacing.title" = "Rythme";
 "settings.smartcolor.popover.signal.pacing.desc" = "Tu consommes plus vite que la cadence linéaire ? Reste à zéro tant que tu es dans ta marge, monte quand tu dépasses. Même atténuation en début de fenêtre.";
 "settings.smartcolor.popover.combine" = "Combinés via max - le pire signal gagne. Aucun signal calme ne peut masquer une alarme.";
 "settings.smartcolor.popover.profile" = "Ton profil (Patient / Équilibré / Vigilant) règle quand chaque transition se déclenche. Choisis le tempérament qui colle à ton appétit du risque.";
 
 /* Smart Color profile picker - 3 tempéraments décrivent l'attitude du système */
-"settings.smartColor.profile.label" = "Sensibilité";
+"settings.smartColor.profile.label" = "Profil d'alerte";
 "settings.smartColor.profile.patient" = "Patient";
 "settings.smartColor.profile.balanced" = "Équilibré";
 "settings.smartColor.profile.vigilant" = "Vigilant";
@@ -537,14 +537,14 @@
 "update.downloading" = "Téléchargement en cours...";
 "update.downloading.hint" = "Ça ne prendra qu'un instant";
 "update.ready.title" = "Prêt à installer";
-"update.ready.subtitle" = "macOS demandera votre mot de passe pour installer la mise à jour.";
+"update.ready.subtitle" = "macOS demandera ton mot de passe pour installer la mise à jour.";
 "update.install" = "Installer et relancer";
 "update.install.hint" = "TokenEater redémarrera automatiquement";
 "update.installing" = "Installation en cours...";
-"update.installing.hint" = "Entrez votre mot de passe quand macOS le demande";
+"update.installing.hint" = "Entre ton mot de passe quand macOS le demande";
 "update.version.current" = "Actuel";
 "update.version.new" = "Nouveau";
-"update.error.notInApplications" = "Les mises à jour intégrées nécessitent que TokenEater soit installé dans /Applications. Déplacez-le, ou téléchargez la dernière version depuis les Releases GitHub.";
+"update.error.notInApplications" = "Les mises à jour intégrées nécessitent que TokenEater soit installé dans /Applications. Déplace-le, ou télécharge la dernière version depuis les Releases GitHub.";
 "update.error.signatureInvalid" = "Échec de la vérification de signature. Installation annulée.";
 "update.error.signatureMissing" = "Signature manquante pour la mise à jour. Installation annulée.";
 "update.error.sizeMismatch" = "Taille de la mise à jour incorrecte. Installation annulée.";
@@ -556,15 +556,15 @@
 
 /* Brew Migration */
 "update.brew.detected" = "Installé via Homebrew";
-"update.brew.hint" = "Les mises à jour sont désormais gérées directement par TokenEater. Lancez cette commande pour nettoyer l'ancienne installation brew :";
+"update.brew.hint" = "Les mises à jour sont désormais gérées directement par TokenEater. Lance cette commande pour nettoyer l'ancienne installation brew :";
 "update.brew.dismiss" = "Ignorer";
 
 /* Session Overlay */
-"settings.overlay.title" = "Overlay de session";
-"settings.overlay.toggle" = "Afficher l'overlay de session";
+"settings.overlay.title" = "Agent Watchers";
+"settings.overlay.toggle" = "Afficher les Agent Watchers";
 
 /* Agent Watchers */
-"settings.watchers.description" = "Un overlay flottant qui montre vos sessions Claude Code actives. Survolez pour agrandir, cliquez pour basculer vers une session.";
+"settings.watchers.description" = "Un overlay flottant qui montre tes sessions Claude Code actives. Survole pour agrandir, clique pour basculer vers une session.";
 "settings.watchers.trigger" = "Zone de survol";
 "settings.watchers.trigger.minimal" = "Minimal";
 "settings.watchers.trigger.narrow" = "Étroite";
@@ -584,7 +584,7 @@
 "settings.watchers.idle" = "Idle - en attente d'une action";
 "settings.watchers.thinking" = "Thinking - génère une réponse";
 "settings.watchers.executing" = "Executing - exécute un outil";
-"settings.watchers.waiting" = "Waiting - attend votre action";
+"settings.watchers.waiting" = "Waiting - attend ton action";
 "settings.watchers.subagent" = "Subagent - sous-agent en cours";
 "settings.watchers.compacting" = "Compacting - compresse le contexte";
 "settings.watchers.detailed" = "Mode détaillé";
@@ -605,13 +605,13 @@
 "settings.watchers.size" = "Taille des cartes";
 "settings.watchers.size.reset" = "Réinitialiser";
 "settings.watchers.tmux.title" = "Configuration tmux";
-"settings.watchers.tmux.hint" = "Si vous utilisez tmux, ajoutez cette ligne à votre ~/.tmux.conf pour que TokenEater puisse basculer vers le bon pane au clic, puis lancez tmux source ~/.tmux.conf :";
+"settings.watchers.tmux.hint" = "Si tu utilises tmux, ajoute cette ligne à ton ~/.tmux.conf pour que TokenEater puisse basculer vers le bon pane au clic, puis lance tmux source ~/.tmux.conf :";
 "settings.watchers.tmux.copy" = "Copier";
 "settings.watchers.kitty.title" = "Configuration Kitty";
-"settings.watchers.kitty.hint" = "Si vous utilisez Kitty, ajoutez cette ligne à votre kitty.conf pour que TokenEater puisse basculer vers le bon onglet au clic :";
+"settings.watchers.kitty.hint" = "Si tu utilises Kitty, ajoute cette ligne à ton kitty.conf pour que TokenEater puisse basculer vers le bon onglet au clic :";
 "settings.watchers.kitty.copy" = "Copier";
 "settings.watchers.wezterm.title" = "Configuration WezTerm";
-"settings.watchers.wezterm.hint" = "Si vous utilisez WezTerm, ajoutez cette ligne à votre ~/.wezterm.lua pour que TokenEater puisse basculer vers le bon pane au clic :";
+"settings.watchers.wezterm.hint" = "Si tu utilises WezTerm, ajoute cette ligne à ton ~/.wezterm.lua pour que TokenEater puisse basculer vers le bon pane au clic :";
 "settings.watchers.wezterm.copy" = "Copier";
 "settings.watchers.style" = "Style de l'overlay";
 "settings.watchers.style.frost" = "Frost";
@@ -632,11 +632,11 @@
 
 /* Performance */
 "sidebar.performance" = "Performance";
-"settings.performance.description" = "Si TokenEater consomme trop de CPU, désactivez les fonctionnalités gourmandes ici.";
+"settings.performance.description" = "Si TokenEater consomme trop de CPU, désactive les fonctionnalités gourmandes ici.";
 "settings.performance.dashboard" = "Dashboard";
 "settings.performance.gradient" = "Dégradé animé";
 "settings.performance.watchers" = "Agent Watchers";
-"settings.performance.animations" = "Animations des watchers";
+"settings.performance.animations" = "Animations des Agent Watchers";
 "settings.performance.monitor" = "Session Monitor";
 "settings.performance.monitor.toggle" = "Détection des sessions";
 "settings.performance.monitor.warning" = "Désactiver coupe entièrement l'overlay Agent Watchers.";
@@ -696,12 +696,12 @@
 "history.tooltip.tokens" = "tokens";
 "history.tooltip.sessions" = "%lld session(s)";
 "history.tooltip.avgPerSession" = "moy / session";
-"sidebar.display" = "Barre de menus";
+"sidebar.display" = "Barre des menus";
 "sidebar.themes" = "Thèmes";
-"sidebar.pacing" = "Pacing";
-"sidebar.pacing.subtitle" = "Smart Color, sensibilité et ton rythme jours ouvrés.";
+"sidebar.pacing" = "Rythme";
+"sidebar.pacing.subtitle" = "Smart Color, profil d'alerte, marge et ton rythme jours ouvrés.";
 "sidebar.popover" = "Popover";
-"sidebar.agentWatchers" = "Watchers";
+"sidebar.agentWatchers" = "Agent Watchers";
 "sidebar.notifications" = "Notifications";
 "sidebar.notifications.subtitle" = "Choisis quels événements déclenchent une notif. Toggles indépendants.";
 "sidebar.settings" = "Réglages";
@@ -710,13 +710,13 @@
 "sidebar.studio" = "Studio";
 "studio.surface.popover" = "Popover";
 "studio.surface.popover.hint" = "Éléments, disposition, templates";
-"studio.surface.menuBar" = "Barre de menus";
+"studio.surface.menuBar" = "Barre des menus";
 "studio.surface.menuBar.hint" = "Segments et styles";
 "studio.surface.themes" = "Thèmes";
 "studio.surface.themes.hint" = "Couleurs et glow";
 "theme.preview.title" = "Aperçu";
 "theme.preview.gauges" = "Jauges";
-"theme.preview.pacing" = "Pacing";
+"theme.preview.pacing" = "Rythme";
 "editor.custom.modified" = "Modifié";
 "editor.custom.save" = "Enregistrer";
 "editor.pick.style" = "Style";
@@ -726,30 +726,30 @@
 "editor.pick.value" = "Valeur";
 "editor.reset" = "Réinitialiser";
 "studio.intro.badge" = "NOUVEAU";
-"studio.intro.text" = "Le Studio est là. Popover, barre de menus et thèmes, au même endroit.";
+"studio.intro.text" = "Le Studio est là. Popover, barre des menus et thèmes, au même endroit.";
 "studio.intro.cta" = "Voir les nouveautés";
 "whatsnew.title" = "Nouveautés";
 "whatsnew.subtitle" = "Cette mise à jour repense la personnalisation de TokenEater.";
 "whatsnew.studio.title" = "Le Studio";
 "whatsnew.studio.text" = "Un nouvel espace qui regroupe toute la personnalisation visuelle, avec aperçus live.";
 "whatsnew.popover.title" = "Popover composable";
-"whatsnew.popover.text" = "Construisez votre popover élément par élément : styles, largeurs, ordre.";
-"whatsnew.menubar.title" = "Barre de menus composable";
-"whatsnew.menubar.text" = "Composez l'item de la barre de menus segment par segment, style compris.";
+"whatsnew.popover.text" = "Construis ton popover élément par élément : styles, largeurs, ordre.";
+"whatsnew.menubar.title" = "Barre des menus composable";
+"whatsnew.menubar.text" = "Compose l'item de la barre des menus segment par segment, style compris.";
 "whatsnew.templates.title" = "Templates";
-"whatsnew.templates.text" = "Partez des templates intégrés ou enregistrez les vôtres, sur les deux surfaces.";
+"whatsnew.templates.text" = "Pars des templates intégrés ou enregistre les tiens, sur les deux surfaces.";
 "whatsnew.later" = "Plus tard";
 "whatsnew.open" = "Ouvrir le Studio";
 
 /* Popover customization */
 "popover.settings.title" = "Popover";
-"popover.settings.subtitle" = "Partez d'un template, puis composez votre popover élément par élément.";
+"popover.settings.subtitle" = "Pars d'un template, puis compose ton popover élément par élément.";
 
 /* Section subtitles */
-"sidebar.display.subtitle" = "Choisissez les métriques qui s'affichent dans la barre de menus et leur apparence.";
+"sidebar.display.subtitle" = "Choisis les métriques qui s'affichent dans la barre des menus et leur apparence.";
 "sidebar.themes.subtitle" = "Couleurs et style visuel.";
-"sidebar.agentWatchers.subtitle" = "Overlay flottant pour vos sessions Claude Code actives.";
-"sidebar.performance.subtitle" = "Réglez la consommation CPU en désactivant ce dont vous n'avez pas besoin.";
+"sidebar.agentWatchers.subtitle" = "Overlay flottant pour tes sessions Claude Code actives.";
+"sidebar.performance.subtitle" = "Règle la consommation CPU en désactivant ce dont tu n'as pas besoin.";
 "sidebar.settings.subtitle" = "Proxy, intervalle de rafraîchissement et autres préférences globales.";
 "popover.settings.preview" = "Aperçu";
 "popover.settings.reset" = "Réinitialiser";
@@ -759,18 +759,18 @@
 "popover.editor.elements" = "Éléments";
 "popover.editor.addElement" = "Ajouter un élément";
 "popover.editor.family.metrics" = "Métriques";
-"popover.editor.family.pacing" = "Pacing";
+"popover.editor.family.pacing" = "Rythme";
 "popover.editor.family.utilities" = "Utilitaires";
 "editor.unavailable.providerOff" = "suivi %@ désactivé";
 "editor.unavailable.scope" = "absent de la disposition %@";
-"editor.unavailable.plan" = "pas inclus dans votre offre %@";
+"editor.unavailable.plan" = "pas inclus dans ton offre %@";
 "editor.unavailable.noData" = "aucune donnée pour l'instant";
 "editor.unavailable.accountPaused" = "masqué tant que %@ est en pause";
 "editor.unavailable.accountGone" = "son compte n'est plus suivi";
-"editor.unavailable.noSessionWindow" = "pas de fenêtre de 5h dans votre offre %@";
-"editor.session.showsWeekly" = "affiche la semaine : pas de fenêtre de 5h dans votre offre %@";
-"editor.session.shownBySlot" = "affiché par l'emplacement session, plus large, dans votre offre %@";
-"menuBar.editor.tooWide" = "Une barre de menus aussi large peut passer sous l'encoche sur les petits écrans";
+"editor.unavailable.noSessionWindow" = "pas de fenêtre de 5h dans ton offre %@";
+"editor.session.showsWeekly" = "affiche la semaine : pas de fenêtre de 5h dans ton offre %@";
+"editor.session.shownBySlot" = "affiché par l'emplacement session, plus large, dans ton offre %@";
+"menuBar.editor.tooWide" = "Une barre des menus aussi large peut passer sous l'encoche sur les petits écrans";
 "editor.add.accountGroup" = "Claude · %@";
 "editor.pick.account" = "Compte";
 "popover.editor.saveTemplate" = "Enregistrer comme template";
@@ -783,10 +783,10 @@
 "popover.editor.content.percent" = "Afficher le pourcentage";
 "popover.editor.content.reset" = "Afficher le compte à rebours du reset";
 "popover.editor.showReset" = "Afficher le reset en dessous";
-"popover.editor.preview.hint" = "Cliquez sur un élément pour le sélectionner dans la liste";
+"popover.editor.preview.hint" = "Clique sur un élément pour le sélectionner dans la liste";
 "popover.cell.resetLabel" = "Reset %@";
 "popover.empty" = "Rien à afficher pour le moment";
-"popover.empty.hint" = "Ajoutez des éléments dans Studio > Popover";
+"popover.empty.hint" = "Ajoute des éléments dans Studio > Popover";
 "popover.account.expired" = "Connexion expirée";
 "popover.account.noLogin" = "Non connecté";
 "popover.account.conflict" = "Autre connexion";
@@ -800,7 +800,7 @@
 "popoverElement.weekly" = "Hebdomadaire";
 "popoverElement.sonnet" = "Sonnet";
 "popoverElement.fable" = "Fable";
-"popoverElement.extraCredits" = "Crédits sup.";
+"popoverElement.extraCredits" = "Crédits supplémentaires";
 "popoverElement.codexSession" = "Session (5h)";
 "popoverElement.codexWeekly" = "Hebdo";
 "popoverElement.codexSessionPacing" = "Rythme session";
@@ -811,11 +811,11 @@
 "menuBarSegment.codexWeeklyPacing" = "Rythme hebdo";
 "menuBarSegment.codexSession.short" = "CX";
 "menuBarSegment.codexWeekly.short" = "CXH";
-"popoverElement.sessionPacing" = "Pacing session";
-"popoverElement.weeklyPacing" = "Pacing hebdo";
-"popoverElement.fablePacing" = "Pacing Fable";
-"popoverElement.watchers" = "Agent watchers";
-"popoverElement.providerSwitch" = "Sélecteur de provider";
+"popoverElement.sessionPacing" = "Rythme session";
+"popoverElement.weeklyPacing" = "Rythme hebdo";
+"popoverElement.fablePacing" = "Rythme Fable";
+"popoverElement.watchers" = "Agent Watchers";
+"popoverElement.providerSwitch" = "Sélecteur de fournisseur";
 "popoverElement.timestamp" = "Horodatage de mise à jour";
 "popoverElement.openButton" = "Bouton Open TokenEater";
 "popoverElement.quitButton" = "Bouton Quitter";
@@ -859,32 +859,32 @@
 "menuBar.editor.segments" = "Segments";
 "menuBar.editor.addSegment" = "Ajouter un segment";
 "menuBar.editor.family.metrics" = "Métriques";
-"menuBar.editor.family.pacing" = "Pacing";
+"menuBar.editor.family.pacing" = "Rythme";
 "menuBar.editor.family.status" = "Statut";
 "menuBar.editor.saveTemplate" = "Enregistrer comme template";
 "menuBar.editor.saveTemplate.short" = "Enregistrer";
-"menuBar.editor.saveTemplate.message" = "Enregistre la disposition actuelle du menu bar pour la réappliquer plus tard.";
+"menuBar.editor.saveTemplate.message" = "Enregistre la disposition actuelle de la barre des menus pour la réappliquer plus tard.";
 "menuBar.editor.saveTemplate.placeholder" = "Nom du template";
 "menuBar.editor.save" = "Enregistrer";
 "menuBar.editor.cancel" = "Annuler";
 "menuBar.editor.deleteTemplate" = "Supprimer le template";
 "menuBar.editor.preview" = "Aperçu";
-"menuBar.editor.preview.hint" = "Cliquez sur un segment pour le sélectionner dans la liste";
+"menuBar.editor.preview.hint" = "Clique sur un segment pour le sélectionner dans la liste";
 "menuBar.editor.accounts" = "Comptes";
 "menuBar.editor.accounts.ring" = "Afficher l'anneau du compte";
-"menuBar.editor.accounts.hint" = "L'anneau dit à quel compte Claude sont les chiffres. Sans lui, survole la barre de menus pour voir les noms.";
-"menuBar.editor.accounts.monochrome" = "Une barre de menus monochrome dessine tous les anneaux de la même couleur : chacun est donc suivi de l'initiale de son compte.";
-"menuBar.editor.empty" = "Vide - le menu bar affiche l'icône de l'app";
-"menuBar.editor.emptyList" = "Aucun segment. Ajoutez-en un, sinon le menu bar affiche juste l'icône.";
+"menuBar.editor.accounts.hint" = "L'anneau dit à quel compte Claude sont les chiffres. Sans lui, survole la barre des menus pour voir les noms.";
+"menuBar.editor.accounts.monochrome" = "Une barre des menus monochrome dessine tous les anneaux de la même couleur : chacun est donc suivi de l'initiale de son compte.";
+"menuBar.editor.empty" = "Vide - la barre des menus affiche l'icône de l'app";
+"menuBar.editor.emptyList" = "Aucun segment. Ajoutes-en un, sinon la barre des menus affiche juste l'icône.";
 
 "menuBarSegment.session" = "Session (5h)";
 "menuBarSegment.weekly" = "Hebdomadaire";
 "menuBarSegment.sonnet" = "Sonnet";
 "menuBarSegment.fable" = "Fable";
-"menuBarSegment.extraCredits" = "Crédits sup.";
-"menuBarSegment.sessionPacing" = "Pacing session";
-"menuBarSegment.weeklyPacing" = "Pacing hebdo";
-"menuBarSegment.fablePacing" = "Pacing Fable";
+"menuBarSegment.extraCredits" = "Crédits supplémentaires";
+"menuBarSegment.sessionPacing" = "Rythme session";
+"menuBarSegment.weeklyPacing" = "Rythme hebdo";
+"menuBarSegment.fablePacing" = "Rythme Fable";
 "menuBarSegment.sessionReset" = "Compte à rebours session";
 "menuBarSegment.serviceStatus" = "Statut du service";
 
@@ -901,7 +901,7 @@
 "menuBarTemplate.classic" = "Classique";
 "menuBarTemplate.minimalist" = "Minimaliste";
 "menuBarTemplate.pills" = "Pills";
-"menuBarTemplate.pacingFocus" = "Pacing focus";
+"menuBarTemplate.pacingFocus" = "Focus rythme";
 "menuBarTemplate.complete" = "Complet";
 
 
@@ -911,7 +911,7 @@
 "settings.menubar.style" = "Style";
 
 /* Pacing shape picker */
-"settings.pacing.shape" = "Forme de l'indicateur pacing";
+"settings.pacing.shape" = "Forme de l'indicateur de rythme";
 "pacingShape.circle" = "Rond";
 "pacingShape.diamond" = "Losange";
 "pacingShape.square" = "Carré";
@@ -999,7 +999,7 @@
 "codex.status.noCredentials" = "Aucune connexion Codex dans un fichier. Les connexions stockées dans le trousseau et par clé API ne sont pas encore prises en charge.";
 "codex.status.apiKey" = "Mode clé API : aucune limite à suivre";
 "codex.status.connected" = "Connecté avec ChatGPT";
-"codex.status.expired" = "Connexion Codex expirée. Ouvrez Codex ou exécutez codex login pour la rafraîchir.";
+"codex.status.expired" = "Connexion Codex expirée. Ouvre Codex ou exécute codex login pour la rafraîchir.";
 "codex.status.validUntil" = "Jeton valide jusqu'au %@";
 "codex.tracking.off" = "Codex détecté, suivi désactivé";
 "codex.test.button" = "Tester la connexion";
@@ -1048,24 +1048,24 @@
 "capability.smartColor" = "Modèle de risque Smart Color";
 "capability.pacing" = "Rythme";
 "capability.notifications" = "Notifications de reset et de seuil";
-"capability.surfaces" = "Composition barre de menu et popover";
+"capability.surfaces" = "Composition barre des menus et popover";
 "capability.history" = "Historique de tokens";
-"capability.history.partial" = "Tokens seulement. Les sessions et les projets sont enregistrés par bucket, donc indivisibles par provider.";
+"capability.history.partial" = "Tokens seulement. Les sessions et les projets sont enregistrés par bucket, donc indivisibles par fournisseur.";
 "capability.perModel" = "Détail par modèle";
-"capability.extraCredits" = "Réserve Extra Credits";
+"capability.extraCredits" = "Réserve de crédits supplémentaires";
 "capability.agentWatchers" = "Agent Watchers";
 "capability.outageDetection" = "Détection d'incident";
 "capability.widgets" = "Widgets de bureau";
 "capability.widgets.claude" = "Six widgets";
 "capability.widgets.codex" = "Un widget";
 "coverage.title" = "Ce que TokenEater surveille";
-"coverage.subtitle" = "Les deux providers sont surveillés de la même façon. Ils ne portent pas les mêmes fonctionnalités.";
+"coverage.subtitle" = "Les deux fournisseurs sont surveillés de la même façon. Ils ne portent pas les mêmes fonctionnalités.";
 "coverage.legend.full" = "Pris en charge";
 "coverage.legend.partial" = "Partiel";
 "coverage.legend.none" = "Indisponible";
 "mode.caption.hiding" = "%@ seul. %lld fonctionnalités sont masquées dans ce mode.";
 "mode.caption.one" = "%@ seul. Une fonctionnalité est masquée dans ce mode.";
-"sidebar.providers" = "Providers";
+"sidebar.providers" = "Fournisseurs";
 
 // MARK: - What's new
 "whatsNew.skip" = "Passer";
@@ -1074,7 +1074,7 @@
 "whatsNew.done" = "C'est parti";
 "whatsNew.accounts.title" = "Plusieurs comptes Claude, côte à côte";
 "whatsNew.accounts.body" = "Suis chaque connexion Claude Code que tu utilises, chacune avec son nom et sa couleur. La couleur sert seulement à repérer le compte : les chiffres gardent leurs couleurs habituelles.";
-"whatsNew.accounts.menuBar.title" = "Barre de menu";
+"whatsNew.accounts.menuBar.title" = "Barre des menus";
 "whatsNew.accounts.menuBar.text" = "Les chiffres de chaque compte suivent un anneau de sa couleur, sans nom, pour garder la barre courte (une barre monochrome ajoute l'initiale du compte). Survole la barre pour savoir quel compte est lequel.";
 "whatsNew.accounts.surfaces.title" = "Popover et dashboard";
 "whatsNew.accounts.surfaces.text" = "Une section ou une colonne par compte, et une pastille de mode par compte (un menu à partir de trois) pour n'afficher que lui.";
@@ -1098,7 +1098,7 @@
 "whatsNew.login.expired.title" = "Le suivi survit à une connexion expirée";
 "whatsNew.login.expired.text" = "Quand la connexion de Claude Code expire dans le trousseau, TokenEater utilise une copie valide ailleurs sur ce Mac s'il y en a une. Si elle reste expirée plus d'une heure, le popover et le dashboard le disent et t'expliquent comment la renouveler. Pour recevoir aussi une notification, active Identifiants expirés dans Réglages > Notifications.";
 "whatsNew.codex.title" = "Codex aussi, depuis la 6.0";
-"whatsNew.codex.text" = "TokenEater suit aussi l'usage d'OpenAI Codex, dans la barre de menu, le popover, le dashboard, le widget, les notifications et l'historique. Active-le ou coupe-le dans Réglages > Fournisseurs.";
+"whatsNew.codex.text" = "TokenEater suit aussi l'usage d'OpenAI Codex, dans la barre des menus, le popover, le dashboard, le widget, les notifications et l'historique. Active-le ou coupe-le dans Réglages > Fournisseurs.";
 "whatsNew.more.title" = "Aussi dans cette version";
 "whatsNew.more.studio" = "Le Studio garde le dernier mode que tu as modifié quand tu le quittes, donc la disposition que tu viens de créer reste à l'écran.";
 "whatsNew.more.history" = "L'historique nomme Claude Opus 5.5 et Sonnet 5.5 au lieu de les compter comme Opus 5 et Sonnet 5.";
@@ -1107,7 +1107,7 @@
 "whatsNew.more.decoding" = "L'usage continue de se charger quand la réponse d'Anthropic a un champ manquant ou mal formé.";
 "whatsNew.thanks" = "Merci à @Mayukh-D, qui a posé les bases des comptes multiples et corrigé les crédits sans limite, et à toutes celles et ceux qui ont signalé et testé ces bugs.";
 "settings.general.whatsNew.action" = "Nouveautés";
-"onboarding.providers.heading" = "Quels providers utilises-tu";
+"onboarding.providers.heading" = "Quels fournisseurs utilises-tu";
 "onboarding.app.heading" = "Ce que TokenEater en fait";
 "onboarding.providers.rule" = "au moins un, chacun suffit";
 "onboarding.provider.claude.source" = "CLAUDE CODE · TROUSSEAU";
@@ -1115,20 +1115,20 @@
 "onboarding.provider.checking" = "détection...";
 "onboarding.provider.claude.status.ready" = "détecté et autorisé";
 "onboarding.provider.trackingOff" = "connecté, suivi désactivé";
-"onboarding.provider.lastOne" = "TokenEater a besoin d'au moins un provider";
+"onboarding.provider.lastOne" = "TokenEater a besoin d'au moins un fournisseur";
 "onboarding.provider.codex.signin.scene" = "Connecte-toi avec ton compte ChatGPT, puis relance la détection.";
 "onboarding.provider.codex.notfound.step1" = "installe avec npm i -g @openai/codex";
 "onboarding.provider.codex.notfound.step2" = "connecte-toi une fois : codex login";
 "onboarding.provider.codex.notfound.step3" = "reviens, clique sur re-détecter";
-"onboarding.hero.rule" = "Chaque provider suffit à lui seul. Coupe celui que tu n'utilises pas et toute l'app suit : cartes, barre de menu, historique.";
-"mode.help.all" = "Afficher tous les providers : tableau de bord, popover et barre de menu";
-"mode.help.one" = "N'afficher que %@ : tableau de bord, popover et barre de menu";
+"onboarding.hero.rule" = "Chaque fournisseur suffit à lui seul. Coupe celui que tu n'utilises pas et toute l'app suit : cartes, barre des menus, historique.";
+"mode.help.all" = "Afficher tous les fournisseurs : tableau de bord, popover et barre des menus";
+"mode.help.one" = "N'afficher que %@ : tableau de bord, popover et barre des menus";
 "mode.claudeMenu.help" = "Choisir le compte Claude à afficher";
 "mode.claudeMenu.title" = "Comptes Claude";
 "studio.scope.label" = "Édition";
 "studio.scope.hint" = "Chaque mode garde ses propres dispositions";
-"popover.editor.providerSwitch" = "Sélecteur de provider";
-"popover.editor.providerSwitch.hint" = "Épinglé au-dessus de la disposition, pour qu'un mode provider ait toujours une sortie.";
+"popover.editor.providerSwitch" = "Sélecteur de fournisseur";
+"popover.editor.providerSwitch.hint" = "Épinglé au-dessus de la disposition, pour qu'un mode fournisseur ait toujours une sortie.";
 "popover.editor.accountOrder" = "En mode Tout, les comptes suivent l'ordre des sections réglé dans Studio > Dashboard.";
 "settings.connection.provider" = "Connexion %@";
 "popoverTemplate.sideBySide" = "Côte à côte";
@@ -1140,13 +1140,13 @@
 "menuBarTemplate.duoPills" = "Les deux, pastilles";
 "settings.providers.off" = "Non surveillé";
 "settings.providers.reset" = "Réinitialiser la connexion";
-"settings.providers.reset.hint" = "Oublie les identifiants en cache et les relit. Vos réglages, dispositions et thèmes ne bougent pas.";
+"settings.providers.reset.hint" = "Oublie les identifiants en cache et les relit. Tes réglages, dispositions et thèmes ne bougent pas.";
 "settings.providers.reset.done" = "Connexion réinitialisée, reconnecté";
 "settings.providers.check" = "Vérifier la connexion";
 "dashboard.block.hero" = "Jauge principale";
 "dashboard.block.windows" = "Tuiles de fenêtres";
 "dashboard.block.pacing" = "Rythme";
-"dashboard.block.extraCredits" = "Extra Credits";
+"dashboard.block.extraCredits" = "Crédits supplémentaires";
 "dashboard.block.footer" = "Badges de plan";
 "studio.surface.dashboard" = "Dashboard";
 "studio.surface.dashboard.hint" = "Ordonner et masquer les blocs de la page d'accueil";
@@ -1274,6 +1274,27 @@
 "onboarding.claude.configDir" = "Tu utilises CLAUDE_CONFIG_DIR ? Choisis son dossier";
 "onboarding.claude.configDir.current" = "Dossier : %@ · Modifier";
 
+"settings.notifications.master.off" = "Notifs coupées";
+"update.failed.title" = "La mise à jour a échoué";
+"update.retry" = "Réessayer";
+"update.dismiss" = "Fermer";
+"dashboard.flip.hint" = "Clique pour voir l'autre face";
+"editor.show" = "Afficher";
+"editor.hide" = "Masquer";
+"editor.remove" = "Retirer";
+"metric.back.loading" = "Chargement...";
+"metric.back.total" = "TOTAL";
+"metric.back.peak" = "PIC";
+"metric.back.resets" = "RESET";
+"metric.back.rolling.hours" = "%d h glissantes";
+"metric.back.rolling.days" = "%d j glissants";
+"watcher.state.idle" = "au repos";
+"watcher.state.thinking" = "réfléchit…";
+"watcher.state.executing" = "exécute";
+"watcher.state.waiting" = "attend…";
+"watcher.state.subagent" = "sous-agent";
+"watcher.state.compacting" = "compacte";
+"watcher.state.working" = "travaille…";
 "duration.days" = "%dj";
 "relative.justNow" = "à l'instant";
 "widget.pacing.usedThisWeek" = "%d %% utilisés cette semaine";
