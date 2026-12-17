@@ -1340,3 +1340,25 @@
 "tile.reason.ahead" = "+%d%% d'avance sur le rythme";
 "tile.reason.projected" = "À ce rythme, %d%% au reset";
 "tile.reason.nearLimit" = "Proche de la limite";
+
+/* Any provider but Claude and Codex: Settings > Providers and onboarding */
+"provider.status.notInstalled" = "%@ n'est pas encore sur ce Mac";
+"provider.status.signedOut" = "Pas encore connecté";
+"provider.status.untrackable" = "Cette connexion n'a pas de limites à suivre";
+"provider.status.expired" = "Connexion expirée";
+"provider.status.expired.hint" = "Connexion expirée. Lance %@ pour la renouveler, puis vérifie à nouveau.";
+"provider.status.connected" = "Connecté";
+"provider.status.validUntil" = "Jeton valide jusqu'au %@";
+"settings.providers.signIn.hint" = "Connecte-toi depuis un terminal, puis vérifie la connexion :";
+"settings.providers.supports" = "Pris en charge : %@";
+"settings.providers.installHelp" = "Comment installer %@";
+"settings.providers.custom.title" = "Ajouter ta propre source";
+"settings.providers.custom.subtitle" = "Suis n'importe quel autre outil : un script à toi remplit un petit fichier, TokenEater le lit.";
+"coverage.subtitle.many" = "Tous les fournisseurs sont surveillés de la même façon. Ils ne portent pas les mêmes fonctionnalités.";
+"onboarding.providers.rule.many" = "au moins un, n'importe lequel suffit";
+"onboarding.provider.generic.source" = "CONNEXION LOCALE";
+"onboarding.provider.generic.signin.scene" = "Lance ça dans un terminal pour te connecter, puis relance la détection.";
+"onboarding.provider.generic.untrackable.scene" = "Cette connexion n'a pas de limites d'usage. Connecte-toi avec un compte qui en a, puis relance la détection.";
+"onboarding.provider.generic.notfound.step1" = "installe %@ sur ce Mac";
+"onboarding.provider.generic.notfound.step2" = "connecte-toi une fois : %@";
+"onboarding.provider.generic.notfound.step3" = "reviens, clique sur re-détecter";
