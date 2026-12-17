@@ -16,7 +16,6 @@ final class StatusBarController: NSObject {
     /// resign the fullscreen menu-bar auto-hide causes.
     private var popoverOriginAppPID: pid_t?
     private var cancellables = Set<AnyCancellable>()
-    private var countdownCancellable: AnyCancellable?
 
     private let codexStore: CodexUsageStore
     private let usageStore: UsageStore
@@ -171,7 +170,6 @@ final class StatusBarController: NSObject {
         .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
         .sink { [weak self] _ in
             self?.updateMenuBarIcon()
-            self?.updateCountdownTimer()
         }
         .store(in: &cancellables)
 
@@ -589,26 +587,11 @@ final class StatusBarController: NSObject {
         )
         statusItem.button?.image = MenuBarRenderer.render(data)
         // The bar marks accounts by colour only; hovering it names every
-        // account it marks, in full and in the bar's order.
-        let toolTip = MenuBarRenderer.accountsToolTip(data)
+        // account it marks, in full and in the bar's order. During an outage
+        // it also says when the next check is, which the bar no longer
+        // counts down.
+        let toolTip = MenuBarRenderer.toolTip(data)
         if statusItem.button?.toolTip != toolTip { statusItem.button?.toolTip = toolTip }
-    }
-
-    /// Run a 1-second redraw ONLY while an outage badge is visible, so the
-    /// menu-bar countdown ticks without waking the CPU every second otherwise.
-    private func updateCountdownTimer() {
-        let badgeCountdown = settingsStore.statusShowMenuBarBadge && vendorStatusStore.isDegraded
-        let hasStatusSegment = settingsStore.menuBarComposition.visibleSegments.contains { $0.kind == .serviceStatus }
-        let pinCountdown = hasStatusSegment && vendorStatusStore.worstHealth == .down
-        let active = badgeCountdown || pinCountdown
-        if active, countdownCancellable == nil {
-            countdownCancellable = Timer.publish(every: 1, on: .main, in: .common)
-                .autoconnect()
-                .sink { [weak self] _ in self?.updateMenuBarIcon() }
-        } else if !active {
-            countdownCancellable?.cancel()
-            countdownCancellable = nil
-        }
     }
 
     // MARK: - Click handling

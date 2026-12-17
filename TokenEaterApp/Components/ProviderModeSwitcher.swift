@@ -28,9 +28,10 @@ struct ProviderModeSwitcher: View {
         /// than its neighbour read as an afterthought rather than as app-level
         /// chrome.
         case regular
-        /// Marks and dots, no words. For the popover, where 300 points of
-        /// width are already spoken for and the pills would eat a whole row to
-        /// say something the glyphs say on their own.
+        /// Marks and dots, and the one word "All", which has no mark. For the
+        /// popover, where 300 points of width are already spoken for and the
+        /// pills would eat a whole row to say something the glyphs say on
+        /// their own.
         case dots
 
         var font: CGFloat {
@@ -131,12 +132,10 @@ struct ProviderModeSwitcher: View {
                 if let provider = choice.mode.provider {
                     ProviderGlyph(provider: provider, size: size.font + 2)
                 } else if !size.showsLabel {
-                    // "All" has no mark of its own, so in the wordless variant
-                    // it becomes the one thing that is not a provider mark:
-                    // a filled dot standing for every provider at once.
-                    Circle()
-                        .fill(isActive ? DS.Palette.bgElevated : DS.Palette.textSecondary)
-                        .frame(width: size.font - 1, height: size.font - 1)
+                    // "All" has no mark of its own, so even the wordless
+                    // variant writes its name: a filled dot in its place read
+                    // as a record button.
+                    Text(choice.mode.localizedLabel)
                 }
                 if let account {
                     AccountDot(colorHex: account.colorHex, size: size.dot)

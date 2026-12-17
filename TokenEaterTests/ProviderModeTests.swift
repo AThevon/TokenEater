@@ -14,7 +14,7 @@ struct ProviderModeTests {
         "dashboardComposition", "dashboardComposition.claude", "dashboardComposition.codex",
         "activeProviderMode", "codexEnabled", "claudeEnabled",
         "claudeAccounts.v1", "focusedClaudeAccount", "heroWindows",
-        "sectionOrder", "dashboardLayout",
+        "sectionOrder", "dashboardLayout", SettingsStore.codexSeededInAllKey,
     ]
 
     private func clean() {
@@ -670,7 +670,8 @@ struct ProviderModeReconciliationTests {
     private func makeStore() -> SettingsStore {
         for key in ["claudeEnabled", "codexEnabled", "activeProviderMode",
                     "popoverComposition", "popoverComposition.claude", "popoverComposition.codex",
-                    "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex"] {
+                    "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex",
+                    SettingsStore.codexSeededInAllKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         return SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
