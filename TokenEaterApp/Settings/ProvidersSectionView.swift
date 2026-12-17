@@ -73,7 +73,7 @@ struct ProvidersSectionView: View {
                 if showsCodex {
                     ProviderCard(
                         provider: .codex,
-                        name: "OpenAI Codex",
+                        name: "Codex",
                         isEnabled: settingsStore.codexEnabled,
                         isLive: settingsStore.codexEnabled
                             && codexStore.authState.isTrackable
