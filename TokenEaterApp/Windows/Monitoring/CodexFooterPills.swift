@@ -18,7 +18,7 @@ struct CodexFooterPills: View {
         if codexStore.planType != .unknown {
             pills.append(DashboardPill(
                 id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
-                value: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor
+                value: codexStore.planType.displayLabel, tint: DS.Palette.planBadge
             ))
         }
         if let resets = codexStore.lastUsage?.resetCreditsAvailable {
@@ -48,7 +48,7 @@ struct CodexFooterPills: View {
                     value: credits.unlimited == true
                         ? String(localized: "codex.credits.unlimited")
                         : String(format: String(localized: "codex.credits.balance"),
-                                 credits.balance ?? "-"),
+                                 credits.displayBalance() ?? "-"),
                     tint: DS.Palette.textTertiary
                 ))
             }

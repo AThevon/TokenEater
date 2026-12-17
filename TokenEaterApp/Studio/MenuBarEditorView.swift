@@ -353,13 +353,13 @@ private struct MenuBarTemplateCard: View {
 
     private var fill: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.16) }
-        if hovering { return Color.blue.opacity(0.12) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.12) }
         return Color.white.opacity(0.03)
     }
 
     private var stroke: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.6) }
-        if hovering { return Color.blue.opacity(0.5) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.5) }
         return Color.white.opacity(0.07)
     }
 
@@ -461,7 +461,7 @@ private struct MenuBarTemplateSchematic: View {
             HStack(spacing: Self.spacing) {
                 ForEach(Array(segments.enumerated()), id: \.offset) { i, segment in
                     RoundedRectangle(cornerRadius: segment.effectiveStyle == .pill ? 4 : 2)
-                        .fill(highlighted ? Color.blue.opacity(0.55) : Color.white.opacity(0.22))
+                        .fill(highlighted ? DS.Palette.accentStudio.opacity(0.55) : Color.white.opacity(0.22))
                         .frame(width: max(available * weights[i] / total, 2), height: 10)
                 }
             }
@@ -526,8 +526,8 @@ private struct MenuBarLivePreview: View {
                         ZStack {
                             if selectedSegmentID == hit.id {
                                 RoundedRectangle(cornerRadius: 5)
-                                    .stroke(Color.blue, lineWidth: 1.5)
-                                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.blue.opacity(0.12)))
+                                    .stroke(DS.Palette.accentStudio, lineWidth: 1.5)
+                                    .background(RoundedRectangle(cornerRadius: 5).fill(DS.Palette.accentStudio.opacity(0.12)))
                             }
                             Color.clear.contentShape(Rectangle())
                         }
@@ -792,7 +792,7 @@ private struct MenuBarSegmentRow: View {
                 Button(action: onToggleHidden) {
                     Image(systemName: segment.isHidden ? "eye.slash.fill" : "eye.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(segment.isHidden ? .white.opacity(0.35) : .blue)
+                        .foregroundStyle(segment.isHidden ? .white.opacity(0.35) : DS.Palette.accentStudio)
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -828,13 +828,13 @@ private struct MenuBarSegmentRow: View {
     }
 
     private var rowFill: Color {
-        if isDragging { return Color.blue.opacity(0.12) }
-        if isSelected { return Color.blue.opacity(0.08) }
+        if isDragging { return DS.Palette.accentStudio.opacity(0.12) }
+        if isSelected { return DS.Palette.accentStudio.opacity(0.08) }
         return segment.isHidden ? Color.white.opacity(0.015) : Color.white.opacity(0.04)
     }
 
     private var rowStroke: Color {
-        if isDragging || isSelected { return Color.blue.opacity(0.6) }
+        if isDragging || isSelected { return DS.Palette.accentStudio.opacity(0.6) }
         return segment.isHidden ? Color.white.opacity(0.04) : Color.white.opacity(0.08)
     }
 

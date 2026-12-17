@@ -334,7 +334,8 @@ struct MetricTile: View {
                 if let delta = insights?.deltaPercent {
                     Text(String(format: "%+.0f%%", delta))
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(delta >= 0 ? DS.Palette.semanticWarning : DS.Palette.brandPrimary)
+                        // Neutral: a busier week is not a warning by itself.
+                        .foregroundStyle(DS.Palette.textSecondary)
                         .monospacedDigit()
                 }
             }
