@@ -331,6 +331,14 @@ struct HistorySummary: Sendable {
     let topModel: (kind: ModelKind, tokens: Int)?
     let topProject: (path: String, tokens: Int)?
     let sessionsCount: Int
+    /// Input the models read fresh: uncached input plus cache writes, the
+    /// input half of `totalActive`.
+    var inputTokens: Int = 0
+    /// Tokens the models wrote back, the other half of `totalActive`.
+    var outputTokens: Int = 0
+    /// Days (hours on the 24h range) the range covers so far, from its first
+    /// bucket to now: a range that began yesterday is not averaged over 30.
+    var periodCount: Int = 0
 
     var totalIncludingCache: Int { totalActive + totalCached }
 
@@ -341,6 +349,29 @@ struct HistorySummary: Sendable {
 
     var averagePerSession: Int {
         sessionsCount == 0 ? 0 : totalActive / sessionsCount
+    }
+
+    /// Active tokens per day (per hour on the 24h range).
+    var averagePerPeriod: Int {
+        periodCount == 0 ? 0 : totalActive / periodCount
+    }
+
+    /// Share of the active tokens that were input, 0...1, nil with no traffic.
+    var inputShare: Double? {
+        let total = inputTokens + outputTokens
+        return total == 0 ? nil : Double(inputTokens) / Double(total)
+    }
+
+    /// Calendar days (hours on an hourly range) from the first bucket that
+    /// carries tokens to `now`, both counted, capped by the range length.
+    static func periodCount(of buckets: [HistoryBucket], range: HistoryRange, now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let cap = Int(range.seconds / range.bucketSeconds)
+        guard let first = buckets.filter({ $0.totalActive > 0 }).map(\.date).min() else { return 0 }
+        let component: Calendar.Component = range.isHourly ? .hour : .day
+        let start = calendar.dateInterval(of: component, for: first)?.start ?? first
+        let end = calendar.dateInterval(of: component, for: now)?.start ?? now
+        let elapsed = calendar.dateComponents([component], from: start, to: end).value(for: component) ?? 0
+        return min(max(elapsed + 1, 1), cap)
     }
 
     var deltaPercent: Double? {

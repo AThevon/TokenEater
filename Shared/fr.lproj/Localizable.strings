@@ -657,8 +657,6 @@
 "history.range.30d" = "30j";
 "history.range.90d" = "90j";
 "history.filter.all" = "Tous";
-"history.accounts.all" = "Tous les comptes";
-"history.accounts.help" = "Les comptes Claude que l'Historique additionne. Codex reste compté dans tous les cas.";
 "history.hero.label" = "TOKENS ACTIFS";
 "history.hero.deltaSuffix" = "vs %@";
 "history.hero.active" = "actifs";
@@ -669,16 +667,22 @@
 "history.empty.subtitle" = "Utilise Claude Code ou Codex pour remplir ton historique. TokenEater additionne les tokens de tes sessions locales.";
 "history.empty.filter.all" = "Rien sur les %@ derniers";
 "history.empty.filter.model" = "Pas d'usage %@ sur les %@ derniers";
-"history.chip.cacheHit" = "Cache hit";
-"history.chip.cacheHit.sub" = "%@ depuis le cache";
+"history.hero.perSession" = "par session";
+"history.chip.avgPerDay" = "Moy / jour";
+"history.chip.avgPerDay.sub" = "sur %d jours";
+"history.chip.avgPerDay.sub.one" = "sur %d jour";
+"history.chip.avgPerHour" = "Moy / heure";
+"history.chip.avgPerHour.sub" = "sur %d heures";
+"history.chip.avgPerHour.sub.one" = "sur %d heure";
+"history.chip.inputOutput" = "Entrée / sortie";
+"history.chip.inputOutput.value" = "%d%% / %d%%";
+"history.chip.inputOutput.sub" = "%@ entrée · %@ sortie";
 "history.chip.heaviest" = "Le plus chargé";
 "history.chip.heaviest.sub" = "%@ tokens";
 "history.chip.topProject" = "Top projet";
 "history.chip.topProject.sub" = "%@ tokens";
-"history.chip.topModel" = "Top model";
+"history.chip.topModel" = "Top modèle";
 "history.chip.topModel.sub" = "%d%% du total";
-"history.chip.avgPerSession" = "Moy / session";
-"history.chip.avgPerSession.sub" = "%d sessions";
 
 /* Stats card tabs */
 "history.tab.tokens" = "Tokens";
@@ -1306,3 +1310,10 @@
 "dashboard.row.open" = "Afficher les cartes de cette section";
 "dashboard.row.close" = "Masquer les cartes de cette section";
 "dashboard.layout.rows" = "À partir de trois sections, Tout montre une rangée par section, pour que toute la page tienne sur un écran. Clique sur une rangée pour voir ses cartes.";
+
+/* Why a dashboard tile is orange or red */
+"tile.reason.full" = "Limite atteinte";
+"tile.reason.threshold" = "Au-dessus de ton seuil de %d%%";
+"tile.reason.ahead" = "+%d%% d'avance sur le rythme";
+"tile.reason.projected" = "À ce rythme, %d%% au reset";
+"tile.reason.nearLimit" = "Proche de la limite";

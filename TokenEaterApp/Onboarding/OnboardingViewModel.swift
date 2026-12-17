@@ -64,14 +64,15 @@ final class OnboardingViewModel: ObservableObject {
     /// onboarding shows the user's existing preference.
     @Published var watcherEnabled: Bool
 
-    /// Cards that can reach a ready state: one per provider the user is
-    /// tracking, plus the two feature cards.
+    /// The steps the wizard needs: one per provider the user is tracking.
+    /// The feature cards (notifications, Agent Watchers) are optional and
+    /// never counted: a wizard that said "2 / 4 ready" over a finished setup
+    /// read as unfinished.
     ///
-    /// A provider switched off is not an unfinished step. Counting it was what
-    /// left the bar permanently short of full for anyone who only uses one of
-    /// the two, which reads as "you did not finish" on a wizard they did in
-    /// fact finish.
-    var totalSteps: Int { (claudeEnabled ? 1 : 0) + (codexEnabled ? 1 : 0) + 2 }
+    /// A provider switched off is not an unfinished step either. Counting it
+    /// left the bar permanently short of full for anyone who only uses one
+    /// of the two.
+    var totalSteps: Int { (claudeEnabled ? 1 : 0) + (codexEnabled ? 1 : 0) }
 
     /// Where each provider stands. One vocabulary, so the two cards are the
     /// same card: see `ProviderSetupState`.
@@ -176,18 +177,15 @@ final class OnboardingViewModel: ObservableObject {
     /// actually uses, so one working provider is enough to be useful.
     var canFinish: Bool { claudeReady || codexReady }
 
-    /// How many of the cards on screen are in their ready state. One per
-    /// tracked provider, since detection and authorization are one card now,
-    /// plus the feature toggles, which count when on (Watchers) or authorized
-    /// (Notifications).
+    /// How many tracked providers are ready, out of `totalSteps`.
     var readyCount: Int {
-        var count = 0
-        if claudeReady { count += 1 }
-        if codexReady { count += 1 }
-        if notificationStatus == .authorized { count += 1 }
-        if watcherEnabled { count += 1 }
-        return min(count, totalSteps)
+        (claudeReady ? 1 : 0) + (codexReady ? 1 : 0)
     }
+
+    /// Finish only stands out once every tracked provider is ready. It stays
+    /// usable as soon as one is (`canFinish`), but while another still waits
+    /// for its Authorize, the brighter button must be that one.
+    var finishIsProminent: Bool { canFinish && readyCount == totalSteps }
 
     /// Updates `SettingsStore.overlayEnabled` whenever the user flicks the
     /// Watchers toggle. Called from `WatchersCard`.
