@@ -10,15 +10,20 @@ import SwiftUI
 /// not a behaviour; it is that provider's setup, and it belongs on that
 /// provider's card.
 ///
-/// Both providers now run the same five states through the same slots. The
+/// Every provider runs the same five states through the same slots. The
 /// content differs where the platforms genuinely differ (Claude's third state
-/// raises a system dialog, OpenAI's asks you to run a command), but the card,
-/// the order and the place to look are the same.
+/// raises a system dialog, the others ask you to run a command), but the card,
+/// the order and the place to look are the same. Claude and Codex keep their
+/// own scenes and words; any other provider fills the same slots from its
+/// descriptor (name, mark, login command) and what its source reported.
 struct ProviderSetupCard: View {
     let provider: MetricProvider
+    /// Its place in the row, which alternates the tilt.
+    var index: Int = 0
     @ObservedObject var viewModel: OnboardingViewModel
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    @EnvironmentObject private var providersStore: ProvidersStore
 
     @State private var isMovingFolder = false
     @State private var folderFailure: AccountConnectResult?
@@ -27,7 +32,7 @@ struct ProviderSetupCard: View {
 
     var body: some View {
         OnboardingCard(
-            tilt: provider == .claude ? .left : .right,
+            tilt: index.isMultiple(of: 2) ? .left : .right,
             title: provider.displayName,
             statusText: statusText,
             statusColor: statusColor,
@@ -54,15 +59,14 @@ struct ProviderSetupCard: View {
         // to be mirrored back or progress would not move when one is flicked.
         .onChange(of: settingsStore.claudeEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
         .onChange(of: settingsStore.codexEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
+        .onChange(of: settingsStore.otherProvidersEnabled) { _, _ in viewModel.syncTracking(from: settingsStore) }
     }
 
     // MARK: - State
 
     private var state: ProviderSetupState { viewModel.setupState(for: provider) }
 
-    private var isTracked: Bool {
-        provider == .claude ? settingsStore.claudeEnabled : settingsStore.codexEnabled
-    }
+    private var isTracked: Bool { settingsStore.isProviderEnabled(provider) }
 
     /// The last provider standing cannot be turned off. The store allows it so
     /// its own state stays simple; refusing it here is cheaper than an app
@@ -71,14 +75,23 @@ struct ProviderSetupCard: View {
         isTracked && settingsStore.activeProviders.count < 2
     }
 
-    private var trackingBinding: Binding<Bool> {
-        provider == .claude ? $settingsStore.claudeEnabled : $settingsStore.codexEnabled
+    private var descriptor: ProviderDescriptor? { ProviderRegistry.descriptor(for: provider) }
+
+    /// What the app reads for a provider that is not Claude or Codex, in the
+    /// shared words.
+    private var summary: ProviderConnectionSummary? {
+        guard let descriptor, let auth = viewModel.providerStatuses[provider] else { return nil }
+        return ProviderConnectionSummary(descriptor: descriptor, auth: auth)
     }
 
+    private var loginCommand: String { descriptor?.setup.loginCommand ?? "" }
+
     private var sourceLabel: String {
-        String(localized: provider == .claude
-               ? "onboarding.provider.claude.source"
-               : "onboarding.provider.codex.source")
+        switch provider {
+        case .claude: return String(localized: "onboarding.provider.claude.source")
+        case .codex:  return String(localized: "onboarding.provider.codex.source")
+        default:      return String(localized: "onboarding.provider.generic.source")
+        }
     }
 
     // MARK: - Scene
@@ -195,17 +208,22 @@ struct ProviderSetupCard: View {
             switch provider {
             case .claude: keyScene
             case .codex:  commandScene(command: ProviderRegistry.codex.setup.loginCommand,
-                                       caption: "onboarding.provider.codex.signin.scene")
-            // The card only runs for Claude and Codex (`setupState` never
-            // asks another provider for an action); nothing to show.
-            default:      EmptyView()
+                                       caption: String(localized: "onboarding.provider.codex.signin.scene"))
+            default:      commandScene(command: loginCommand,
+                                       caption: summary?.state == .untrackable
+                                           ? String(localized: "onboarding.provider.generic.untrackable.scene")
+                                           : String(localized: "onboarding.provider.generic.signin.scene"))
             }
 
         case .ready:
             switch provider {
             case .claude: terminalPreview.padding(10)
-            case .codex:  loginScene.padding(10)
-            default:      EmptyView()
+            case .codex:
+                loginScene(title: String(localized: "codex.status.connected"), detail: accountLine)
+                    .padding(10)
+            default:
+                loginScene(title: summary?.lead ?? "", detail: summary?.facts.joined(separator: " · ") ?? "")
+                    .padding(10)
             }
 
         case .failed(let message):
@@ -240,7 +258,7 @@ struct ProviderSetupCard: View {
 
     /// OpenAI's third state. The work happens in a terminal, so the card shows
     /// the exact command rather than a button that cannot do it for you.
-    private func commandScene(command: String, caption: LocalizedStringResource) -> some View {
+    private func commandScene(command: String, caption: String) -> some View {
         VStack(spacing: 10) {
             Text(command)
                 .font(.system(size: 12, design: .monospaced))
@@ -310,15 +328,17 @@ struct ProviderSetupCard: View {
         )
     }
 
-    private var loginScene: some View {
+    /// A signed-in login: the provider's mark, then the plan and the token's
+    /// validity.
+    private func loginScene(title: String, detail: String) -> some View {
         HStack(spacing: 11) {
-            ProviderGlyph(provider: .codex, size: 22)
+            ProviderGlyph(provider: provider, size: 22)
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
-                Text("codex.status.connected")
+                Text(title)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.9))
-                Text(accountLine)
+                Text(detail)
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(2)
@@ -392,19 +412,21 @@ struct ProviderSetupCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
     }
 
-    private var installSteps: [LocalizedStringResource] {
+    private var installSteps: [String] {
         switch provider {
         case .claude:
-            return ["onboarding.card.claudecode.notfound.step1",
-                    "onboarding.card.claudecode.notfound.step2",
-                    "onboarding.card.claudecode.notfound.step3"]
+            return [String(localized: "onboarding.card.claudecode.notfound.step1"),
+                    String(localized: "onboarding.card.claudecode.notfound.step2"),
+                    String(localized: "onboarding.card.claudecode.notfound.step3")]
         case .codex:
-            return ["onboarding.provider.codex.notfound.step1",
-                    "onboarding.provider.codex.notfound.step2",
-                    "onboarding.provider.codex.notfound.step3"]
-        // No install guide written for another provider yet.
+            return [String(localized: "onboarding.provider.codex.notfound.step1"),
+                    String(localized: "onboarding.provider.codex.notfound.step2"),
+                    String(localized: "onboarding.provider.codex.notfound.step3")]
+        // The same three steps, in the provider's own name and command.
         default:
-            return []
+            return [String(format: String(localized: "onboarding.provider.generic.notfound.step1"), provider.displayName),
+                    String(format: String(localized: "onboarding.provider.generic.notfound.step2"), loginCommand),
+                    String(localized: "onboarding.provider.generic.notfound.step3")]
         }
     }
 
@@ -417,14 +439,16 @@ struct ProviderSetupCard: View {
     private var control: some View {
         HStack(spacing: 8) {
             actionButton
-            Toggle("", isOn: trackingBinding)
-                .toggleStyle(SwitchToggleStyle(tint: DS.Palette.brandPrimary))
-                .controlSize(.mini)
-                .labelsHidden()
-                .accessibilityLabel(Text(verbatim: provider.displayName))
-                .disabled(isLastTracked)
-                .opacity(isLastTracked ? 0.45 : 1)
-                .help(isLastTracked ? String(localized: "onboarding.provider.lastOne") : "")
+            ProviderTrackingSwitch(provider: provider, isOn: isTracked) { tracking in
+                Toggle("", isOn: tracking)
+                    .toggleStyle(SwitchToggleStyle(tint: DS.Palette.brandPrimary))
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .accessibilityLabel(Text(verbatim: provider.displayName))
+                    .disabled(isLastTracked)
+                    .opacity(isLastTracked ? 0.45 : 1)
+                    .help(isLastTracked ? String(localized: "onboarding.provider.lastOne") : "")
+            }
         }
     }
 
@@ -447,10 +471,10 @@ struct ProviderSetupCard: View {
                     label: String(localized: "onboarding.card.connect.authorize"),
                     isProminent: true
                 ) { viewModel.connect() }
-            case .codex:
-                OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
+            // Codex and the others: the sign-in happens in a terminal, so
+            // the card shows the command and re-reads after.
             default:
-                EmptyView()
+                OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
             }
 
         case .failed:
@@ -469,9 +493,11 @@ struct ProviderSetupCard: View {
         case .checking:
             return String(localized: "onboarding.card.claudecode.status.checking")
         case .notInstalled:
-            return provider == .claude
-                ? String(localized: "onboarding.card.claudecode.status.notfound")
-                : String(localized: "codex.status.notInstalled")
+            switch provider {
+            case .claude: return String(localized: "onboarding.card.claudecode.status.notfound")
+            case .codex:  return String(localized: "codex.status.notInstalled")
+            default:      return summary?.lead ?? ""
+            }
         case .needsAction:
             switch provider {
             case .claude:
@@ -481,16 +507,20 @@ struct ProviderSetupCard: View {
                     ? String(localized: "codex.status.apiKey")
                     : String(localized: "codex.status.noCredentials")
             default:
-                return ""
+                return summary?.lead ?? ""
             }
         case .ready:
-            return provider == .claude
-                ? String(localized: "onboarding.provider.claude.status.ready")
-                : String(localized: "codex.status.connected")
+            switch provider {
+            case .claude: return String(localized: "onboarding.provider.claude.status.ready")
+            case .codex:  return String(localized: "codex.status.connected")
+            default:      return summary?.lead ?? ""
+            }
         case .failed:
-            return provider == .claude
-                ? String(localized: "onboarding.card.connect.status.failed")
-                : String(localized: "codex.status.expired")
+            switch provider {
+            case .claude: return String(localized: "onboarding.card.connect.status.failed")
+            case .codex:  return String(localized: "codex.status.expired")
+            default:      return String(localized: "provider.status.expired")
+            }
         }
     }
 
@@ -508,11 +538,8 @@ struct ProviderSetupCard: View {
     // MARK: - Actions
 
     private func refresh() {
-        switch provider {
-        case .claude: viewModel.checkClaudeCode()
-        case .codex:  viewModel.checkCodex()
-        default:      break
-        }
+        viewModel.useProviders(providersStore)
+        viewModel.checkProvider(provider)
         viewModel.syncTracking(from: settingsStore)
     }
 }
