@@ -871,9 +871,21 @@
 "popoverTemplate.complete" = "Complete";
 "settings.providers.claude.connecting" = "Connecting";
 "codex.status.notInstalled.claude" = "No credentials found";
-"monitoring.codex.invitation" = "A Codex login is available on this Mac. Track its usage alongside Claude?";
-"monitoring.codex.invitation.enable" = "Track Codex";
+"monitoring.provider.invitation" = "A %@ login is available on this Mac. Track its usage alongside Claude?";
+"monitoring.provider.invitation.enable" = "Track %@";
 "monitoring.codex.invitation.dismiss" = "Dismiss";
+"dashboard.window.daily" = "Daily";
+"dashboard.window.monthly" = "Monthly";
+"dashboard.pacing.daily" = "Daily pacing";
+"dashboard.pacing.monthly" = "Monthly pacing";
+"provider.notice.expired" = "Your %1$@ login expired. Run %2$@ to sign in again.";
+"provider.notice.expired.noCommand" = "Your %@ login expired. Sign in again to keep tracking it.";
+"provider.notice.notInstalled" = "%1$@ isn't set up on this Mac yet. Install it, then run %2$@ to sign in.";
+"provider.notice.notInstalled.noCommand" = "%@ isn't set up on this Mac yet.";
+"provider.notice.noLogin" = "No %1$@ login found. Run %2$@ to sign in.";
+"provider.notice.noLogin.noCommand" = "No %@ login found. Sign in to start tracking it.";
+"provider.notice.untrackable" = "This %@ login has no usage limits to track.";
+"provider.notice.rateLimited" = "%@ is temporarily rate limited. Retrying automatically.";
 "providerMode.all" = "All";
 
 /* Provider names (ProviderRegistry). Product names, the same in every language. */

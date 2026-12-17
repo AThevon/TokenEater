@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One section of the All dashboard as a row: its name, then the session and
-/// week used, the week's pace and the next reset. A click opens the section's
+/// One section of the All dashboard as a row: its name, then its first
+/// windows (Claude's and Codex's session and week, a monthly provider's
+/// month), the pace and the next reset. A click opens the section's
 /// cards under it (`MonitoringView` keeps which rows are open).
 struct DashboardSectionRow<Header: View>: View {
     @EnvironmentObject private var themeStore: ThemeStore
@@ -61,8 +62,9 @@ struct DashboardSectionRow<Header: View>: View {
 
     private func cells(showPace: Bool, showReset: Bool) -> some View {
         HStack(spacing: DS.Spacing.lg) {
-            cell(String(localized: "dashboard.row.session"), window: summary.session)
-            cell(String(localized: "metric.weekly"), window: summary.weekly)
+            ForEach(Array(summary.cells.enumerated()), id: \.offset) { _, cell in
+                self.cell(cell.label, window: cell.window)
+            }
             if showPace {
                 paceCell
             }
@@ -148,24 +150,15 @@ struct ClaudeSectionRow<Header: View>: View {
     }
 }
 
-/// Codex's row.
-struct CodexSectionRow<Header: View>: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+/// The row of any provider but Claude, kept current by its own store:
+/// `ProvidersStore` does not relay its children's changes.
+struct ProviderSectionRow<Header: View>: View {
+    @ObservedObject var store: ProviderUsageStore
     let expanded: Bool
     @ViewBuilder let header: () -> Header
     let onToggle: () -> Void
 
     var body: some View {
-        DashboardSectionRow(
-            summary: .codex(
-                windows: codexStore.windows,
-                lastNumbersDate: codexStore.lastNumbersDate,
-                hasNumbers: !codexStore.hasNoNumbers,
-                hasProblem: codexStore.errorState != .none
-            ),
-            expanded: expanded,
-            header: header,
-            onToggle: onToggle
-        )
+        DashboardSectionRow(summary: .provider(store), expanded: expanded, header: header, onToggle: onToggle)
     }
 }
