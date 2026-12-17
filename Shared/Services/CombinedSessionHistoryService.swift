@@ -18,7 +18,7 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
     private let isCodexEnabled: @Sendable () -> Bool
 
     static let codexEnabledDefault: @Sendable () -> Bool = {
-        UserDefaults.standard.object(forKey: "codexEnabled") as? Bool ?? false
+        UserDefaults.standard.object(forKey: ProviderRegistry.codex.storage.enabled) as? Bool ?? false
     }
 
     /// - Parameters:

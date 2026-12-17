@@ -141,6 +141,8 @@ struct ProviderModeTests {
     func restoreLoadsTheModeLayout() {
         let store = makeStore()
         defer { clean() }
+        // A launch reopens a provider's mode only while that provider is on.
+        store.codexEnabled = true
 
         store.popoverComposition = PopoverBuiltinTemplate.minimalist.composition
         store.activeProviderMode = .codex

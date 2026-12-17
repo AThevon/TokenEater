@@ -90,7 +90,7 @@ final class SettingsStore: ObservableObject {
     /// simple, and `activeProviders` reports the truth either way.
     @Published var claudeEnabled: Bool = true {
         didSet {
-            UserDefaults.standard.set(claudeEnabled, forKey: "claudeEnabled")
+            UserDefaults.standard.set(claudeEnabled, forKey: ProviderRegistry.claude.storage.enabled)
             reconcileProviderMode()
         }
     }
@@ -462,7 +462,7 @@ final class SettingsStore: ObservableObject {
     /// Providers card offers the toggle instead.
     @Published var codexEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(codexEnabled, forKey: "codexEnabled")
+            UserDefaults.standard.set(codexEnabled, forKey: ProviderRegistry.codex.storage.enabled)
             reconcileProviderMode()
             if codexEnabled { seedCodexInAllMode() }
         }
@@ -471,6 +471,8 @@ final class SettingsStore: ObservableObject {
     /// Set once Codex has had its place in the All layouts, so removing it
     /// from them is final: turning Codex off and on again does not put it
     /// back.
+    /// The name 6.0 shipped, which Codex's descriptor declares too
+    /// (`ProviderStorageKeys.seededInAllMode`, held equal by the registry tests).
     static let codexSeededInAllKey = "codexSeededInAllMode"
 
     /// Gives Codex its place in the All layouts the first time it is on, as
@@ -888,10 +890,10 @@ final class SettingsStore: ObservableObject {
     /// Codex CLI refreshes it. Auto-enabling on a stale credential would poll,
     /// fail, and notify about a login the user never asked us to watch.
     private static func resolveCodexEnabled(authStateProvider: () -> CodexAuthState) -> Bool {
-        if let stored = UserDefaults.standard.object(forKey: "codexEnabled") as? Bool { return stored }
+        if let stored = UserDefaults.standard.object(forKey: ProviderRegistry.codex.storage.enabled) as? Bool { return stored }
         let state = authStateProvider()
         let detected = state.isTrackable && !state.isExpired()
-        UserDefaults.standard.set(detected, forKey: "codexEnabled")
+        UserDefaults.standard.set(detected, forKey: ProviderRegistry.codex.storage.enabled)
         return detected
     }
 
@@ -921,7 +923,7 @@ final class SettingsStore: ObservableObject {
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)
         // Defaults to true so every existing install keeps tracking Claude.
-        self.claudeEnabled = UserDefaults.standard.object(forKey: "claudeEnabled") as? Bool ?? true
+        self.claudeEnabled = UserDefaults.standard.object(forKey: ProviderRegistry.claude.storage.enabled) as? Bool ?? true
         self.lastSeenVersion = UserDefaults.standard.string(forKey: "lastSeenVersion") ?? ""
         self.dashboardComposition = Self.loadDashboard(for: .all)
         self.popoverShowsProviderSwitch =
@@ -1091,8 +1093,18 @@ final class SettingsStore: ObservableObject {
         // The focused account is restored the same way, and only while it is
         // still running: a paused or removed one leaves Claude mode on the
         // main account, whose layout lives under the plain `.claude` key.
-        let restoredMode = UserDefaults.standard.string(forKey: "activeProviderMode")
-            .flatMap(ProviderMode.init(rawValue:)) ?? .all
+        //
+        // The mode is reconciled against the providers on, as a switch does
+        // at run time (`reconcileProviderMode`): a stored mode whose provider
+        // is off, unknown to this build, or a string that is no mode at all
+        // comes back as All and is written back as such, rather than
+        // reopening a mode with nothing to show and leaving the stale value
+        // for the next launch.
+        let storedMode = UserDefaults.standard.string(forKey: "activeProviderMode")
+        let restoredMode = Self.restorableMode(storedMode, activeProviders: activeProviders)
+        if let storedMode, storedMode != restoredMode.rawValue {
+            UserDefaults.standard.set(restoredMode.rawValue, forKey: "activeProviderMode")
+        }
         let restoredAccount = UserDefaults.standard.string(forKey: Self.focusedAccountKey)
             .map(AccountID.init(rawValue:))
             .flatMap { id in claudeAccounts.contains { $0.id == id && !$0.isPaused } ? id : nil }
@@ -1104,6 +1116,14 @@ final class SettingsStore: ObservableObject {
             self._activeProviderMode = Published(initialValue: restoredMode)
             loadCompositions(suffix: compositionSuffix, mode: restoredMode, account: focusedClaudeAccount)
         }
+    }
+
+    /// The mode a launch reopens: the stored one while it parses and its
+    /// provider is on, All otherwise. Nothing stored is All too.
+    nonisolated static func restorableMode(_ stored: String?, activeProviders: [MetricProvider]) -> ProviderMode {
+        guard let mode = stored.flatMap(ProviderMode.init(rawValue:)) else { return .all }
+        guard let provider = mode.provider else { return mode }
+        return activeProviders.contains(provider) ? mode : .all
     }
 
     // MARK: - Popover persistence

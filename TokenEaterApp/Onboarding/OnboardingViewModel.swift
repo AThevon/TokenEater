@@ -107,6 +107,11 @@ final class OnboardingViewModel: ObservableObject {
             case .noCredentials, .apiKeyOnly: return .needsAction
             case .chatgpt:                   return .ready
             }
+
+        // Onboarding detects Claude and Codex only. Another provider is
+        // never reported ready, so it cannot count as a finished step.
+        default:
+            return .notInstalled
         }
     }
 

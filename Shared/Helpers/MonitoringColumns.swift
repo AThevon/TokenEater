@@ -27,6 +27,10 @@ enum MonitoringColumns {
             return [.claude(accounts.contains(focused) ? focused : .main)]
         case .codex:
             return sections.contains(.codex) ? [.codex] : []
+        // The home has no section for another provider yet, so its mode
+        // shows none rather than Codex's.
+        default:
+            return []
         }
     }
 

@@ -4,7 +4,7 @@ final class SharedFileService: SharedFileServiceProtocol, @unchecked Sendable {
     private static let appGroupID = "group.com.tokeneater"
     private static let legacyDirectoryName = "com.tokeneater.shared"
     private static let oldDirectoryName = "com.claudeusagewidget.shared"
-    private static let fileName = "shared.json"
+    private static let fileName = ProviderRegistry.claude.storage.sharedFile
     /// The file this instance reads and writes. A second Claude account keeps
     /// its own file so it never overwrites the main account's widget data.
     private let instanceFileName: String

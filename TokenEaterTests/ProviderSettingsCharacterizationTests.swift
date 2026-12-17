@@ -7,9 +7,10 @@ import Foundation
 /// foundation turns `ProviderMode` and the Codex kinds into data, so the
 /// refactor can prove an existing install restores exactly what it did.
 ///
-/// Some of what is pinned here is surprising rather than designed (see the
-/// test names that say "today"). It is pinned anyway: changing it is a
-/// decision for its own PR, not a side effect of the refactor.
+/// Some of what was pinned here was surprising rather than designed. It was
+/// pinned anyway: changing it is a decision for its own PR, not a side effect
+/// of the refactor. The provider identity PR made two such decisions, marked
+/// where they changed an expectation.
 @Suite("Provider characterization: settings", .serialized)
 @MainActor
 struct ProviderSettingsCharacterizationTests {
@@ -120,7 +121,10 @@ struct ProviderSettingsCharacterizationTests {
         #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == raw)
     }
 
-    @Test("an unknown or missing mode reads as All and the stored string is left untouched")
+    // Changed on purpose by the provider identity refactor: an unknown
+    // stored mode used to read as All while the stored string stayed until
+    // the next switch. A launch now writes All back, as a switch would.
+    @Test("an unknown mode reads as All and is written back as All; a missing one stays missing")
     func unknownModeReadsAll() {
         for raw in ["copilot", "Codex", "", "claudeWork"] {
             clean()
@@ -129,8 +133,7 @@ struct ProviderSettingsCharacterizationTests {
             let store = makeStore()
             #expect(store.activeProviderMode == .all, "raw \(raw)")
             #expect(store.compositionSuffix == "", "raw \(raw)")
-            // Nothing rewrites it at launch: it stays until the next switch.
-            #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == raw, "raw \(raw)")
+            #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == "all", "raw \(raw)")
         }
 
         clean()
@@ -167,23 +170,27 @@ struct ProviderSettingsCharacterizationTests {
         defaults.removePersistentDomain(forName: suite)
     }
 
-    @Test("today: a stored Codex mode is restored at launch even with Codex off")
+    // Changed on purpose by the provider identity refactor: this used to
+    // restore Codex mode with Codex off, until the next write to a provider
+    // switch. A launch now reconciles the mode the way that write did.
+    @Test("a stored Codex mode falls back to All at launch when Codex is off")
     func codexModeRestoredWithCodexOff() {
         clean()
         UserDefaults.standard.set(false, forKey: "codexEnabled")
         UserDefaults.standard.set("codex", forKey: "activeProviderMode")
         let store = makeStore()
-        // Init assigns the mode's backing store directly and runs no
-        // reconciliation, so the mode outlives the provider until the next
-        // change to the provider switches or the account list.
-        #expect(store.activeProviderMode == .codex)
-        #expect(store.compositionSuffix == ".codex")
-        #expect(store.activeProviders == [.claude])
-
-        // The next write to the Codex switch, even an unchanged one, puts it
-        // back in All.
-        store.codexEnabled = false
         #expect(store.activeProviderMode == .all)
+        #expect(store.compositionSuffix == "")
+        #expect(store.activeProviders == [.claude])
+        #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == "all")
+
+        // Claude mode with Claude off is the same case.
+        clean()
+        UserDefaults.standard.set(true, forKey: "codexEnabled")
+        UserDefaults.standard.set(false, forKey: "claudeEnabled")
+        UserDefaults.standard.set("claude", forKey: "activeProviderMode")
+        #expect(makeStore().activeProviderMode == .all)
+        #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == "all")
     }
 
     @Test("a restored provider mode loads that mode's own stored layout")

@@ -853,6 +853,11 @@
 "monitoring.codex.invitation.enable" = "Suivre Codex";
 "monitoring.codex.invitation.dismiss" = "Ignorer";
 "providerMode.all" = "Tout";
+
+/* Provider names (ProviderRegistry). Product names, the same in every language. */
+"provider.claude.name" = "Claude";
+"provider.codex.name" = "Codex";
+
 "settings.providers.claude.connected" = "Connecté avec Claude Code";
 "settings.providers.lastOne" = "Au moins un fournisseur doit rester actif, sinon il n'y a plus rien à suivre.";
 "codex.hero.noWindow" = "Aucune fenêtre";

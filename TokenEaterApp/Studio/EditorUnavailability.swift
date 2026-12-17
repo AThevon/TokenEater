@@ -224,6 +224,8 @@ extension EditorUnavailability {
         case .claude: return usage.lastUpdate != nil
         case .codex: return codex.lastUpdate != nil
         case nil: return usage.lastUpdate != nil || codex.lastUpdate != nil
+        // No store fetches for another provider yet: nothing has landed.
+        default: return false
         }
     }
 
