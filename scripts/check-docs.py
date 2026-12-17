@@ -39,6 +39,10 @@ SERVICE_MOCK_EXCEPTIONS = {
     "CombinedSessionHistoryService",
 }
 
+# A provider's usage source is named `<Provider>UsageSource` and implements
+# the shared protocol of that name rather than one of its own.
+USAGE_SOURCE = "UsageSource"
+
 PATH_EXTENSIONS = (".swift", ".md", ".yml", ".yaml", ".json", ".sh", ".txt",
                    ".plist", ".applescript", ".xml", ".py")
 
@@ -173,6 +177,14 @@ def check_service_convention() -> None:
     mocks = {p.stem for p in (ROOT / "TokenEaterTests/Mocks").glob("*.swift")}
 
     for service in sorted(services):
+        # Every provider's source (`CodexUsageSource`, ...) conforms to the
+        # one `UsageSource` protocol and shares its one mock.
+        if service.endswith(USAGE_SOURCE) and service != USAGE_SOURCE:
+            if USAGE_SOURCE not in protocols:
+                fail("services", f"{service} is a source, but there is no {USAGE_SOURCE} protocol")
+            if f"Mock{USAGE_SOURCE}" not in mocks:
+                fail("services", f"{service} is a source, but there is no Mock{USAGE_SOURCE}")
+            continue
         if service not in SERVICE_PROTOCOL_EXCEPTIONS and f"{service}Protocol" not in protocols:
             fail("services", f"{service} has no {service}Protocol; add one or document "
                              f"the exception in AGENTS.md and in this script")
