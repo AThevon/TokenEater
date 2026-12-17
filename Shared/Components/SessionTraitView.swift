@@ -134,9 +134,9 @@ struct SessionTraitView: View {
 
     /// Trailing (or leading, in left-dock mode) padding used to keep the
     /// source icon from visually overlapping truncated branch names. Only
-    /// applied in projectAndBranch mode where the branch sits on the row
-    /// the icon occupies; branchPriority mode puts the branch on the title
-    /// row above the icon and doesn't need it.
+    /// applied where a detail follows the state on the row the icon occupies;
+    /// branchPriority mode puts the branch on the title row above the icon
+    /// and doesn't need it.
     private var reservedIconPadding: CGFloat {
         session.sourceKind != .unknown && proximity > 0.5 ? 14 * scale : 0
     }
@@ -404,29 +404,12 @@ struct SessionTraitView: View {
 
                 case .projectAndBranch:
                     titleRow(session.userSessionName ?? session.projectName)
+                    stateRow(detail: session.visibleBranch)
 
-                    HStack(spacing: 4 * scale) {
-                        Text(stateLabel)
-                            .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
-                            .foregroundStyle(activeColor.opacity(0.85))
-                            .layoutPriority(1)
-
-                        if let branch = session.visibleBranch {
-                            Text("·")
-                                .font(.system(size: 9 * scale, weight: .bold, design: fontDesign))
-                                .foregroundStyle(.white.opacity(0.3))
-                            Text(branch)
-                                .font(.system(size: 9 * scale, weight: .regular, design: fontDesign))
-                                .foregroundStyle(.white.opacity(0.5))
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                    // Reserve space for the source icon in the corner so a long
-                    // branch name doesn't get visually chewed by it. The icon
-                    // sits at bottom-leading or bottom-trailing depending on the
-                    // dock side, so pad the matching side of this inner row.
-                    .padding(leftSide ? .leading : .trailing, reservedIconPadding)
+                case .sessionTitle:
+                    titleRow(session.titledName)
+                    // The title names the work, not where it happens.
+                    stateRow(detail: session.titledName == session.projectName ? session.visibleBranch : session.projectName)
                 }
             }
             .opacity(textOpacity)
@@ -435,6 +418,32 @@ struct SessionTraitView: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// The session's state, with where it runs next to it.
+    private func stateRow(detail: String?) -> some View {
+        HStack(spacing: 4 * scale) {
+            Text(stateLabel)
+                .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
+                .foregroundStyle(activeColor.opacity(0.85))
+                .layoutPriority(1)
+
+            if let detail {
+                Text("·")
+                    .font(.system(size: 9 * scale, weight: .bold, design: fontDesign))
+                    .foregroundStyle(.white.opacity(0.3))
+                Text(detail)
+                    .font(.system(size: 9 * scale, weight: .regular, design: fontDesign))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        // Reserve space for the source icon in the corner so a long detail
+        // doesn't get visually chewed by it. The icon sits at bottom-leading
+        // or bottom-trailing depending on the dock side, so pad the matching
+        // side of this inner row.
+        .padding(leftSide ? .leading : .trailing, reservedIconPadding)
     }
 
     /// The card's title, after the account's dot when there is one.

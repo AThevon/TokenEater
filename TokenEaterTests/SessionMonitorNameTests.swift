@@ -206,4 +206,60 @@ struct SessionMonitorNameTests {
         #expect(sessions.count == 1)
         #expect(sessions.first?.userSessionName == nil)
     }
+
+    // MARK: - Titles
+
+    private func append(_ env: Env, _ line: String) throws {
+        let url = env.projectsDir.appendingPathComponent("-fake-project/\(Self.sessionId).jsonl")
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(("\n" + line).utf8))
+    }
+
+    private func titleLine(_ title: String) -> String {
+        #"{"type":"ai-title","aiTitle":"\#(title)","sessionId":"\#(Self.sessionId)"}"#
+    }
+
+    @Test("the title Claude Code keeps in the registry is the session's title, not its user-set name")
+    func registryTitle() throws {
+        let env = try makeEnv()
+        defer { env.cleanup() }
+        try writeRegistry(env, name: "Fix the checkout tests", nameSource: "auto")
+
+        let session = try #require(scanOnce(makeService(env)).first)
+        #expect(session.sessionTitle == "Fix the checkout tests")
+        #expect(session.userSessionName == nil)
+        #expect(session.titledName == "Fix the checkout tests")
+        // The other display modes are untouched.
+        #expect(session.displayName == "checkout")
+    }
+
+    @Test("without one in the registry, the latest title in the transcript is used and kept")
+    func transcriptTitle() throws {
+        let env = try makeEnv()
+        defer { env.cleanup() }
+        try writeRegistry(env, name: "checkout-01", nameSource: "derived")
+        let service = makeService(env)
+        #expect(scanOnce(service).first?.sessionTitle == nil)
+        #expect(scanOnce(service).first?.titledName == "checkout")
+
+        try append(env, titleLine("First title"))
+        try append(env, titleLine("Better title"))
+        #expect(scanOnce(service).first?.sessionTitle == "Better title")
+
+        // Enough transcript to push the title out of the tail that is read.
+        let filler = jsonlLine(sessionId: Self.sessionId, cwd: env.projectPath)
+        try append(env, Array(repeating: filler, count: 600).joined(separator: "\n"))
+        #expect(scanOnce(service).first?.sessionTitle == "Better title")
+    }
+
+    @Test("a name the user set wins over the title")
+    func userNameWinsOverTitle() throws {
+        let env = try makeEnv()
+        defer { env.cleanup() }
+        try append(env, titleLine("A title"))
+        try writeRegistry(env, name: "payment refactor", nameSource: "user")
+        #expect(scanOnce(makeService(env)).first?.titledName == "payment refactor")
+    }
 }
