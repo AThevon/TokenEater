@@ -19,6 +19,9 @@ final class SettingsStore: ObservableObject {
     var launchInBackground: Bool {
         get { display.launchInBackground } set { display.launchInBackground = newValue }
     }
+    var showMenuBarAccountRings: Bool {
+        get { display.showMenuBarAccountRings } set { display.showMenuBarAccountRings = newValue }
+    }
     var pinnedMetrics: Set<MetricID> {
         get { display.pinnedMetrics } set { display.pinnedMetrics = newValue }
     }

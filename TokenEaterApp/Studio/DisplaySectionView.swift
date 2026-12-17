@@ -23,12 +23,36 @@ struct DisplaySectionView: View {
                 }
             },
             previewFooter: {
+                if settingsStore.showsAccountMarkers {
+                    accountsGroup
+                }
                 colorsGroup
                 StudioResetButton {
                     resetDisplayDefaults()
                 }
             }
         )
+    }
+
+    // MARK: - Accounts group
+
+    /// The ring in front of each Claude account's numbers. Shown only while
+    /// two accounts run, the only time the bar draws one.
+    private var accountsGroup: some View {
+        groupSection(title: "menuBar.editor.accounts", subtitle: "menuBar.editor.accounts.hint") {
+            HStack {
+                Text("menuBar.editor.accounts.ring")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Toggle("", isOn: $settingsStore.display.showMenuBarAccountRings)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .tint(.blue)
+                    .labelsHidden()
+                    .accessibilityLabel(Text("menuBar.editor.accounts.ring"))
+            }
+        }
     }
 
     // MARK: - Colors group
@@ -160,6 +184,7 @@ struct DisplaySectionView: View {
         }
         settingsStore.resetTextColorHex = ""
         settingsStore.sessionPeriodColorHex = ""
+        settingsStore.showMenuBarAccountRings = true
     }
 }
 

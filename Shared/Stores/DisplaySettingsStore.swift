@@ -22,6 +22,12 @@ final class DisplaySettingsStore: ObservableObject {
     @Published var launchInBackground: Bool {
         didSet { UserDefaults.standard.set(launchInBackground, forKey: "launchInBackground") }
     }
+    /// Whether the menu bar draws the ring that says which Claude account a
+    /// run of numbers belongs to. The menu bar only: the popover and the
+    /// dashboard keep their own account marks.
+    @Published var showMenuBarAccountRings: Bool {
+        didSet { UserDefaults.standard.set(showMenuBarAccountRings, forKey: "showMenuBarAccountRings") }
+    }
     @Published var pinnedMetrics: Set<MetricID> {
         didSet {
             UserDefaults.standard.set(pinnedMetrics.map(\.rawValue), forKey: "pinnedMetrics")
@@ -105,6 +111,7 @@ final class DisplaySettingsStore: ObservableObject {
 
         self.showMenuBar = UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true
         self.launchInBackground = SettingsDefaults.bool(key: "launchInBackground", default: false)
+        self.showMenuBarAccountRings = SettingsDefaults.bool(key: "showMenuBarAccountRings", default: true)
 
         self.resetDisplayFormat = ResetDisplayFormat(
             rawValue: UserDefaults.standard.string(forKey: "resetDisplayFormat") ?? "relative"

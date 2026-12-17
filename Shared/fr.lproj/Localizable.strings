@@ -864,6 +864,9 @@
 "menuBar.editor.deleteTemplate" = "Supprimer le template";
 "menuBar.editor.preview" = "Aperçu";
 "menuBar.editor.preview.hint" = "Cliquez sur un segment pour le sélectionner dans la liste";
+"menuBar.editor.accounts" = "Comptes";
+"menuBar.editor.accounts.ring" = "Afficher l'anneau du compte";
+"menuBar.editor.accounts.hint" = "L'anneau dit à quel compte Claude sont les chiffres. Sans lui, survole la barre de menus pour voir les noms.";
 "menuBar.editor.accounts.monochrome" = "Une barre de menus monochrome dessine tous les anneaux de la même couleur : chacun est donc suivi de l'initiale de son compte.";
 "menuBar.editor.empty" = "Vide - le menu bar affiche l'icône de l'app";
 "menuBar.editor.emptyList" = "Aucun segment. Ajoutez-en un, sinon le menu bar affiche juste l'icône.";
