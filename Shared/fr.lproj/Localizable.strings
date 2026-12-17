@@ -73,7 +73,7 @@
 "settings.testing" = "Test en cours...";
 "settings.clickbehavior" = "Clic barre des menus";
 "settings.clickbehavior.popover" = "Aperçu rapide";
-"settings.clickbehavior.dashboard" = "Dashboard";
+"settings.clickbehavior.dashboard" = "Tableau de bord";
 "settings.menubar.toggle" = "Afficher dans la barre des menus";
 "settings.menubar.preview" = "Aperçu en direct";
 "settings.group.chrome" = "Chrome";
@@ -386,8 +386,8 @@
 
 /* Service Status */
 "sidebar.serviceStatus" = "État du service";
-"sidebar.serviceStatus.subtitle" = "Surveillance des pannes de Claude";
-"settings.status.master" = "Surveillance";
+"sidebar.serviceStatus.subtitle" = "Interroge status.claude.com et te prévient quand Claude est dégradé ou en panne.";
+"settings.status.master" = "Surveiller les pannes de Claude";
 "settings.status.group.polling" = "Fréquence";
 "settings.status.group.polling.hint" = "Fréquence de vérification de l'état de Claude. Accélérée automatiquement pendant une panne.";
 "settings.status.interval.label" = "Vérifier toutes les";
@@ -495,7 +495,7 @@
 "settings.smartcolor.title" = "Smart Color";
 "settings.smartcolor.hint" = "Les couleurs s'adaptent au temps restant avant reset, pas juste au pourcentage absolu.";
 "settings.glow.title" = "Effet néon";
-"settings.glow.hint" = "Halo autour des jauges et métriques dans le popover et le monitoring. Désactive pour un look plus plat et clean.";
+"settings.glow.hint" = "Halo autour des jauges et métriques dans le popover et le tableau de bord. Désactive pour un look plus plat et clean.";
 "settings.glow.mode.glow" = "Glow";
 "settings.glow.mode.flat" = "Flat";
 "settings.smartcolor.popover.title" = "Comment fonctionne Smart Color";
@@ -581,15 +581,14 @@
 "settings.watchers.terminalSetup.hint" = "Helpers pour tmux, WezTerm et Kitty au même endroit.";
 "settings.watchers.terminalSetup.sheet.hint" = "Colle le snippet correspondant dans ta config terminal pour que TokenEater détecte les sessions correctement.";
 "settings.watchers.animations" = "Animations";
-"settings.watchers.idle" = "Idle - en attente d'une action";
-"settings.watchers.thinking" = "Thinking - génère une réponse";
-"settings.watchers.executing" = "Executing - exécute un outil";
-"settings.watchers.waiting" = "Waiting - attend ton action";
-"settings.watchers.subagent" = "Subagent - sous-agent en cours";
-"settings.watchers.compacting" = "Compacting - compresse le contexte";
+"settings.watchers.done" = "Terminé - le tour est fini, rien à faire";
+"settings.watchers.needsYou" = "T'attend - attend ta réponse";
+"settings.watchers.thinking" = "Réfléchit - génère une réponse";
+"settings.watchers.executing" = "Exécute - lance un outil";
+"settings.watchers.subagent" = "Sous-agent - a lancé un agent";
+"settings.watchers.compacting" = "Compacte - compresse le contexte";
 "settings.watchers.detailed" = "Mode détaillé";
-"settings.watchers.simple.idle" = "Idle - en attente d'une action";
-"settings.watchers.simple.working" = "Working - Claude travaille";
+"settings.watchers.simple.working" = "Travaille - Claude est occupé";
 "settings.watchers.behavior" = "Comportement";
 
 /* Watcher card context menu (right-click on an overlay card) */
@@ -633,7 +632,7 @@
 /* Performance */
 "sidebar.performance" = "Performance";
 "settings.performance.description" = "Si TokenEater consomme trop de CPU, désactive les fonctionnalités gourmandes ici.";
-"settings.performance.dashboard" = "Dashboard";
+"settings.performance.dashboard" = "Tableau de bord";
 "settings.performance.gradient" = "Dégradé animé";
 "settings.performance.watchers" = "Agent Watchers";
 "settings.performance.animations" = "Animations des Agent Watchers";
@@ -644,7 +643,7 @@
 /* Sidebar */
 "sidebar.dashboard" = "Tableau de bord";
 "sidebar.stats" = "Stats";
-"sidebar.monitoring" = "Monitoring";
+"sidebar.monitoring" = "Tableau de bord";
 "sidebar.history" = "Historique";
 "sidebar.general" = "Général";
 "history.placeholder.title" = "Historique bientôt disponible";
@@ -1067,6 +1066,7 @@
 "mode.caption.hiding" = "%@ seul. %lld fonctionnalités sont masquées dans ce mode.";
 "mode.caption.one" = "%@ seul. Une fonctionnalité est masquée dans ce mode.";
 "sidebar.providers" = "Fournisseurs";
+"sidebar.providers.subtitle" = "Ce que TokenEater suit, et ce que chacun apporte.";
 
 // MARK: - What's new
 "whatsNew.skip" = "Passer";
@@ -1077,7 +1077,7 @@
 "whatsNew.accounts.body" = "Suis chaque connexion Claude Code que tu utilises, chacune avec son nom et sa couleur. La couleur sert seulement à repérer le compte : les chiffres gardent leurs couleurs habituelles.";
 "whatsNew.accounts.menuBar.title" = "Barre des menus";
 "whatsNew.accounts.menuBar.text" = "Les chiffres de chaque compte suivent un anneau de sa couleur, sans nom, pour garder la barre courte (une barre monochrome ajoute l'initiale du compte). Survole la barre pour savoir quel compte est lequel.";
-"whatsNew.accounts.surfaces.title" = "Popover et dashboard";
+"whatsNew.accounts.surfaces.title" = "Popover et tableau de bord";
 "whatsNew.accounts.surfaces.text" = "Une section ou une colonne par compte, et une pastille de mode par compte (un menu à partir de trois) pour n'afficher que lui.";
 "whatsNew.accounts.alerts.title" = "Notifications";
 "whatsNew.accounts.alerts.text" = "Chaque alerte nomme son compte, et chaque compte a son propre interrupteur.";
@@ -1097,9 +1097,9 @@
 "whatsNew.login.keychain.title" = "Fini la demande de trousseau à répétition";
 "whatsNew.login.keychain.text" = "TokenEater ne lit plus l'élément de trousseau de Claude Code en son propre nom, donc macOS arrête de demander l'accès à chaque renouvellement du token.";
 "whatsNew.login.expired.title" = "Le suivi survit à une connexion expirée";
-"whatsNew.login.expired.text" = "Quand la connexion de Claude Code expire dans le trousseau, TokenEater utilise une copie valide ailleurs sur ce Mac s'il y en a une. Si elle reste expirée plus d'une heure, le popover et le dashboard le disent et t'expliquent comment la renouveler. Pour recevoir aussi une notification, active Identifiants expirés dans Réglages > Notifications.";
+"whatsNew.login.expired.text" = "Quand la connexion de Claude Code expire dans le trousseau, TokenEater utilise une copie valide ailleurs sur ce Mac s'il y en a une. Si elle reste expirée plus d'une heure, le popover et le tableau de bord le disent et t'expliquent comment la renouveler. Pour recevoir aussi une notification, active Identifiants expirés dans Réglages > Notifications.";
 "whatsNew.codex.title" = "Codex aussi, depuis la 6.0";
-"whatsNew.codex.text" = "TokenEater suit aussi l'usage d'OpenAI Codex, dans la barre des menus, le popover, le dashboard, le widget, les notifications et l'historique. Active-le ou coupe-le dans Réglages > Fournisseurs.";
+"whatsNew.codex.text" = "TokenEater suit aussi l'usage de Codex, dans la barre des menus, le popover, le tableau de bord, le widget, les notifications et l'historique. Active-le ou coupe-le dans Réglages > Fournisseurs.";
 "whatsNew.more.title" = "Aussi dans cette version";
 "whatsNew.more.studio" = "Le Studio garde le dernier mode que tu as modifié quand tu le quittes, donc la disposition que tu viens de créer reste à l'écran.";
 "whatsNew.more.history" = "L'historique nomme Claude Opus 5.5 et Sonnet 5.5 au lieu de les compter comme Opus 5 et Sonnet 5.";
@@ -1130,7 +1130,7 @@
 "studio.scope.hint" = "Chaque mode garde ses propres dispositions";
 "popover.editor.providerSwitch" = "Sélecteur de fournisseur";
 "popover.editor.providerSwitch.hint" = "Épinglé au-dessus de la disposition, pour qu'un mode fournisseur ait toujours une sortie.";
-"popover.editor.accountOrder" = "En mode Tout, les comptes suivent l'ordre des sections réglé dans Studio > Dashboard.";
+"popover.editor.accountOrder" = "En mode Tout, les comptes suivent l'ordre des sections réglé dans Studio > Tableau de bord.";
 "settings.connection.provider" = "Connexion %@";
 "popoverTemplate.sideBySide" = "Côte à côte";
 "popoverTemplate.sessionsOnly" = "Sessions seules";
@@ -1149,8 +1149,8 @@
 "dashboard.block.pacing" = "Rythme";
 "dashboard.block.extraCredits" = "Crédits supplémentaires";
 "dashboard.block.footer" = "Badges de plan";
-"studio.surface.dashboard" = "Dashboard";
-"studio.surface.dashboard.hint" = "Ordonner et masquer les blocs de la page d'accueil";
+"studio.surface.dashboard" = "Tableau de bord";
+"studio.surface.dashboard.hint" = "Ordonner et masquer les blocs du tableau de bord";
 "dashboard.editor.title" = "Blocs";
 "dashboard.editor.hint" = "Glisse pour réordonner. Un bloc masqué est conservé, pas supprimé.";
 "dashboard.editor.reset" = "Réinitialiser l'ordre";
@@ -1213,7 +1213,7 @@
 "accounts.color.alike" = "Un autre compte porte cette couleur ou une couleur proche : dans la barre des menus, leurs anneaux se ressembleraient.";
 "accounts.color.nearRisk" = "Cette couleur ressemble à une couleur de risque des jauges : la marque pourrait passer pour une alerte.";
 "accounts.details.mainName" = "Ton compte principal";
-"accounts.details.mainName.hint" = "Avec deux comptes, le popover, le dashboard et Réglages les nomment, et la barre des menus les distingue par leur couleur. Tu pourras renommer les deux plus tard dans Réglages.";
+"accounts.details.mainName.hint" = "Avec deux comptes, le popover, le tableau de bord et Réglages les nomment, et la barre des menus les distingue par leur couleur. Tu pourras renommer les deux plus tard dans Réglages.";
 "accounts.details.addToMenuBar" = "Ajouter à la barre des menus";
 "accounts.details.preview.now" = "Maintenant";
 "accounts.details.preview.with" = "Avec %@";
@@ -1289,13 +1289,20 @@
 "metric.back.resets" = "RESET";
 "metric.back.rolling.hours" = "%d h glissantes";
 "metric.back.rolling.days" = "%d j glissants";
-"watcher.state.idle" = "au repos";
+"watcher.state.done" = "terminé";
+"watcher.state.needsYou" = "t'attend";
 "watcher.state.thinking" = "réfléchit…";
 "watcher.state.executing" = "exécute";
-"watcher.state.waiting" = "attend…";
 "watcher.state.subagent" = "sous-agent";
 "watcher.state.compacting" = "compacte";
 "watcher.state.working" = "travaille…";
 "duration.days" = "%dj";
 "relative.justNow" = "à l'instant";
 "widget.pacing.usedThisWeek" = "%d %% utilisés cette semaine";
+
+/* All dashboard, from three sections: one row per section */
+"dashboard.row.session" = "Session";
+"dashboard.row.reset" = "Reset";
+"dashboard.row.open" = "Afficher les cartes de cette section";
+"dashboard.row.close" = "Masquer les cartes de cette section";
+"dashboard.layout.rows" = "À partir de trois sections, Tout montre une rangée par section, pour que toute la page tienne sur un écran. Clique sur une rangée pour voir ses cartes.";

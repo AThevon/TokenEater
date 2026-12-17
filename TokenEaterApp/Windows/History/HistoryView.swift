@@ -188,7 +188,9 @@ struct HistoryView: View {
     private func deltaBadge(_ percent: Double, previous: Int) -> some View {
         let positive = percent >= 0
         let symbol = positive ? "arrow.up.right" : "arrow.down.right"
-        let color = positive ? DS.Palette.accentStats : DS.Palette.accentHistory
+        // Neutral either way: more tokens is neither good nor bad in itself,
+        // and green or orange here read as a verdict.
+        let color = DS.Palette.textSecondary
         let sign = positive ? "+" : ""
         return HStack(spacing: 5) {
             Image(systemName: symbol)

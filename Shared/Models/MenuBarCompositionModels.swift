@@ -22,14 +22,13 @@ enum MetricProvider: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The name the app puts in front of a user, and deliberately the
-    /// provider rather than the tool: the two peers are Claude and OpenAI,
-    /// not Claude and Codex. The detail sections still say "OpenAI Codex",
-    /// because by then you are looking at Codex specifically.
+    /// The name the app puts in front of a user: the product tracked, the
+    /// same on every surface. "Codex" faces "Claude"; "OpenAI" never shows,
+    /// since mixing the company and the product read as two things.
     var displayName: String {
         switch self {
         case .claude: return "Claude"
-        case .codex: return "OpenAI"
+        case .codex: return "Codex"
         }
     }
 }

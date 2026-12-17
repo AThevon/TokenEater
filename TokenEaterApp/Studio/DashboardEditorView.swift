@@ -189,17 +189,29 @@ private struct HomeSectionsEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                caption("dashboard.layout.label")
-                HStack(spacing: 6) {
-                    ForEach(HomeLayout.allCases) { layout in
-                        layoutPill(layout)
+            // The arrangement only lays out two sections: from three, All
+            // folds every section into a row (`MonitoringColumns.usesRows`).
+            if order.count < MonitoringColumns.rowsFromSections {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    HStack(spacing: 6) {
+                        ForEach(HomeLayout.allCases) { layout in
+                            layoutPill(layout)
+                        }
                     }
+                    Text(settingsStore.homeLayout.localizedHelp)
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(settingsStore.homeLayout.localizedHelp)
-                    .font(.system(size: 10))
-                    .foregroundStyle(DS.Palette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    Text("dashboard.layout.rows")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -278,15 +290,15 @@ private struct HomeSectionsEditor: View {
                     .lineLimit(1)
             }
             .font(.system(size: 12, weight: isActive ? .semibold : .medium))
-            .foregroundStyle(isActive ? DS.Palette.accentHistory : DS.Palette.textSecondary)
+            .foregroundStyle(isActive ? DS.Palette.accentStudio : DS.Palette.textSecondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(isActive ? DS.Palette.accentHistory.opacity(0.14) : Color.white.opacity(0.05))
+                    .fill(isActive ? DS.Palette.accentStudio.opacity(0.14) : Color.white.opacity(0.05))
                     .overlay(
                         Capsule().stroke(
-                            isActive ? DS.Palette.accentHistory.opacity(0.5) : Color.white.opacity(0.08),
+                            isActive ? DS.Palette.accentStudio.opacity(0.5) : Color.white.opacity(0.08),
                             lineWidth: 1
                         )
                     )

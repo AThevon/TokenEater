@@ -56,6 +56,10 @@ enum DS {
         static let accentStudio   = Color(hex: "#A78BFA") // violet -> craft, customization
         static let accentSettings = Color(hex: "#FFB347") // warm orange -> config, control
 
+        /// A plan badge (MAX, PLUS...) on every surface: neutral, since a
+        /// plan is not a state and green or orange already mean risk.
+        static let planBadge      = Color(hex: "#A1A1AA")
+
         // Brand green variants (for pressed / light states on primary actions)
         static let brandPrimary  = Color(hex: "#32CE6A")
         static let brandPressed  = Color(hex: "#28A554")

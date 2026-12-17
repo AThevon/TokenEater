@@ -25,7 +25,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.overlay.toggle"),
                         icon: settingsStore.overlayEnabled ? "checkmark" : "eye.slash",
                         isActive: settingsStore.overlayEnabled,
-                        accent: .blue,
+                        accent: DS.Palette.accentSettings,
                         style: .compact
                     ) {
                         settingsStore.overlayEnabled.toggle()
@@ -92,7 +92,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: mode.label,
                             icon: displayModeIcon(mode),
-                            isActive: settingsStore.watcherDisplayMode == mode
+                            isActive: settingsStore.watcherDisplayMode == mode,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherDisplayMode = mode
                         }
@@ -107,7 +108,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: zone.localizedLabel,
                             icon: triggerIcon(zone),
-                            isActive: settingsStore.overlayTriggerZone == zone
+                            isActive: settingsStore.overlayTriggerZone == zone,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.overlayTriggerZone = zone
                         }
@@ -122,7 +124,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: interval.label,
                             icon: "arrow.clockwise",
-                            isActive: settingsStore.watcherScanInterval == interval
+                            isActive: settingsStore.watcherScanInterval == interval,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherScanInterval = interval
                         }
@@ -137,7 +140,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: visibility.label,
                             icon: "eye",
-                            isActive: settingsStore.watcherVisibility == visibility
+                            isActive: settingsStore.watcherVisibility == visibility,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherVisibility = visibility
                         }
@@ -150,7 +154,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.dock"),
                         icon: "arrow.down.left.arrow.up.right.square",
                         isActive: settingsStore.overlayDockEffect,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.overlayDockEffect.toggle()
                     }
@@ -158,7 +162,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.leftside"),
                         icon: "rectangle.lefthalf.filled",
                         isActive: settingsStore.overlayLeftSide,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.overlayLeftSide.toggle()
                     }
@@ -166,7 +170,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.animations"),
                         icon: "wand.and.sparkles",
                         isActive: settingsStore.watcherAnimationsEnabled,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watcherAnimationsEnabled.toggle()
                     }
@@ -250,14 +254,16 @@ struct AgentWatchersSectionView: View {
                     BinaryChoiceChip(
                         label: String(localized: "settings.watchers.legend.simple"),
                         icon: "circle.lefthalf.filled",
-                        isActive: !settingsStore.watchersDetailedMode
+                        isActive: !settingsStore.watchersDetailedMode,
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watchersDetailedMode = false
                     }
                     BinaryChoiceChip(
                         label: String(localized: "settings.watchers.legend.detailed"),
                         icon: "circle.hexagongrid.fill",
-                        isActive: settingsStore.watchersDetailedMode
+                        isActive: settingsStore.watchersDetailedMode,
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watchersDetailedMode = true
                     }
@@ -265,16 +271,11 @@ struct AgentWatchersSectionView: View {
 
                 Divider().opacity(0.12)
 
-                if settingsStore.watchersDetailedMode {
-                    statusRow(color: Color(red: 0.3, green: 0.78, blue: 0.52), label: String(localized: "settings.watchers.idle"))
-                    statusRow(color: Color(red: 0.95, green: 0.62, blue: 0.22), label: String(localized: "settings.watchers.thinking"))
-                    statusRow(color: Color(red: 0.38, green: 0.58, blue: 0.95), label: String(localized: "settings.watchers.executing"))
-                    statusRow(color: Color(red: 0.7, green: 0.45, blue: 0.95), label: String(localized: "settings.watchers.waiting"))
-                    statusRow(color: Color(red: 0.25, green: 0.85, blue: 0.85), label: String(localized: "settings.watchers.subagent"))
-                    statusRow(color: Color(red: 0.55, green: 0.55, blue: 0.60), label: String(localized: "settings.watchers.compacting"))
-                } else {
-                    statusRow(color: Color(red: 0.3, green: 0.78, blue: 0.52), label: String(localized: "settings.watchers.simple.idle"))
-                    statusRow(color: Color(red: 0.95, green: 0.62, blue: 0.22), label: String(localized: "settings.watchers.simple.working"))
+                ForEach(WatcherStatus.legend(detailed: settingsStore.watchersDetailedMode), id: \.self) { status in
+                    statusRow(
+                        color: settingsStore.watcherStyle == .neon ? status.neonColor : status.frostColor,
+                        label: status.legendLabel
+                    )
                 }
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: settingsStore.watchersDetailedMode)
@@ -397,7 +398,7 @@ struct AgentWatchersSectionView: View {
                 HStack(spacing: 6) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(isSelected ? .blue : .white.opacity(0.3))
+                        .foregroundStyle(isSelected ? DS.Palette.accentSettings : .white.opacity(0.3))
                     Text(style.label)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(isSelected ? .white : .white.opacity(0.6))
@@ -408,10 +409,10 @@ struct AgentWatchersSectionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.blue.opacity(0.12) : Color.white.opacity(0.03))
+                    .fill(isSelected ? DS.Palette.accentSettings.opacity(0.12) : Color.white.opacity(0.03))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isSelected ? Color.blue.opacity(0.5) : Color.white.opacity(0.07), lineWidth: 1)
+                            .stroke(isSelected ? DS.Palette.accentSettings.opacity(0.5) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
             .scaleEffect(isSelected ? 1.0 : 0.99)
@@ -523,7 +524,8 @@ private struct TerminalSetupSheet: View {
                     BinaryChoiceChip(
                         label: tab.displayName,
                         icon: tab.icon,
-                        isActive: activeTab == tab
+                        isActive: activeTab == tab,
+                        accent: DS.Palette.accentSettings
                     ) {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                             activeTab = tab

@@ -292,6 +292,19 @@ struct CodexCredits: Codable, Equatable {
         guard let balance else { return nil }
         return Double(balance)
     }
+
+    /// The balance as the locale writes it ("12,50" in French). The wire
+    /// string is kept as is when it is not a number.
+    func displayBalance(locale: Locale = .current) -> String? {
+        guard let balance else { return nil }
+        guard let value = numericBalance else { return balance }
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.minimumFractionDigits = value.rounded() == value ? 0 : 2
+        formatter.maximumFractionDigits = 2
+        return formatter.string(from: NSNumber(value: value)) ?? balance
+    }
 }
 
 /// Workspace-level spending cap (Business / Enterprise members).

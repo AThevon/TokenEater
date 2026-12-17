@@ -100,15 +100,15 @@ struct StudioScopePicker: View {
             .font(.system(size: 12, weight: isActive ? .semibold : .medium))
             // Outlined when active, not filled: the header control is the
             // filled one, and the difference in register is the whole point.
-            .foregroundStyle(isActive ? DS.Palette.accentHistory : DS.Palette.textSecondary)
+            .foregroundStyle(isActive ? DS.Palette.accentStudio : DS.Palette.textSecondary)
             .padding(.horizontal, 13)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(isActive ? DS.Palette.accentHistory.opacity(0.14) : Color.white.opacity(0.05))
+                    .fill(isActive ? DS.Palette.accentStudio.opacity(0.14) : Color.white.opacity(0.05))
                     .overlay(
                         Capsule().stroke(
-                            isActive ? DS.Palette.accentHistory.opacity(0.5) : Color.white.opacity(0.08),
+                            isActive ? DS.Palette.accentStudio.opacity(0.5) : Color.white.opacity(0.08),
                             lineWidth: 1
                         )
                     )

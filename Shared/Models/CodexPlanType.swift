@@ -69,17 +69,4 @@ enum CodexPlanType: Equatable {
         }
     }
 
-    var badgeColor: Color {
-        switch self {
-        case .pro, .proLite, .proMax: return .purple
-        case .plus: return .blue
-        case .go: return .mint
-        case .team: return .teal
-        case .business, .enterprise: return .orange
-        case .edu: return .green
-        case .free: return .gray
-        case .other: return .gray
-        case .unknown: return .clear
-        }
-    }
 }

@@ -141,7 +141,7 @@ struct CodexHeroCard: View {
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: hasNumbers
-            ? "OpenAI Codex \(window?.label ?? "") \(pct)%"
-            : "OpenAI Codex, " + String(localized: "dashboard.hero.noNumbers")))
+            ? "Codex \(window?.label ?? "") \(pct)%"
+            : "Codex, " + String(localized: "dashboard.hero.noNumbers")))
     }
 }

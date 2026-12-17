@@ -71,7 +71,7 @@ struct NotificationsSectionView: View {
                                   ? "settings.notifications.master" : "settings.notifications.master.off"),
                     icon: settingsStore.notificationsEnabled ? "checkmark" : "bell.slash",
                     isActive: settingsStore.notificationsEnabled,
-                    accent: .blue,
+                    accent: DS.Palette.accentSettings,
                     style: .compact
                 ) {
                     settingsStore.notificationsEnabled.toggle()

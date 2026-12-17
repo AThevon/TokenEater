@@ -386,8 +386,8 @@
 
 /* Service Status */
 "sidebar.serviceStatus" = "Service Status";
-"sidebar.serviceStatus.subtitle" = "Outage monitoring for Claude";
-"settings.status.master" = "Monitoring";
+"sidebar.serviceStatus.subtitle" = "Checks status.claude.com and tells you when Claude is degraded or down.";
+"settings.status.master" = "Watch for Claude outages";
 "settings.status.group.polling" = "Polling";
 "settings.status.group.polling.hint" = "How often to check Claude's status. Checks speed up automatically during an outage.";
 "settings.status.interval.label" = "Check every";
@@ -495,7 +495,7 @@
 "settings.smartcolor.title" = "Smart Color";
 "settings.smartcolor.hint" = "Color codes adapt to time-to-reset, not just absolute usage.";
 "settings.glow.title" = "Neon glow";
-"settings.glow.hint" = "Halo around gauges and metrics in the popover and monitoring view. Turn off for a cleaner, flatter look.";
+"settings.glow.hint" = "Halo around gauges and metrics in the popover and the dashboard. Turn off for a cleaner, flatter look.";
 "settings.glow.mode.glow" = "Glow";
 "settings.glow.mode.flat" = "Flat";
 "settings.smartcolor.popover.title" = "How Smart Color works";
@@ -581,14 +581,13 @@
 "settings.watchers.terminalSetup.hint" = "Helpers for tmux, WezTerm and Kitty in one place.";
 "settings.watchers.terminalSetup.sheet.hint" = "Drop the matching snippet into your terminal config so TokenEater can pick up sessions correctly.";
 "settings.watchers.animations" = "Animations";
-"settings.watchers.idle" = "Idle - waiting for input";
+"settings.watchers.done" = "Done - the turn is over, nothing to do";
+"settings.watchers.needsYou" = "Needs you - waiting for your answer";
 "settings.watchers.thinking" = "Thinking - generating a response";
 "settings.watchers.executing" = "Executing - running a tool";
-"settings.watchers.waiting" = "Waiting - needs your input";
 "settings.watchers.subagent" = "Subagent - spawned an agent";
 "settings.watchers.compacting" = "Compacting - compressing context";
 "settings.watchers.detailed" = "Detailed status mode";
-"settings.watchers.simple.idle" = "Idle - waiting for input";
 "settings.watchers.simple.working" = "Working - Claude is busy";
 "settings.watchers.behavior" = "Behavior";
 
@@ -644,7 +643,7 @@
 /* Sidebar */
 "sidebar.dashboard" = "Dashboard";
 "sidebar.stats" = "Stats";
-"sidebar.monitoring" = "Monitoring";
+"sidebar.monitoring" = "Dashboard";
 "sidebar.history" = "History";
 "sidebar.general" = "General";
 "history.placeholder.title" = "History coming soon";
@@ -1067,6 +1066,7 @@
 "mode.caption.hiding" = "%@ only. %lld features are hidden in this mode.";
 "mode.caption.one" = "%@ only. One feature is hidden in this mode.";
 "sidebar.providers" = "Providers";
+"sidebar.providers.subtitle" = "Who TokenEater watches, and what each one brings.";
 
 // MARK: - What's new
 "whatsNew.skip" = "Skip";
@@ -1099,7 +1099,7 @@
 "whatsNew.login.expired.title" = "Tracking survives an expired login";
 "whatsNew.login.expired.text" = "When Claude Code's Keychain login expires, TokenEater uses a valid copy elsewhere on this Mac if there is one. If it stays expired for over an hour, the popover and the dashboard say so and tell you how to renew it. For a notification too, turn on Credentials expired in Settings > Notifications.";
 "whatsNew.codex.title" = "Codex is tracked too, since 6.0";
-"whatsNew.codex.text" = "TokenEater also follows OpenAI Codex usage, in the menu bar, popover, dashboard, widget, notifications and History. Turn it on or off in Settings > Providers.";
+"whatsNew.codex.text" = "TokenEater also follows Codex usage, in the menu bar, popover, dashboard, widget, notifications and History. Turn it on or off in Settings > Providers.";
 "whatsNew.more.title" = "Also in this release";
 "whatsNew.more.studio" = "Studio keeps the mode you last edited when you leave it, so the layout you just built stays on screen.";
 "whatsNew.more.history" = "History names Claude Opus 5.5 and Sonnet 5.5 instead of counting them as Opus 5 and Sonnet 5.";
@@ -1150,7 +1150,7 @@
 "dashboard.block.extraCredits" = "Extra Credits";
 "dashboard.block.footer" = "Plan badges";
 "studio.surface.dashboard" = "Dashboard";
-"studio.surface.dashboard.hint" = "Order and hide the blocks of the home page";
+"studio.surface.dashboard.hint" = "Order and hide the blocks of the dashboard";
 "dashboard.editor.title" = "Blocks";
 "dashboard.editor.hint" = "Drag to reorder. Hidden blocks are kept, not deleted.";
 "dashboard.editor.reset" = "Reset order";
@@ -1289,13 +1289,20 @@
 "metric.back.resets" = "RESETS";
 "metric.back.rolling.hours" = "%dh rolling";
 "metric.back.rolling.days" = "%dd rolling";
-"watcher.state.idle" = "idle";
+"watcher.state.done" = "done";
+"watcher.state.needsYou" = "needs you";
 "watcher.state.thinking" = "thinking…";
 "watcher.state.executing" = "executing";
-"watcher.state.waiting" = "waiting…";
 "watcher.state.subagent" = "subagent";
 "watcher.state.compacting" = "compacting";
 "watcher.state.working" = "working…";
 "duration.days" = "%dd";
 "relative.justNow" = "just now";
 "widget.pacing.usedThisWeek" = "%d%% used this week";
+
+/* All dashboard, from three sections: one row per section */
+"dashboard.row.session" = "Session";
+"dashboard.row.reset" = "Reset";
+"dashboard.row.open" = "Show this section's cards";
+"dashboard.row.close" = "Hide this section's cards";
+"dashboard.layout.rows" = "From three sections, All shows one row per section, so the whole page fits on one screen. Click a row to see its cards.";

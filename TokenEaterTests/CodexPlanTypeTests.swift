@@ -57,7 +57,6 @@ struct CodexPlanTypeTests {
         #expect(CodexPlanType.plus.displayLabel == "PLUS")
         #expect(CodexPlanType.enterprise.displayLabel == "ENTERPRISE")
         #expect(CodexPlanType.proMax.displayLabel == "PRO MAX")
-        #expect(CodexPlanType.proMax.badgeColor == CodexPlanType.pro.badgeColor)
     }
 
     @Test("the auth state derives the plan from its claim")

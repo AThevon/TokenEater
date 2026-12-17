@@ -34,7 +34,6 @@ struct MonitoringView: View {
     /// reads that account's own folder.
     @ObservedObject var insightsStore: MonitoringInsightsStore
 
-    @State private var lastUpdateText = ""
     @State private var heroHover = false
     @State private var refreshHovering = false
     // Hero flip state lives at the parent because `heroTile` is a
@@ -42,6 +41,9 @@ struct MonitoringView: View {
     @State private var heroFlipped: Bool = false
     @State private var heroBlurProgress: CGFloat = 0
     @State private var heroFlipping: Bool = false
+    /// The rows of All that show their cards (from three sections, see
+    /// `MonitoringColumns.usesRows`). Not stored: every visit starts folded.
+    @State private var openRows: Set<HomeSection> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glowIntensity) private var glowIntensity
 
@@ -85,18 +87,10 @@ struct MonitoringView: View {
             .animation(reduceMotion ? nil : DS.Motion.glide, value: columns)
             .padding(DS.Spacing.md)
         }
-        .task {
-            refreshLastUpdateText()
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
-                refreshLastUpdateText()
-            }
-        }
         .onAppear { insightsStore.warmIfStale() }
         // Claude mode moving to another account hands this page that
         // account's insights; the view stays, so appear does not fire again.
         .onChange(of: ObjectIdentifier(insightsStore)) { _, _ in insightsStore.warmIfStale() }
-        .onChange(of: usageStore.lastUpdate) { _, _ in refreshLastUpdateText() }
     }
 
     /// Maps a tile id to the matching `ModelFamily` (nil = all-models).
@@ -251,7 +245,9 @@ struct MonitoringView: View {
     @ViewBuilder
     private var comparison: some View {
         let shown = comparisonColumns
-        if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
+        if embeddedAccount == nil, MonitoringColumns.usesRows(mode: settingsStore.activeProviderMode, sections: shown.count) {
+            sectionRowsFolded(shown)
+        } else if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
             let minimum = MonitoringColumns.twoAbreastMinimumWidth(spacing: DS.Spacing.md)
             ViewThatFits(in: .horizontal) {
                 sectionRows(shown, perRow: 2)
@@ -296,6 +292,46 @@ struct MonitoringView: View {
         // Under a header the cards drop the name in front of their labels.
         .environment(\.dashboardColumnHeaded, headed)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// From three sections, one row per section, each opening on its cards.
+    /// An open section takes the page's width, so its pacing cards sit side
+    /// by side and its small cards three to a row, as in a provider mode.
+    private func sectionRowsFolded(_ sections: [HomeSection]) -> some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            ForEach(sections) { section in
+                let open = openRows.contains(section)
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    sectionRow(section, open: open)
+                    if open {
+                        sectionView(section, pacingAbreast: true, headed: false)
+                            .padding(.bottom, DS.Spacing.sm)
+                    }
+                }
+            }
+        }
+        .environment(\.dashboardTilesPerRow, MetricsGridLayout.maxPerRow(sideBySide: false))
+        // The row above names the section, so its cards drop the name.
+        .environment(\.dashboardColumnHeaded, true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: sections) { _, now in openRows.formIntersection(now) }
+    }
+
+    @ViewBuilder
+    private func sectionRow(_ section: HomeSection, open: Bool) -> some View {
+        let toggle = {
+            withAnimation(reduceMotion ? nil : DS.Motion.glide) {
+                if openRows.contains(section) { openRows.remove(section) } else { openRows.insert(section) }
+            }
+        }
+        switch section {
+        case .claude(let account):
+            if let store = account.isMain ? usageStore : accountsStore.usageStore(for: account) {
+                ClaudeSectionRow(store: store, expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+            }
+        case .codex:
+            CodexSectionRow(expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+        }
     }
 
     /// One section, top to bottom: its header, its notice, then its blocks.
@@ -594,10 +630,10 @@ struct MonitoringView: View {
         } else {
             HStack(spacing: 5) {
                 if showsClaude, usageStore.planType != .unknown {
-                    DashboardPlanBadge(provider: .claude, plan: usageStore.planType.displayLabel, tint: DS.Palette.brandPrimary)
+                    DashboardPlanBadge(provider: .claude, plan: usageStore.planType.displayLabel, tint: DS.Palette.planBadge)
                 }
                 if showsCodex, codexStore.planType != .unknown {
-                    DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
+                    DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: DS.Palette.planBadge)
                 }
             }
         }
@@ -637,6 +673,16 @@ struct MonitoringView: View {
             // refresh at all. It refreshes whatever is visible, which in a
             // provider mode is that one provider.
             if !visibleProviders.isEmpty {
+                // When the numbers on screen were fetched, said like the
+                // popover's line, next to the button that fetches them again.
+                // Below the plan badges in priority: in a narrow window the
+                // line goes before the badges lose their names.
+                ViewThatFits(in: .horizontal) {
+                    DashboardUpdatedLabel(date: oldestUpdate)
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(-1)
+
                 Button {
                     // Every column on the page: each Claude account's own
                     // store, and Codex. In Claude mode the page's store is
@@ -683,6 +729,22 @@ struct MonitoringView: View {
             }
         }
         .padding(.horizontal, DS.Spacing.xs)
+    }
+
+    /// When the oldest numbers on the page were fetched: one stale column
+    /// is enough to make the page stale.
+    private var oldestUpdate: Date? {
+        columns.compactMap { column -> Date? in
+            switch column {
+            case .claude(let account):
+                let store = settingsStore.activeProviderMode == .claude
+                    ? usageStore
+                    : (accountsStore.usageStore(for: account) ?? usageStore)
+                return store.lastUpdate
+            case .codex:
+                return codexStore.lastUpdate
+            }
+        }.min()
     }
 
     /// Compact Claude service-status pill, shown inline in the header only when
@@ -1182,7 +1244,7 @@ struct MonitoringView: View {
                     .animation(DS.Motion.springLiquid, value: pacing.delta)
             }
 
-            pacingTrack(actual: pacing.actualUsage, expected: pacing.expectedUsage, tint: tint, offDayRanges: offRanges, nowInOffDay: nowInOffDay, markerFraction: markerFraction)
+            DashboardPacingTrack(actual: pacing.actualUsage, expected: pacing.expectedUsage, tint: tint, offDayRanges: offRanges, nowInOffDay: nowInOffDay, markerFraction: markerFraction)
 
             if let cooldownText {
                 Text(cooldownText)
@@ -1219,34 +1281,6 @@ struct MonitoringView: View {
         )
     }
 
-    private func pacingTrack(actual: Double, expected: Double, tint: Color, offDayRanges: [ClosedRange<Double>] = [], nowInOffDay: Bool = false, markerFraction: Double? = nil) -> some View {
-        let clampedActual = min(max(actual, 0), 100)
-        let clampedExpected = min(max(expected, 0), 100)
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(DS.Palette.glassFillHi)
-                    .frame(height: 6)
-                if !offDayRanges.isEmpty {
-                    OffDayHatch(ranges: offDayRanges, cornerRadius: 3)
-                        .frame(height: 6)
-                }
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [tint.opacity(0.7), tint], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: geo.size.width * CGFloat(clampedActual) / 100, height: 6)
-                    .dsGlow(tint, radius: 4, opacity: 0.4)
-                Rectangle()
-                    .fill(Color.white.opacity(nowInOffDay ? 0.4 : 0.85))
-                    .frame(width: 2, height: 12)
-                    .offset(x: (markerFraction.map { geo.size.width * CGFloat(min(max($0, 0), 1)) } ?? (geo.size.width * CGFloat(clampedExpected) / 100)) - 1, y: -3)
-                    .dsGlow(.white, radius: 2, opacity: nowInOffDay ? 0.15 : 0.4)
-            }
-        }
-        .frame(height: 12)
-        .animation(DS.Motion.springLiquid, value: actual)
-        .animation(DS.Motion.springLiquid, value: expected)
-    }
-
     // MARK: - Service status
 
     // MARK: - Extra usage
@@ -1273,10 +1307,14 @@ struct MonitoringView: View {
             : themeStore.current.gaugeColor(for: Double(pct), thresholds: themeStore.thresholds)
 
         return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            HStack {
-                Text(String(localized: "dashboard.extra.title"))
-                    .font(DS.Typography.title2)
-                    .foregroundStyle(DS.Palette.textPrimary)
+            // The small cards' header (icon, small capitals): a 17 pt title
+            // made this one card read as a section heading among them.
+            HStack(spacing: DS.Spacing.xs) {
+                Image(systemName: "creditcard")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint.opacity(0.8))
+                    .frame(width: 14)
+                DashboardCardLabel(label: String(localized: "dashboard.extra.title"))
                 Spacer()
                 Text(uncapped ? spent : "\(pct)%")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
@@ -1338,7 +1376,7 @@ struct MonitoringView: View {
             // Ultra reports Max 20x's tier: the plan's own name says it right.
             let value = usageStore.planType == .ultra ? "Ultra" : tier.formattedRateLimitTier
             pills.append(DashboardPill(id: "tier", icon: "sparkles", label: String(localized: "dashboard.tier"),
-                                       value: value, tint: DS.Palette.accentStats))
+                                       value: value, tint: DS.Palette.planBadge))
         }
         if let org = usageStore.organizationName {
             pills.append(DashboardPill(id: "org", icon: "building.2.fill", label: String(localized: "dashboard.org"),
@@ -1393,11 +1431,6 @@ struct MonitoringView: View {
         }
     }
 
-    private func refreshLastUpdateText() {
-        if let date = usageStore.lastUpdate {
-            lastUpdateText = date.formatted(.relative(presentation: .named))
-        }
-    }
 }
 
 // MARK: - Plan badges
@@ -1485,12 +1518,12 @@ private struct DashboardAccountPlanBadges: View {
                 case .claude(let account):
                     if let summary = settingsStore.claudeAccount(account),
                        let plan = store(for: account)?.planType, plan != .unknown {
-                        DashboardPlanBadge(provider: .claude, plan: plan.displayLabel, tint: DS.Palette.brandPrimary,
+                        DashboardPlanBadge(provider: .claude, plan: plan.displayLabel, tint: DS.Palette.planBadge,
                                            account: summary, detail: detail)
                     }
                 case .codex:
                     if codexStore.planType != .unknown {
-                        DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: codexStore.planType.badgeColor)
+                        DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: DS.Palette.planBadge)
                     }
                 }
             }
@@ -1518,5 +1551,28 @@ private struct HeroPacingTitle: View {
             ? String(localized: "pacing.weekly.label")
             : String(localized: "pacing.label")).uppercased()
         Text(columnHeaded ? pacing : name.uppercased() + " · " + pacing)
+    }
+}
+
+/// "Updated 1 min ago" in the dashboard header: the popover's line, kept
+/// current every 30 seconds.
+private struct DashboardUpdatedLabel: View {
+    let date: Date?
+    @State private var relative = ""
+    private let timer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Text(String(format: String(localized: "menubar.updated"),
+                    relative.isEmpty ? String(localized: "menubar.updated.never") : relative))
+            .font(DS.Typography.label)
+            .foregroundStyle(DS.Palette.textTertiary)
+            .lineLimit(1)
+            .onAppear { refresh() }
+            .onReceive(timer) { _ in refresh() }
+            .onChange(of: date) { _, _ in refresh() }
+    }
+
+    private func refresh() {
+        relative = date?.formatted(.relative(presentation: .named)) ?? ""
     }
 }
