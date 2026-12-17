@@ -47,42 +47,12 @@ struct SessionTraitView: View {
         }
     }
 
-    private var stateColor: Color {
-        if isDetailed {
-            switch session.state {
-            case .idle: return Color(red: 0.3, green: 0.78, blue: 0.52)
-            case .thinking: return Color(red: 0.95, green: 0.62, blue: 0.22)
-            case .toolExec: return Color(red: 0.38, green: 0.58, blue: 0.95)
-            case .waiting: return Color(red: 0.7, green: 0.45, blue: 0.95)
-            case .subagent: return Color(red: 0.25, green: 0.85, blue: 0.85)
-            case .compacting: return Color(red: 0.55, green: 0.55, blue: 0.60)
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return Color(red: 0.3, green: 0.78, blue: 0.52)
-            case .thinking, .toolExec, .subagent, .compacting: return Color(red: 0.95, green: 0.62, blue: 0.22)
-            }
-        }
-    }
+    private var status: WatcherStatus { WatcherStatus(session.state, detailed: isDetailed) }
+
+    private var stateColor: Color { status.frostColor }
 
     /// Neon: more saturated version of stateColor
-    private var neonColor: Color {
-        if isDetailed {
-            switch session.state {
-            case .idle: return Color(red: 0.2, green: 1.0, blue: 0.55)
-            case .thinking: return Color(red: 1.0, green: 0.55, blue: 0.1)
-            case .toolExec: return Color(red: 0.3, green: 0.5, blue: 1.0)
-            case .waiting: return Color(red: 0.8, green: 0.35, blue: 1.0)
-            case .subagent: return Color(red: 0.1, green: 1.0, blue: 1.0)
-            case .compacting: return Color(red: 0.5, green: 0.5, blue: 0.6)
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return Color(red: 0.2, green: 1.0, blue: 0.55)
-            case .thinking, .toolExec, .subagent, .compacting: return Color(red: 1.0, green: 0.55, blue: 0.1)
-            }
-        }
-    }
+    private var neonColor: Color { status.neonColor }
 
     /// Active color depends on style
     private var activeColor: Color {
@@ -92,23 +62,7 @@ struct SessionTraitView: View {
         }
     }
 
-    private var stateLabel: String {
-        if isDetailed {
-            switch session.state {
-            case .idle: return String(localized: "watcher.state.idle")
-            case .thinking: return String(localized: "watcher.state.thinking")
-            case .toolExec: return String(localized: "watcher.state.executing")
-            case .waiting: return String(localized: "watcher.state.waiting")
-            case .subagent: return String(localized: "watcher.state.subagent")
-            case .compacting: return String(localized: "watcher.state.compacting")
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return String(localized: "watcher.state.idle")
-            case .thinking, .toolExec, .subagent, .compacting: return String(localized: "watcher.state.working")
-            }
-        }
-    }
+    private var stateLabel: String { status.cardLabel }
 
     // MARK: - Style-dependent properties
 
@@ -456,5 +410,61 @@ struct SessionTraitView: View {
 
     private func stopNudge() {
         nudging = false
+    }
+}
+
+// MARK: - Watcher status colours and words
+
+extension WatcherStatus {
+    /// Frost colour. Done stays green; needs you is amber, yellower than the
+    /// orange of working, so the two never read as one at the corner of the
+    /// eye.
+    var frostColor: Color {
+        switch self {
+        case .done: return Color(red: 0.3, green: 0.78, blue: 0.52)
+        case .needsYou: return Color(red: 1.0, green: 0.80, blue: 0.28)
+        case .working, .thinking: return Color(red: 0.95, green: 0.62, blue: 0.22)
+        case .executing: return Color(red: 0.38, green: 0.58, blue: 0.95)
+        case .subagent: return Color(red: 0.25, green: 0.85, blue: 0.85)
+        case .compacting: return Color(red: 0.55, green: 0.55, blue: 0.60)
+        }
+    }
+
+    /// Neon colour: the same hue, more saturated.
+    var neonColor: Color {
+        switch self {
+        case .done: return Color(red: 0.2, green: 1.0, blue: 0.55)
+        case .needsYou: return Color(red: 1.0, green: 0.86, blue: 0.1)
+        case .working, .thinking: return Color(red: 1.0, green: 0.55, blue: 0.1)
+        case .executing: return Color(red: 0.3, green: 0.5, blue: 1.0)
+        case .subagent: return Color(red: 0.1, green: 1.0, blue: 1.0)
+        case .compacting: return Color(red: 0.5, green: 0.5, blue: 0.6)
+        }
+    }
+
+    /// The word on the card.
+    var cardLabel: String {
+        switch self {
+        case .done: return String(localized: "watcher.state.done")
+        case .needsYou: return String(localized: "watcher.state.needsYou")
+        case .working: return String(localized: "watcher.state.working")
+        case .thinking: return String(localized: "watcher.state.thinking")
+        case .executing: return String(localized: "watcher.state.executing")
+        case .subagent: return String(localized: "watcher.state.subagent")
+        case .compacting: return String(localized: "watcher.state.compacting")
+        }
+    }
+
+    /// The legend's line in Settings > Agent Watchers.
+    var legendLabel: String {
+        switch self {
+        case .done: return String(localized: "settings.watchers.done")
+        case .needsYou: return String(localized: "settings.watchers.needsYou")
+        case .working: return String(localized: "settings.watchers.simple.working")
+        case .thinking: return String(localized: "settings.watchers.thinking")
+        case .executing: return String(localized: "settings.watchers.executing")
+        case .subagent: return String(localized: "settings.watchers.subagent")
+        case .compacting: return String(localized: "settings.watchers.compacting")
+        }
     }
 }

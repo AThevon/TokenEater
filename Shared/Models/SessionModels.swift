@@ -17,6 +17,39 @@ enum SessionState: String, Sendable {
     }
 }
 
+/// What a watcher card says about a session, in the legend's terms. Simple
+/// mode keeps three states (done, needs you, working); detailed mode splits
+/// working into what the agent is doing. "Needs you" is its own state in
+/// both modes: it is the overlay's most useful signal, and simple mode used
+/// to fold it into the green of a finished session.
+enum WatcherStatus: CaseIterable, Sendable {
+    case done
+    case needsYou
+    case working
+    case thinking
+    case executing
+    case subagent
+    case compacting
+
+    init(_ state: SessionState, detailed: Bool) {
+        switch state {
+        case .idle: self = .done
+        case .waiting: self = .needsYou
+        case .thinking: self = detailed ? .thinking : .working
+        case .toolExec: self = detailed ? .executing : .working
+        case .subagent: self = detailed ? .subagent : .working
+        case .compacting: self = detailed ? .compacting : .working
+        }
+    }
+
+    /// The legend's rows, in order, for each mode.
+    static func legend(detailed: Bool) -> [WatcherStatus] {
+        detailed
+            ? [.done, .needsYou, .thinking, .executing, .subagent, .compacting]
+            : [.done, .needsYou, .working]
+    }
+}
+
 enum SessionSourceKind: Sendable {
     case terminal
     case ide
