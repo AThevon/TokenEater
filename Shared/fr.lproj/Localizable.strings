@@ -816,6 +816,10 @@
 "menuBarSegment.codexWeeklyPacing" = "Rythme hebdo";
 "menuBarSegment.codexSession.short" = "CX";
 "menuBarSegment.codexWeekly.short" = "CXH";
+"popoverElement.providerUsage" = "Utilisation";
+"popoverElement.providerPacing" = "Rythme";
+"menuBarSegment.providerUsage" = "Utilisation";
+"menuBarSegment.providerPacing" = "Rythme";
 "popoverElement.sessionPacing" = "Rythme session";
 "popoverElement.weeklyPacing" = "Rythme hebdo";
 "popoverElement.fablePacing" = "Rythme Fable";

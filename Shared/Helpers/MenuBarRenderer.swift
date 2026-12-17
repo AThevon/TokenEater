@@ -769,6 +769,9 @@ enum MenuBarRenderer {
         case .fablePacing: return data.hasFable
         case .codexSession, .codexSessionPacing: return data.codexSession != nil
         case .codexWeekly, .codexWeeklyPacing: return data.codexWeekly != nil
+        // A provider and window named on the segment: `RenderData` carries
+        // no generic provider data yet, so it draws nothing rather than 0%.
+        case .providerUsage, .providerPacing: return false
         default: return true // weeklyPacing + non-gated kinds: present with config
         }
     }

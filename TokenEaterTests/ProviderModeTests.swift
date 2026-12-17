@@ -20,10 +20,11 @@ struct ProviderModeTests {
     private func clean() {
         let defaults = UserDefaults.standard
         for key in Self.keys { defaults.removeObject(forKey: key) }
-        // Every per-account layout a test left behind, and the keys of the
-        // second-account prototype (#284) earlier runs may have left.
+        // Every per-account layout a test left behind, the keys of the
+        // second-account prototype (#284) earlier runs may have left, and the
+        // layouts of the test-only provider of `FakeProviderTests`.
         for key in defaults.dictionaryRepresentation().keys
-        where key.contains(".acct-") || key.hasSuffix(".claudeWork") {
+        where key.contains(".acct-") || key.hasSuffix(".claudeWork") || key.hasSuffix(".fake-monthly") {
             defaults.removeObject(forKey: key)
         }
     }

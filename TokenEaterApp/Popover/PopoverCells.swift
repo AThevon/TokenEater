@@ -780,7 +780,7 @@ private struct PlanBadgeCell: View {
                         .modifier(PlanCapsule(tint: DS.Palette.planBadge))
                         .help(account.name + " · " + plan.displayLabel)
                     }
-                case .codex:
+                case .provider(.codex):
                     if visible.contains(.codex), codexStore.planType != .unknown {
                         HStack(spacing: 3) {
                             ProviderGlyph(provider: .codex, size: 7)
@@ -789,6 +789,9 @@ private struct PlanBadgeCell: View {
                         .modifier(PlanCapsule(tint: DS.Palette.planBadge))
                         .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
                     }
+                // No plan to show for a provider with no store wired here yet.
+                case .provider:
+                    EmptyView()
                 }
             }
         }

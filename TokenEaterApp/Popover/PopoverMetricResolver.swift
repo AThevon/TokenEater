@@ -228,6 +228,9 @@ enum PopoverMetricResolver {
         case .sessionPacing: return usage.hasSessionWindow && usage.lastUsage?.fiveHour != nil
         case .weeklyPacing: return usage.lastUsage?.sevenDay != nil
         case .fablePacing: return usage.hasFable
+        // A provider and window named on the element: the popover does not
+        // resolve them yet, so the cell draws nothing rather than 0%.
+        case .providerUsage, .providerPacing: return false
         // `planBadge` is gated in `isVisible`, where the mode is known: the
         // badge follows the mode now, so "Claude has a plan" is the wrong
         // question to ask of it.

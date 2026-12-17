@@ -816,6 +816,10 @@
 "menuBarSegment.codexWeeklyPacing" = "Weekly pacing";
 "menuBarSegment.codexSession.short" = "CX";
 "menuBarSegment.codexWeekly.short" = "CXW";
+"popoverElement.providerUsage" = "Usage";
+"popoverElement.providerPacing" = "Pacing";
+"menuBarSegment.providerUsage" = "Usage";
+"menuBarSegment.providerPacing" = "Pacing";
 "popoverElement.sessionPacing" = "Session pacing";
 "popoverElement.weeklyPacing" = "Weekly pacing";
 "popoverElement.fablePacing" = "Fable pacing";

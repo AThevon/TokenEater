@@ -3,34 +3,30 @@ import Foundation
 /// The sections of the dashboard and how they wrap.
 ///
 /// All shows every section that runs, in the order Studio gives them: one per
-/// running Claude account and Codex. A provider mode shows one: Claude mode
-/// the account it is focused on, Codex mode Codex. Pure, so the order, the
+/// running Claude account and one per other running provider. A provider mode
+/// shows one: Claude mode the account it is focused on, any other provider's
+/// mode that provider. Pure, so the order, the
 /// fallbacks and the layout rules are unit tested; `MonitoringView` only lays
 /// them out.
 enum MonitoringColumns {
     /// - Parameters:
     ///   - sections: the running sections in display order (see
     ///     `SettingsStore.runningSections`): no Claude account while Claude
-    ///     is off, no Codex while Codex is.
+    ///     is off, no provider while it is off.
     ///   - focused: the account Claude mode shows. One that no longer runs
     ///     falls back to the main account.
     static func columns(mode: ProviderMode, focused: AccountID, sections: [HomeSection]) -> [HomeSection] {
-        switch mode {
-        case .all:
+        switch mode.provider {
+        case nil:
             return sections
         case .claude:
-            let accounts = sections.compactMap { section -> AccountID? in
-                if case .claude(let account) = section { return account }
-                return nil
-            }
+            let accounts = sections.compactMap(\.account)
             guard !accounts.isEmpty else { return [] }
             return [.claude(accounts.contains(focused) ? focused : .main)]
-        case .codex:
-            return sections.contains(.codex) ? [.codex] : []
-        // The home has no section for another provider yet, so its mode
-        // shows none rather than Codex's.
-        default:
-            return []
+        case let provider?:
+            // Every other provider is one section, shown while it runs.
+            let section = HomeSection.provider(provider)
+            return sections.contains(section) ? [section] : []
         }
     }
 
