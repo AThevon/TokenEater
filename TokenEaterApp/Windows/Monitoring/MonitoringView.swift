@@ -42,6 +42,9 @@ struct MonitoringView: View {
     @State private var heroFlipped: Bool = false
     @State private var heroBlurProgress: CGFloat = 0
     @State private var heroFlipping: Bool = false
+    /// The rows of All that show their cards (from three sections, see
+    /// `MonitoringColumns.usesRows`). Not stored: every visit starts folded.
+    @State private var openRows: Set<HomeSection> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glowIntensity) private var glowIntensity
 
@@ -251,7 +254,9 @@ struct MonitoringView: View {
     @ViewBuilder
     private var comparison: some View {
         let shown = comparisonColumns
-        if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
+        if embeddedAccount == nil, MonitoringColumns.usesRows(mode: settingsStore.activeProviderMode, sections: shown.count) {
+            sectionRowsFolded(shown)
+        } else if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
             let minimum = MonitoringColumns.twoAbreastMinimumWidth(spacing: DS.Spacing.md)
             ViewThatFits(in: .horizontal) {
                 sectionRows(shown, perRow: 2)
@@ -296,6 +301,46 @@ struct MonitoringView: View {
         // Under a header the cards drop the name in front of their labels.
         .environment(\.dashboardColumnHeaded, headed)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// From three sections, one row per section, each opening on its cards.
+    /// An open section takes the page's width, so its pacing cards sit side
+    /// by side and its small cards three to a row, as in a provider mode.
+    private func sectionRowsFolded(_ sections: [HomeSection]) -> some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            ForEach(sections) { section in
+                let open = openRows.contains(section)
+                VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                    sectionRow(section, open: open)
+                    if open {
+                        sectionView(section, pacingAbreast: true, headed: false)
+                            .padding(.bottom, DS.Spacing.sm)
+                    }
+                }
+            }
+        }
+        .environment(\.dashboardTilesPerRow, MetricsGridLayout.maxPerRow(sideBySide: false))
+        // The row above names the section, so its cards drop the name.
+        .environment(\.dashboardColumnHeaded, true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: sections) { _, now in openRows.formIntersection(now) }
+    }
+
+    @ViewBuilder
+    private func sectionRow(_ section: HomeSection, open: Bool) -> some View {
+        let toggle = {
+            withAnimation(reduceMotion ? nil : DS.Motion.glide) {
+                if openRows.contains(section) { openRows.remove(section) } else { openRows.insert(section) }
+            }
+        }
+        switch section {
+        case .claude(let account):
+            if let store = account.isMain ? usageStore : accountsStore.usageStore(for: account) {
+                ClaudeSectionRow(store: store, expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+            }
+        case .codex:
+            CodexSectionRow(expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+        }
     }
 
     /// One section, top to bottom: its header, its notice, then its blocks.

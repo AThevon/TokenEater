@@ -1298,3 +1298,10 @@
 "duration.days" = "%dd";
 "relative.justNow" = "just now";
 "widget.pacing.usedThisWeek" = "%d%% used this week";
+
+/* All dashboard, from three sections: one row per section */
+"dashboard.row.session" = "Session";
+"dashboard.row.reset" = "Reset";
+"dashboard.row.open" = "Show this section's cards";
+"dashboard.row.close" = "Hide this section's cards";
+"dashboard.layout.rows" = "From three sections, All shows one row per section, so the whole page fits on one screen. Click a row to see its cards.";

@@ -32,6 +32,17 @@ enum MonitoringColumns {
 
     // MARK: - Layout
 
+    /// The fewest sections that fold All into one row per section. Two
+    /// sections keep their cards side by side; from three, every section's
+    /// cards would run well past one screen, so each becomes a row
+    /// (`DashboardSectionSummary`) that opens on a click. A provider mode,
+    /// one section, always shows its cards.
+    static let rowsFromSections = 3
+
+    static func usesRows(mode: ProviderMode, sections: Int) -> Bool {
+        mode == .all && sections >= rowsFromSections
+    }
+
     /// The narrowest a section may get and still sit next to another one.
     /// Below it the hero's number and the cards' labels start to truncate,
     /// so the sections stack whatever the layout asks for.
