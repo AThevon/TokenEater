@@ -48,7 +48,7 @@ struct CodexFooterPills: View {
                     value: credits.unlimited == true
                         ? String(localized: "codex.credits.unlimited")
                         : String(format: String(localized: "codex.credits.balance"),
-                                 credits.balance ?? "-"),
+                                 credits.displayBalance() ?? "-"),
                     tint: DS.Palette.textTertiary
                 ))
             }
