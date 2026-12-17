@@ -56,9 +56,17 @@ struct AgentWatchersSectionView: View {
 
     private var styleGroup: some View {
         groupSection(title: "settings.watchers.style", subtitle: "settings.watchers.style.hint") {
-            HStack(spacing: 12) {
-                stylePreviewCard(.frost)
-                stylePreviewCard(.neon)
+            // The previews are drawn at the overlay's real width, so a narrow
+            // window stacks them rather than pushing the page out of itself.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    stylePreviewCard(.frost)
+                    stylePreviewCard(.neon)
+                }
+                VStack(spacing: 12) {
+                    stylePreviewCard(.frost)
+                    stylePreviewCard(.neon)
+                }
             }
         }
     }

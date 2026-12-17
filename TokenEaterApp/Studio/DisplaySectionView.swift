@@ -258,9 +258,11 @@ struct BinaryChoiceChip: View {
                     .font(.system(size: 12, weight: .semibold))
                 Text(label)
                     .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundStyle(isActive ? .white : .white.opacity(0.5))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity)
             .background(

@@ -34,12 +34,18 @@ struct ClaudeAccountRow<FolderLine: View>: View {
         VStack(alignment: .leading, spacing: 7) {
             topLine
             healthLine
-            HStack(alignment: .center, spacing: 6) {
-                folderLine()
-                Spacer(minLength: DS.Spacing.xs)
-                if !record.isPaused {
-                    providerResetButton(isRunning: isResetting, action: reset)
-                    providerCheckButton(isRunning: isChecking, action: check)
+            // One line while the folder keeps a readable width next to the
+            // buttons, two in a narrower window.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 6) {
+                    folderLine()
+                        .frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading)
+                    connectionButtons
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    folderLine()
+                    connectionButtons
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
             if let resultMessage {
@@ -76,6 +82,16 @@ struct ClaudeAccountRow<FolderLine: View>: View {
             }
         } message: {
             Text("accounts.remove.message")
+        }
+    }
+
+    @ViewBuilder
+    private var connectionButtons: some View {
+        if !record.isPaused {
+            HStack(spacing: 6) {
+                providerResetButton(isRunning: isResetting, action: reset)
+                providerCheckButton(isRunning: isChecking, action: check)
+            }
         }
     }
 

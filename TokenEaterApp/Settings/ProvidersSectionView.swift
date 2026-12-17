@@ -355,7 +355,9 @@ func providerResetButton(isRunning: Bool, action: @escaping () -> Void) -> some 
         Button(action: action) {
             Text("settings.providers.reset")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(DS.Palette.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(DS.Palette.textSecondary)
                 .padding(.horizontal, DS.Spacing.sm)
                 .padding(.vertical, 5)
                 .contentShape(Rectangle())
@@ -373,8 +375,22 @@ func providerCheckButton(isRunning: Bool, action: @escaping () -> Void) -> some 
         if isRunning {
             ProgressView().controlSize(.small).tint(DS.Palette.textSecondary)
         }
-        darkButton("settings.providers.check", action: action)
-            .disabled(isRunning)
-            .opacity(isRunning ? 0.5 : 1)
+        Button(action: action) {
+            Text("settings.providers.check")
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(DS.Palette.textPrimary.opacity(0.85))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule().fill(Color.white.opacity(0.08))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(isRunning)
+        .opacity(isRunning ? 0.5 : 1)
     }
 }
