@@ -138,6 +138,21 @@ struct MetricTile: View {
                         .foregroundStyle(color.opacity(0.8))
                         .baselineOffset(3)
                 }
+                // Why the card is orange or red, on the number's line so the
+                // card keeps its height. Dropped whole rather than cut when
+                // the card is too narrow; the tooltip keeps it.
+                if let reason = colorReason {
+                    Spacer(minLength: DS.Spacing.sm)
+                    ViewThatFits(in: .horizontal) {
+                        Text(reason)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(color.opacity(0.9))
+                            .lineLimit(1)
+                            .fixedSize()
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .help(reason)
+                }
             }
 
             GeometryReader { geo in
@@ -180,6 +195,21 @@ struct MetricTile: View {
             }
             .lineLimit(1)
         }
+    }
+
+    /// Why the tile is orange or red, nil while it is calm or has no live
+    /// numbers. Same decision as the colour (`GaugeColorResolver`).
+    private var colorReason: String? {
+        guard lastNumbersDate == nil, hasNumbers else { return nil }
+        return GaugeColorResolver.reason(
+            mode: GaugeColorResolver.mode(smartColorEnabled: smartEnabled, windowDuration: windowDuration),
+            utilization: pct,
+            resetDate: resetDate,
+            windowDuration: windowDuration,
+            thresholds: themeStore.thresholds,
+            pacingMargin: pacingMargin,
+            profile: smartProfile
+        )
     }
 
     /// The tile's label, with the column's name in front while it fits and

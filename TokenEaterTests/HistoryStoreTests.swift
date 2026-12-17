@@ -125,4 +125,55 @@ struct HistoryStoreTests {
         }
         #expect(HistoryStatsTab.allCases.first == .tokens)
     }
+    // MARK: - Summary: average per day, input and output
+
+    private static var utc: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        return cal
+    }
+
+    @Test("periodCount runs from the first bucket with tokens to today, both counted")
+    func periodCountFromFirstBucket() {
+        let buckets = [
+            Self.bucket(2026, 12, 10, byModel: [:]),
+            Self.bucket(2026, 12, 15, byModel: [.opus55: 100]),
+            Self.bucket(2026, 12, 16, byModel: [.opus55: 50]),
+        ]
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9))!
+        #expect(HistorySummary.periodCount(of: buckets, range: .thirtyDays, now: now, calendar: Self.utc) == 3)
+    }
+
+    @Test("periodCount is capped by the range and zero with no tokens")
+    func periodCountCapped() {
+        let old = [Self.bucket(2026, 11, 1, byModel: [.opus55: 100])]
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9))!
+        #expect(HistorySummary.periodCount(of: old, range: .sevenDays, now: now, calendar: Self.utc) == 7)
+        #expect(HistorySummary.periodCount(of: [], range: .sevenDays, now: now, calendar: Self.utc) == 0)
+    }
+
+    @Test("periodCount counts hours on the 24h range")
+    func periodCountHourly() {
+        let start = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 6))!
+        let bucket = HistoryBucket(date: start, tokensByModel: [.opus55: 10], tokensByProject: [:], sessionsCount: 1,
+                                   inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreateTokens: 0)
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9, minute: 30))!
+        #expect(HistorySummary.periodCount(of: [bucket], range: .twentyFourHours, now: now, calendar: Self.utc) == 4)
+    }
+
+    @Test("averagePerPeriod divides the active total by the days covered")
+    func averagePerPeriod() {
+        let summary = HistorySummary(totalActive: 900, totalCached: 0, previousPeriodActive: 0, heaviestBucket: nil,
+                                     topModel: nil, topProject: nil, sessionsCount: 3, periodCount: 3)
+        #expect(summary.averagePerPeriod == 300)
+        #expect(HistorySummary.empty.averagePerPeriod == 0)
+    }
+
+    @Test("inputShare is input over input plus output, nil with no traffic")
+    func inputShare() {
+        let summary = HistorySummary(totalActive: 100, totalCached: 0, previousPeriodActive: 0, heaviestBucket: nil,
+                                     topModel: nil, topProject: nil, sessionsCount: 1, inputTokens: 75, outputTokens: 25)
+        #expect(summary.inputShare == 0.75)
+        #expect(HistorySummary.empty.inputShare == nil)
+    }
 }

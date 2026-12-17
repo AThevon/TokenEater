@@ -131,9 +131,11 @@ struct HistoryView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                breakdownLine(label: "history.hero.active", value: total)
+                // The total is the big number on the left: no second copy
+                // of it here.
                 breakdownLine(label: "history.hero.cached", value: cached)
                 breakdownLine(label: "history.hero.cacheHit", percent: cacheHit)
+                breakdownLine(label: "history.hero.perSession", value: store.summary.averagePerSession)
             }
             .font(DS.Typography.label)
 
@@ -246,22 +248,9 @@ struct HistoryView: View {
 
     private var toolbar: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            if showsAccountPicker {
-                // Side by side while the window is wide enough, stacked below.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DS.Spacing.sm) {
-                        rangePicker
-                        Spacer(minLength: DS.Spacing.sm)
-                        accountPicker
-                    }
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        rangePicker
-                        accountPicker
-                    }
-                }
-            } else {
-                rangePicker
-            }
+            // The account comes from the window bar's mode switcher: a
+            // second account picker here used to say the same thing.
+            rangePicker
             filterChips
         }
     }
@@ -272,16 +261,9 @@ struct HistoryView: View {
     /// are on disk whether or not their usage is being polled.
     private var accounts: [ClaudeAccountSummary] { settingsStore.claudeAccounts }
 
-    /// In All, from two tracked accounts. Claude mode already names its
-    /// account in the window bar, and one account has nothing to choose.
-    private var showsAccountPicker: Bool {
-        settingsStore.activeProviderMode == .all && accounts.count >= 2
-    }
-
     /// Points History at the right Claude folders: the account Claude mode
-    /// shows, every account in Codex mode (whose Claude half is gated off
-    /// anyway), and in All the account the chips picked, which a mode switch
-    /// resets to all of them.
+    /// shows, and every account in All and in Codex mode (whose Claude half
+    /// is gated off anyway). The window bar's mode is the only picker.
     private func syncAccountFilter(modeChanged: Bool) {
         let target: AccountID?
         switch settingsStore.activeProviderMode {
@@ -290,61 +272,9 @@ struct HistoryView: View {
         case .codex:
             target = nil
         case .all:
-            if !modeChanged, let current = store.accountFilter,
-               accounts.count >= 2, accounts.contains(where: { $0.id == current }) {
-                target = current
-            } else {
-                target = nil
-            }
+            target = nil
         }
         if store.accountFilter != target { store.accountFilter = target }
-    }
-
-    /// Which Claude accounts History adds up: all of them, or one. Codex,
-    /// when tracked, stays in either way: these chips only narrow Claude.
-    private var accountPicker: some View {
-        HStack(spacing: 2) {
-            ProviderGlyph(provider: .claude, size: 10)
-                .foregroundStyle(DS.Palette.textTertiary)
-                .padding(.horizontal, 6)
-                .help(String(localized: "history.accounts.help"))
-            accountSegment(nil, label: String(localized: "history.accounts.all"), colorHex: nil)
-            ForEach(accounts) { account in
-                accountSegment(account.id, label: account.name, colorHex: account.colorHex)
-                    .help(account.name)
-            }
-        }
-        .padding(3)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(DS.Palette.glassFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(DS.Palette.glassBorderLo, lineWidth: 1)
-                )
-        )
-    }
-
-    private func accountSegment(_ id: AccountID?, label: String, colorHex: String?) -> some View {
-        let isActive = store.accountFilter == id
-        return Button {
-            store.accountFilter = id
-        } label: {
-            HStack(spacing: 5) {
-                if let colorHex {
-                    AccountDot(colorHex: colorHex, size: 7)
-                }
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textTertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(rangeBackground(active: isActive))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     private var rangePicker: some View {
@@ -1224,9 +1154,9 @@ struct HistoryView: View {
     private var footerChips: some View {
         HStack(spacing: 8) {
             chipCard(
-                label: "history.chip.cacheHit",
-                value: formatPercent(store.summary.cacheHitRate * 100),
-                sub: String(format: String(localized: "history.chip.cacheHit.sub"), TokenFormatter.compact(store.summary.totalCached))
+                label: store.range.isHourly ? "history.chip.avgPerHour" : "history.chip.avgPerDay",
+                value: TokenFormatter.compact(store.summary.averagePerPeriod),
+                sub: averagePeriodSub
             )
             chipCard(
                 label: "history.chip.heaviest",
@@ -1240,28 +1170,66 @@ struct HistoryView: View {
                 sub: topModelSub
             )
             chipCard(
-                label: "history.chip.avgPerSession",
-                value: TokenFormatter.compact(store.summary.averagePerSession),
-                sub: String(format: String(localized: "history.chip.avgPerSession.sub"), store.summary.sessionsCount)
+                label: "history.chip.inputOutput",
+                value: inputOutputValue,
+                sub: String(format: String(localized: "history.chip.inputOutput.sub"),
+                            TokenFormatter.compact(store.summary.inputTokens),
+                            TokenFormatter.compact(store.summary.outputTokens)),
+                shortSub: TokenFormatter.compact(store.summary.inputTokens) + " · "
+                    + TokenFormatter.compact(store.summary.outputTokens)
             )
         }
     }
 
-    private func chipCard(label: String.LocalizationValue, value: String, sub: String) -> some View {
+    /// "over 7 days": how many days (hours on 24h) the average divides by.
+    private var averagePeriodSub: String {
+        let count = store.summary.periodCount
+        let format: String
+        switch (store.range.isHourly, count == 1) {
+        case (true, true): format = String(localized: "history.chip.avgPerHour.sub.one")
+        case (true, false): format = String(localized: "history.chip.avgPerHour.sub")
+        case (false, true): format = String(localized: "history.chip.avgPerDay.sub.one")
+        case (false, false): format = String(localized: "history.chip.avgPerDay.sub")
+        }
+        return String(format: format, count)
+    }
+
+    /// "71% / 29%": input then output, as shares of the active tokens.
+    private var inputOutputValue: String {
+        guard let share = store.summary.inputShare else { return String(localized: "history.empty.dash") }
+        let input = Int((share * 100).rounded())
+        return String(format: String(localized: "history.chip.inputOutput.value"), input, 100 - input)
+    }
+
+    private func chipSub(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(DS.Palette.textTertiary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    /// `shortSub` replaces `sub` when the chip is too narrow for it, before
+    /// anything would be cut.
+    private func chipCard(label: String.LocalizationValue, value: String, sub: String, shortSub: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 3) {
+            // One line, so the chips of a row stay level in a narrow window.
             Text(String(localized: label))
                 .font(DS.Typography.micro)
                 .tracking(0.8)
                 .foregroundStyle(DS.Palette.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value)
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(DS.Palette.textPrimary)
                 .monospacedDigit()
-            Text(sub)
-                .font(.system(size: 10))
-                .foregroundStyle(DS.Palette.textTertiary)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .minimumScaleFactor(0.75)
+            ViewThatFits(in: .horizontal) {
+                chipSub(sub)
+                if let shortSub { chipSub(shortSub) }
+            }
         }
         .padding(DS.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1282,6 +1250,8 @@ struct HistoryView: View {
                         .font(DS.Typography.micro)
                         .tracking(0.8)
                         .foregroundStyle(DS.Palette.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                     Image(systemName: "list.bullet")
                         .font(.system(size: 8, weight: .semibold))

@@ -29,7 +29,7 @@ struct WatchersCard: View {
         // because env objects aren't reachable from @StateObject init). To
         // keep the actual app-wide overlay in sync, this card writes to the
         // live env SettingsStore on toggle and mirrors back to the viewModel
-        // so progress / readyCount stay accurate. Without this, flipping
+        // so the card shows the live state. Without this, flipping
         // off in onboarding would silently fail to disable the live overlay.
         .onAppear { viewModel.watcherEnabled = settingsStore.overlayEnabled }
         .onChange(of: settingsStore.overlayEnabled) { _, newValue in

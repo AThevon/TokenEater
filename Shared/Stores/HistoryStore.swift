@@ -194,6 +194,8 @@ final class HistoryStore: ObservableObject {
         let totalActive = filtered.reduce(0) { $0 + $1.totalActive }
         let totalCached = filtered.reduce(0) { $0 + $1.cachedTokens }
         let sessionsCount = filtered.reduce(0) { $0 + $1.sessionsCount }
+        let inputTokens = filtered.reduce(0) { $0 + $1.inputTokens + $1.cacheCreateTokens }
+        let outputTokens = filtered.reduce(0) { $0 + $1.outputTokens }
 
         let heaviest = filtered.max(by: { $0.totalActive < $1.totalActive })
 
@@ -228,7 +230,10 @@ final class HistoryStore: ObservableObject {
             heaviestBucket: heaviest,
             topModel: topModel,
             topProject: topProject,
-            sessionsCount: sessionsCount
+            sessionsCount: sessionsCount,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            periodCount: HistorySummary.periodCount(of: filtered, range: range)
         )
     }
 

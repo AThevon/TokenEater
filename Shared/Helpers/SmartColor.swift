@@ -97,6 +97,31 @@ enum SmartColor {
         return max(a, max(b, c))
     }
 
+    /// Which of the three components sets `combinedRisk`: what a tile says
+    /// when it turns orange or red. Ties go to the pace, then the
+    /// projection, the readings a user can act on.
+    enum RiskSource: Equatable {
+        case full
+        case absolute
+        case projection
+        case pacing
+    }
+
+    static func dominantSource(u: Double, e: Double, m: Double, params: SmartColorParameters = .default) -> RiskSource {
+        if u >= 1.0 { return .full }
+        let aRaw = smoothstep(params.absoluteLower, params.absoluteUpper, u)
+        let projectionHealth: Double = {
+            guard e > 0.0001 else { return 1.0 }
+            return smoothstep(0.7, 1.0, u / e)
+        }()
+        let a = aRaw * projectionHealth
+        let b = projectionRisk(u: u, e: e, params: params)
+        let c = pacingRisk(u: u, e: e, m: m, params: params)
+        if c >= a && c >= b && c > 0 { return .pacing }
+        if b >= a && b > 0 { return .projection }
+        return .absolute
+    }
+
     // MARK: - Color interpolation
 
     /// Continuous color across 4 anchor stops:

@@ -658,8 +658,6 @@
 "history.range.30d" = "30d";
 "history.range.90d" = "90d";
 "history.filter.all" = "All";
-"history.accounts.all" = "All accounts";
-"history.accounts.help" = "Claude accounts History adds up. Codex stays in either way.";
 "history.hero.label" = "ACTIVE TOKENS";
 "history.hero.deltaSuffix" = "vs %@";
 "history.hero.active" = "active";
@@ -670,16 +668,22 @@
 "history.empty.subtitle" = "Use Claude Code or Codex to populate your history. TokenEater combines token usage from your local sessions.";
 "history.empty.filter.all" = "Nothing logged in the last %@";
 "history.empty.filter.model" = "No %@ usage in the last %@";
-"history.chip.cacheHit" = "Cache hit";
-"history.chip.cacheHit.sub" = "%@ from cache";
+"history.hero.perSession" = "per session";
+"history.chip.avgPerDay" = "Avg / day";
+"history.chip.avgPerDay.sub" = "over %d days";
+"history.chip.avgPerDay.sub.one" = "over %d day";
+"history.chip.avgPerHour" = "Avg / hour";
+"history.chip.avgPerHour.sub" = "over %d hours";
+"history.chip.avgPerHour.sub.one" = "over %d hour";
+"history.chip.inputOutput" = "Input / output";
+"history.chip.inputOutput.value" = "%d%% / %d%%";
+"history.chip.inputOutput.sub" = "%@ in · %@ out";
 "history.chip.heaviest" = "Heaviest";
 "history.chip.heaviest.sub" = "%@ tokens";
 "history.chip.topProject" = "Top project";
 "history.chip.topProject.sub" = "%@ tokens";
 "history.chip.topModel" = "Top model";
 "history.chip.topModel.sub" = "%d%% of total";
-"history.chip.avgPerSession" = "Avg / session";
-"history.chip.avgPerSession.sub" = "%d sessions";
 
 /* Stats card tabs */
 "history.tab.tokens" = "Tokens";
@@ -1298,3 +1302,10 @@
 "duration.days" = "%dd";
 "relative.justNow" = "just now";
 "widget.pacing.usedThisWeek" = "%d%% used this week";
+
+/* Why a dashboard tile is orange or red */
+"tile.reason.full" = "Limit reached";
+"tile.reason.threshold" = "Over your %d%% threshold";
+"tile.reason.ahead" = "+%d%% ahead of pace";
+"tile.reason.projected" = "At this pace, %d%% by the reset";
+"tile.reason.nearLimit" = "Close to the limit";
