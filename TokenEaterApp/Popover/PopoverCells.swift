@@ -719,12 +719,12 @@ private struct PlanBadgeCell: View {
                         case .claude:
                             if usageStore.planType != .unknown {
                                 badge(provider, usageStore.planType.displayLabel,
-                                      usageStore.planType.badgeColor)
+                                      DS.Palette.planBadge)
                             }
                         case .codex:
                             if codexStore.planType != .unknown {
                                 badge(provider, codexStore.planType.displayLabel,
-                                      codexStore.planType.badgeColor)
+                                      DS.Palette.planBadge)
                             }
                         }
                     }
@@ -774,7 +774,7 @@ private struct PlanBadgeCell: View {
                             AccountDot(colorHex: account.colorHex, size: 6)
                             if showsPlans { Text(plan.displayLabel) }
                         }
-                        .modifier(PlanCapsule(tint: plan.badgeColor))
+                        .modifier(PlanCapsule(tint: DS.Palette.planBadge))
                         .help(account.name + " · " + plan.displayLabel)
                     }
                 case .codex:
@@ -783,7 +783,7 @@ private struct PlanBadgeCell: View {
                             ProviderGlyph(provider: .codex, size: 7)
                             if showsPlans { Text(codexStore.planType.displayLabel) }
                         }
-                        .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
+                        .modifier(PlanCapsule(tint: DS.Palette.planBadge))
                         .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
                     }
                 }

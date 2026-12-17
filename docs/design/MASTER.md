@@ -70,9 +70,14 @@ static let accentStats    = Color(hex: "#32CE6A")
 // History -> info blue (time, narrative)
 static let accentHistory  = Color(hex: "#60A5FA")
 
+// Studio -> violet (craft, customization)
+static let accentStudio   = Color(hex: "#A78BFA")
+
 // Settings -> warm orange (config, control)
 static let accentSettings = Color(hex: "#FFB347")
 ```
+
+**A selection takes its module's accent, everywhere in that module:** a chosen chip, card, scope pill, the eye of a visible segment, a switch or a slider. Violet in the Studio, orange in Settings, green on the dashboard (the window's mode switcher), blue in History. The Studio and Settings roots set `.tint` so system switches and sliders follow without a tint of their own. Never the system `.blue`: it is also the "On track" pacing colour. Two exceptions: the popover keeps its selection neutral (white on grey), since colour there belongs to the usage levels; and a state that is not a selection (a provider that is live, a success line) keeps its semantic colour.
 
 ### Brand primary (green variants)
 
@@ -298,7 +303,7 @@ Focus: border `glassBorderHi` + `Glow.subtle` glow in the module accent. Animati
 ### 7.5 Badge
 
 Pill, `Radius.pill`. Horizontal padding 8pt, height 20pt.
-Variants: status (semantic colors) / count (`glassFill`).
+Variants: status (semantic colors) / count (`glassFill`) / plan (MAX, PLUS...): neutral grey (`DS.Palette.planBadge`) on every surface, with the account's dot or the provider's mark. A plan is not a state, and green or orange already mean risk.
 
 ### 7.6 Circular metric (Stats hero)
 
