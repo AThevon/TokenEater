@@ -1,0 +1,76 @@
+import Foundation
+
+/// Where one provider's usage comes from, as `ProviderUsageStore` drives it.
+///
+/// A source owns everything provider-shaped: reading the login, calling the
+/// usage endpoint, turning the answer into a `ProviderPayload`, and the cache
+/// the widget reads. The store owns everything else (when to poll, backoff,
+/// the generation counter, the one reread after a 401, error states), so every
+/// provider gets the same refresh behaviour by construction.
+///
+/// The Keychain rule of AGENTS.md holds for every source: `authState()`,
+/// `currentCredential()` and `credentialsChanged()` run on automatic paths
+/// (launch, wake, the refresh tick), so none of them may read a Keychain
+/// item's data under TokenEater's own identity, or prompt in any other way.
+/// A source also never writes or refreshes a credential.
+///
+/// One protocol for every source, and one mock (`MockUsageSource`); each
+/// provider's conformance (`CodexUsageSource`) wraps that provider's own
+/// services, which keep their protocols and mocks.
+protocol UsageSource: AnyObject, Sendable {
+    var descriptor: ProviderDescriptor { get }
+
+    // MARK: Credentials
+
+    /// What the source finds when it looks for a login, read fresh and
+    /// silently. Never carries a token.
+    func authState() -> ProviderAuthState
+    /// The login to call with, from the source's in-memory cache; the disk
+    /// is read only when the cache is empty. Nil when there is no trackable
+    /// login.
+    func currentCredential() -> UsageCredential?
+    /// Drops the cached login, so the next `currentCredential()` reads the
+    /// disk again (after a 401, or when the login's file changed).
+    func invalidateCredentials()
+    /// Re-reads the login, bypassing the cache. True only when a usable
+    /// token replaced another one (the tool rotated it, or the user logged
+    /// into another account).
+    func credentialsChanged() -> Bool
+    /// The files whose change means the login changed, for the file watcher.
+    var watchedPaths: [URL] { get }
+
+    // MARK: Usage
+
+    /// One usage call with `credential`. Writes the reading to the widget's
+    /// cache before returning, as the repositories always have: the store
+    /// clears that cache when the answer arrives for a generation it has
+    /// since left. Throws `APIError` for what the store reacts to (an
+    /// unauthorized token, a rate limit), anything else for a plain failure.
+    func fetch(with credential: UsageCredential, proxy: ProxyConfig?) async throws -> UsageReading
+    /// The Settings check: one call, answered in words.
+    func testConnection(proxy: ProxyConfig?) async -> ConnectionTestResult
+    /// The endpoint named in the diagnostic when a failure is not an
+    /// `APIError` and so carries none of its own.
+    var usageEndpoint: String { get }
+
+    // MARK: Widget cache
+
+    /// The last reading the cache holds, read through the source's in-memory
+    /// copy of the file (see `invalidateCache()`).
+    func cachedReading() -> CachedUsageReading?
+    /// Forgets the in-memory copy of the cache file, so the next read goes to
+    /// the disk.
+    func invalidateCache()
+    /// Mirrors the tracking switch for the widget. Turning it off also drops
+    /// the cached reading, so a provider switched off leaves no numbers.
+    func setCacheEnabled(_ enabled: Bool)
+    func setCachePacingMargin(_ margin: Double)
+    /// Drops the cached reading and keeps the switch and the margin.
+    func clearCache()
+
+    // MARK: History
+
+    /// The folders holding the provider's own transcripts, for History. Not
+    /// read through here yet: `SessionHistoryService` still resolves Codex's.
+    var transcriptRoots: [URL] { get }
+}
