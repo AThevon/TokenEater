@@ -157,6 +157,8 @@ struct WidgetKindCharacterizationTests {
         #expect(listed == [
             "TokenEaterWidget", "PacingWidget", "SessionRingWidget", "PacingGraphWidget",
             "HistorySparklineWidget", "ExtraCreditsWidget", "CodexUsageWidget", "ClaudeAccountWidget",
+            // Added in step 5 (custom sources): a new kind after the frozen ones.
+            "ProviderUsageWidget",
         ])
 
         let declared = try Self.matches(
@@ -166,6 +168,8 @@ struct WidgetKindCharacterizationTests {
         #expect(listed.map { kinds[$0] ?? "?" } == [
             "TokenEaterWidget", "PacingWidget", "SessionRingWidget", "PacingGraphWidget",
             "HistorySparklineWidget", "ExtraCreditsWidget", "CodexUsageWidget", "ClaudeAccountWidget",
+            // Added in step 5 (custom sources): a new kind after the frozen ones.
+            "ProviderUsageWidget",
         ])
     }
 
