@@ -320,6 +320,8 @@
 "provider.codex" = "Codex";
 "codex.window.weekly" = "Weekly";
 "codex.window.unknown" = "Window";
+"window.weekly" = "Weekly";
+"window.unknown" = "Window";
 "codex.limitReached" = "Limit reached";
 "codex.credits.balance" = "%@ credits";
 "codex.error.notLoggedIn" = "Not logged in to Codex";
