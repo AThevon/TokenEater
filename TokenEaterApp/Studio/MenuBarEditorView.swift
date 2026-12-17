@@ -373,7 +373,7 @@ private struct MenuBarTemplateCard: View {
                         Image(systemName: "person.fill").font(.system(size: 7)).foregroundStyle(.white.opacity(0.4))
                     }
                     Text(name).font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(1)
+                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                 }
             }
             .padding(8)

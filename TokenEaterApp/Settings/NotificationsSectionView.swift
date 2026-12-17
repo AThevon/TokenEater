@@ -264,9 +264,14 @@ struct NotificationsSectionView: View {
     private func sharedRow(_ label: String, hint: String? = nil, _ binding: Binding<Bool>) -> some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(.system(size: 12))
-                    .foregroundStyle(DS.Palette.textPrimary)
+                HStack(spacing: 6) {
+                    Text(label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(DS.Palette.textPrimary)
+                    // Next to its name: under a provider's column it read as
+                    // that provider's setting.
+                    if showsColumns { sharedMark }
+                }
                 if let hint {
                     Text(hint)
                         .font(.system(size: 10.5))
@@ -275,9 +280,9 @@ struct NotificationsSectionView: View {
                 }
             }
             Spacer(minLength: 8)
-            if showsColumns { sharedMark }
+            // One switch for every column, centred across them.
             bareToggle(binding, label: label)
-                .frame(width: showsColumns ? columnWidth : nil)
+                .frame(width: showsColumns ? columnWidth * CGFloat(providers.count) + 10 * CGFloat(providers.count - 1) : nil)
         }
     }
 

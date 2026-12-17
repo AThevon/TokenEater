@@ -470,7 +470,9 @@ private struct TemplateCard: View {
                     Text(name)
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65))
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.85)
                 }
             }
             .padding(8)
