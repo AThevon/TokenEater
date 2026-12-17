@@ -224,9 +224,7 @@ private extension ProviderWindowSnapshot {
         ProviderWindow(id: id, usedPercent: 0, resetsAt: nil, duration: 0).modelID
     }
 
-    var isAccountWide: Bool {
-        ProviderWindow(id: id, usedPercent: 0, resetsAt: nil, duration: 0).isAccountWide
-    }
+    // `isAccountWide` comes from the shared extension in DashboardSectionSummary.swift.
 }
 
 // MARK: - Notification Service

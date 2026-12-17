@@ -319,8 +319,8 @@ private struct HomeSectionsEditor: View {
 
             ProviderGlyph(provider: section.provider, size: 12)
                 .foregroundStyle(DS.Palette.textSecondary)
-            // The dot's slot stays on Codex's row too, so every name starts
-            // at the same place.
+            // The dot's slot stays on every other provider's row too, so
+            // every name starts at the same place.
             if settingsStore.showsAccountMarkers {
                 if case .claude(let account) = section, let summary = settingsStore.claudeAccount(account) {
                     AccountDot(colorHex: summary.colorHex, size: 8)
@@ -358,8 +358,8 @@ private struct HomeSectionsEditor: View {
     }
 
     /// The account's own name, as on its section header and its mode pill;
-    /// "Claude" for the main account while it is the only one; "Codex" as
-    /// on its pill.
+    /// "Claude" for the main account while it is the only one; any other
+    /// provider's name from its descriptor, as on its pill.
     private func name(of section: HomeSection) -> String {
         switch section {
         case .claude(let account):
