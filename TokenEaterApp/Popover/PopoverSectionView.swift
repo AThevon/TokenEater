@@ -7,9 +7,11 @@ import SwiftUI
 /// scrolling. Tapping a cell in the preview selects its row in the list.
 struct PopoverSectionView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    /// The add menu lists the windows each provider reports.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
 
     @State private var selectedElementID: UUID?
     @State private var showSaveDialog = false
@@ -35,6 +37,7 @@ struct PopoverSectionView: View {
         } message: {
             Text(String(localized: "popover.editor.saveTemplate.message"))
         }
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     // MARK: - Layouts
@@ -123,7 +126,11 @@ struct PopoverSectionView: View {
     private var resetButton: some View {
         StudioResetButton {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                settingsStore.popoverComposition = PopoverBuiltinTemplate.classic.composition
+                // A provider mode resets to the Classic it was seeded with,
+                // read from its own windows; Claude's Classic would draw
+                // nothing there.
+                settingsStore.popoverComposition = modeDescriptor.map(PopoverComposition.modeSeed(for:))
+                    ?? PopoverBuiltinTemplate.classic.composition
             }
             selectedElementID = nil
         }
@@ -143,7 +150,60 @@ struct PopoverSectionView: View {
     /// The built-in that matches (only when no saved template already did).
     private var activeBuiltin: PopoverBuiltinTemplate? {
         guard activeUserTemplateID == nil else { return nil }
+        if modeDescriptor != nil || !keptProviders.isEmpty {
+            return builtins.first { $0.composition.isEquivalent(to: current) }?.template
+        }
         return PopoverBuiltinTemplate.allCases.first { $0.matches(current) }
+    }
+
+    /// The provider whose own mode is being edited, nil in All and Claude.
+    private var modeDescriptor: ProviderDescriptor? {
+        guard let provider = settingsStore.activeProviderMode.provider, provider != .claude else { return nil }
+        return ProviderRegistry.descriptor(for: provider)
+    }
+
+    /// The providers but Claude the All layout shows now, which applying a
+    /// template keeps: a template is built around Claude (and Codex, for the
+    /// paired ones), and switching layouts should not quietly drop a
+    /// provider the user placed.
+    private var keptProviders: [ProviderDescriptor] {
+        guard settingsStore.activeProviderMode == .all else { return [] }
+        return ProviderRegistry.others.filter { descriptor in
+            settingsStore.activeProviders.contains(descriptor.id)
+                && current.elements.contains { $0.provider == descriptor.id }
+        }
+    }
+
+    /// The built-ins as this mode applies them: mapped onto the provider's
+    /// windows in its own mode (a template it cannot read is left out), and
+    /// keeping the other providers' sections in All.
+    private var builtins: [BuiltinChoice] {
+        let ordered = PopoverBuiltinTemplate.ordered(
+            for: settingsStore.activeProviderMode,
+            providerCount: settingsStore.activeProviders.count
+        )
+        if let descriptor = modeDescriptor {
+            var seen: [PopoverComposition] = []
+            return ordered.compactMap { template in
+                guard let composition = template.composition(for: descriptor),
+                      !seen.contains(where: { $0.isEquivalent(to: composition) }) else { return nil }
+                seen.append(composition)
+                return BuiltinChoice(template: template, composition: composition)
+            }
+        }
+        return ordered.map { template in
+            BuiltinChoice(
+                template: template,
+                composition: keptProviders.reduce(template.composition) { $0.addingSection(for: $1) }
+            )
+        }
+    }
+
+    /// A built-in template and the layout it gives in this mode.
+    private struct BuiltinChoice: Identifiable {
+        let template: PopoverBuiltinTemplate
+        let composition: PopoverComposition
+        var id: PopoverBuiltinTemplate { template }
     }
 
     /// The current composition diverges from every template -> a custom, not
@@ -208,16 +268,13 @@ struct PopoverSectionView: View {
                 }
             }
         }
-        ForEach(PopoverBuiltinTemplate.ordered(
-            for: settingsStore.activeProviderMode,
-            providerCount: settingsStore.activeProviders.count
-        )) { template in
+        ForEach(builtins) { builtin in
             TemplateCard(
-                name: template.localizedName,
-                composition: template.composition,
-                isActive: template == activeBuiltin
+                name: builtin.template.localizedName,
+                composition: builtin.composition,
+                isActive: builtin.template == activeBuiltin
             ) {
-                apply(template.composition)
+                apply(builtin.composition)
             }
         }
     }
@@ -345,24 +402,39 @@ struct PopoverSectionView: View {
     /// `account` is set. `titled` prefixes the provider's name when there is
     /// another one to tell it from; inside an account's own group the group
     /// already says whose.
+    ///
+    /// Claude's are its fixed kinds. Every other provider's are one entry per
+    /// window it reports or seeds, built through `PopoverElement.metric`, so
+    /// Codex's session and weekly come out as its frozen kinds and any other
+    /// window as a generic element.
     @ViewBuilder
     private func familySections(_ provider: MetricProvider, account: AccountID?, titled: Bool) -> some View {
-        let metrics = PopoverElementKind.allCases.filter {
-            $0.provider == provider && $0.family == .usage
-        }
-        let pacing = PopoverElementKind.allCases.filter {
-            $0.provider == provider && $0.family == .pacing
-        }
+        let metrics = offered(provider, measure: .usage, account: account)
+        let pacing = offered(provider, measure: .pacing, account: account)
         if !metrics.isEmpty {
             Section(titled ? pickerSectionTitle(provider, "popover.editor.family.metrics") : String(localized: "popover.editor.family.metrics")) {
-                ForEach(metrics) { addButton(for: $0, account: account) }
+                ForEach(metrics) { addButton(for: $0) }
             }
         }
         if !pacing.isEmpty {
             Section(titled ? pickerSectionTitle(provider, "popover.editor.family.pacing") : String(localized: "popover.editor.family.pacing")) {
-                ForEach(pacing) { addButton(for: $0, account: account) }
+                ForEach(pacing) { addButton(for: $0) }
             }
         }
+    }
+
+    /// The elements the add menu offers for one provider and one measure.
+    private func offered(_ provider: MetricProvider, measure: MetricMeasure, account: AccountID?) -> [PopoverElement] {
+        guard provider != .claude else {
+            let family: PopoverElementKind.Family = measure == .usage ? .usage : .pacing
+            return PopoverElementKind.allCases
+                .filter { $0.provider == .claude && $0.family == family }
+                .map { PopoverElement.added(kind: $0, account: account) }
+        }
+        guard let descriptor = ProviderRegistry.descriptor(for: provider) else { return [] }
+        if measure == .pacing, !descriptor.supports(.pacing) { return [] }
+        return PopoverMetricResolver.offeredWindows(for: descriptor, store: providersStore.store(for: provider))
+            .compactMap { PopoverElement.offered(MetricRef(provider: provider, window: $0, measure: measure)) }
     }
 
     /// Accounts are picked per element in All only: Claude mode edits one
@@ -389,19 +461,25 @@ struct PopoverSectionView: View {
     }
 
     @ViewBuilder
-    private func addButton(for kind: PopoverElementKind, account: AccountID? = nil) -> some View {
+    private func addButton(for kind: PopoverElementKind) -> some View {
+        addButton(for: PopoverElement.added(kind: kind, account: nil))
+    }
+
+    @ViewBuilder
+    private func addButton(for template: PopoverElement) -> some View {
         // Not disabled when unavailable: a user can pre-place a metric the
         // account does not have yet (Extra Credits, Fable) so their
         // layout is future-proof - the render-time gate keeps it hidden until
         // the account actually gains the data, at which point it appears on
         // its own. The label says why it would not draw yet.
-        let blocked = unavailability(PopoverElement.added(kind: kind, account: account))
+        let blocked = unavailability(template)
+        let label = PopoverElementLabel.text(for: template, providers: providersStore)
         Button {
-            addElement(kind, account: account)
+            addElement(template)
         } label: {
             Label(
-                blocked.map { "\(kind.localizedLabel) (\($0.label))" } ?? kind.localizedLabel,
-                systemImage: kind.symbolName
+                blocked.map { "\(label) (\($0.label))" } ?? label,
+                systemImage: template.kind.symbolName
             )
         }
     }
@@ -411,12 +489,14 @@ struct PopoverSectionView: View {
     /// what an account has.
     private func unavailability(_ element: PopoverElement) -> EditorUnavailability? {
         EditorUnavailability.reason(
-            for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+            for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
         )
     }
 
-    private func addElement(_ kind: PopoverElementKind, account: AccountID?) {
-        let element = PopoverElement.added(kind: kind, account: account)
+    private func addElement(_ template: PopoverElement) {
+        // A fresh id, so adding the same entry twice gives two elements.
+        var element = template
+        element.id = UUID()
         // Insert at the top: the new element lands where the user is looking
         // (right under the add button), not below the fold of a long list.
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
@@ -628,11 +708,13 @@ private struct LivePopoverPreview: View {
 
 private struct ElementListEditor: View {
     @EnvironmentObject private var settingsStore: SettingsStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// And every other provider's.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
 
     @Binding var selectedElementID: UUID?
     @State private var draggingID: UUID?
@@ -650,12 +732,14 @@ private struct ElementListEditor: View {
         // callback for onDrag.
         .onDrop(of: [.text], delegate: ReorderGapDropDelegate(draggingID: $draggingID))
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     private var elementRows: some View {
         ForEach(settingsStore.popoverComposition.elements) { element in
             ElementRow(
                 element: element,
+                label: PopoverElementLabel.text(for: element, providers: providersStore),
                 isSelected: selectedElementID == element.id,
                 isDragging: draggingID == element.id,
                 unavailable: unavailability(element),
@@ -708,21 +792,20 @@ private struct ElementListEditor: View {
         guard let store = rowStore(element) else { return false }
         switch sessionOutcomes[element.id] {
         case .renderedAsWeekly:
-            return PopoverMetricResolver.isVisible(
-                element.kind == .sessionPacing ? .weeklyPacing : .weekly,
-                usage: store, codex: codexStore, settings: settingsStore
-            )
+            var weekly = element
+            weekly.kind = element.kind == .sessionPacing ? .weeklyPacing : .weekly
+            return PopoverMetricResolver.isVisible(weekly, usage: store, providers: providersStore, settings: settingsStore)
         case .dropped, .shownBySessionSlot:
             return false
         case .unchanged, nil:
-            return PopoverMetricResolver.isVisible(element.kind, usage: store, codex: codexStore, settings: settingsStore)
+            return PopoverMetricResolver.isVisible(element, usage: store, providers: providersStore, settings: settingsStore)
         }
     }
 
     /// The store a row reads, as the popover resolves it.
     private func rowStore(_ element: PopoverElement) -> UsageStore? {
         EditorUnavailability.store(
-            declared: element.account, provider: element.kind.provider,
+            declared: element.account, provider: element.provider,
             settings: settingsStore, accounts: accountsStore, fallback: usageStore
         )
     }
@@ -758,7 +841,7 @@ private struct ElementListEditor: View {
             var weekly = element
             weekly.kind = element.kind == .sessionPacing ? .weeklyPacing : .weekly
             return EditorUnavailability.reason(
-                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
             )
         case .shownBySessionSlot:
             // Its figure draws in the session slot: the neutral note says so.
@@ -767,7 +850,7 @@ private struct ElementListEditor: View {
             return .noSessionWindow(rowStore(element).map(EditorUnavailability.planName(of:)) ?? MetricProvider.claude.displayName)
         case .unchanged, nil:
             return EditorUnavailability.reason(
-                for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: element, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
             )
         }
     }
@@ -775,7 +858,7 @@ private struct ElementListEditor: View {
     /// The account a Claude row belongs to, for its dot and its account
     /// menu, in All once two accounts run. Nil everywhere else.
     private func accountMark(for element: PopoverElement) -> ClaudeAccountSummary? {
-        guard element.kind.provider == .claude,
+        guard element.provider == .claude,
               settingsStore.activeProviderMode == .all,
               settingsStore.showsAccountMarkers else { return nil }
         return settingsStore.claudeAccount(element.account ?? .main)
@@ -843,6 +926,8 @@ private struct ElementListEditor: View {
 
 private struct ElementRow: View {
     let element: PopoverElement
+    /// What the row calls the element (`PopoverElementLabel`).
+    let label: String
     let isSelected: Bool
     let isDragging: Bool
     let unavailable: EditorUnavailability?
@@ -885,8 +970,8 @@ private struct ElementRow: View {
                                 .opacity(element.isHidden || account.isPaused ? 0.4 : 1)
                         }
                         KindLabel(
-                            provider: element.kind.provider,
-                            text: element.kind.localizedLabel,
+                            provider: element.provider,
+                            text: label,
                             color: isDimmed ? .white.opacity(0.35) : .white.opacity(0.9)
                         )
                     }

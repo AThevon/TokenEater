@@ -870,3 +870,42 @@ extension PopoverElement {
         )
     }
 }
+
+// MARK: - Templates in a provider's mode
+
+extension PopoverBuiltinTemplate {
+    /// The template as a provider's own mode applies it: every Claude
+    /// window cell read from the provider's seed windows, as its first
+    /// layout is (`PopoverComposition.modeSeed(for:)`, which is Classic
+    /// mapped this way), and the other providers' half of a paired template
+    /// left out. Chrome, utilities and actions stay.
+    ///
+    /// Nil when the template does not apply: it is built around a Claude
+    /// pool no provider window stands for (Fable, Sonnet, Extra Credits), or
+    /// nothing but chrome would be left. The template itself for Claude.
+    func composition(for descriptor: ProviderDescriptor) -> PopoverComposition? {
+        let base = composition
+        guard descriptor.id != .claude else { return base }
+        let windows = descriptor.seeds.windows
+        var elements: [PopoverElement] = []
+        for element in base.elements {
+            guard let provider = element.provider else {
+                elements.append(element)
+                continue
+            }
+            guard provider == .claude else { continue }
+            guard let slot = element.kind.seedSlot else { return nil }
+            guard slot.index < windows.count,
+                  var mapped = PopoverElement.metric(
+                    MetricRef(provider: descriptor.id, window: windows[slot.index], measure: slot.measure),
+                    style: element.style, width: element.width, options: element.options
+                  ) else { continue }
+            mapped.isHidden = element.isHidden
+            elements.append(mapped)
+        }
+        guard elements.contains(where: { $0.provider != nil }) else { return nil }
+        var mappedComposition = base
+        mappedComposition.elements = elements
+        return mappedComposition
+    }
+}
