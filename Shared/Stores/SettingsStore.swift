@@ -464,7 +464,55 @@ final class SettingsStore: ObservableObject {
         didSet {
             UserDefaults.standard.set(codexEnabled, forKey: "codexEnabled")
             reconcileProviderMode()
+            if codexEnabled { seedCodexInAllMode() }
         }
+    }
+
+    /// Set once Codex has had its place in the All layouts, so removing it
+    /// from them is final: turning Codex off and on again does not put it
+    /// back.
+    static let codexSeededInAllKey = "codexSeededInAllMode"
+
+    /// Gives Codex its place in the All layouts the first time it is on, as
+    /// an added account gets its own (`seedAccount`): a compact section in
+    /// the popover and its two windows in the menu bar. Nothing happens when
+    /// a layout already shows Codex, or after the first time.
+    func seedCodexInAllMode() {
+        let defaults = UserDefaults.standard
+        guard codexEnabled, !defaults.bool(forKey: Self.codexSeededInAllKey) else { return }
+        defaults.set(true, forKey: Self.codexSeededInAllKey)
+        if activeProviderMode == .all {
+            let popover = popoverComposition.addingCodexSection()
+            if popover != popoverComposition { popoverComposition = popover }
+            let menuBar = menuBarComposition.addingCodexSegments()
+            if menuBar != menuBarComposition { menuBarComposition = menuBar }
+            return
+        }
+        let popoverKey = "popoverComposition" + ProviderMode.all.storageSuffix
+        let storedPopover = defaults.data(forKey: popoverKey)
+            .flatMap { try? JSONDecoder().decode(PopoverComposition.self, from: $0) }
+            .map(Self.reconcile) ?? Self.seededPopover(for: .all)
+        if let data = try? JSONEncoder().encode(storedPopover.addingCodexSection()) {
+            defaults.set(data, forKey: popoverKey)
+        }
+        let menuBarKey = "menuBarComposition" + ProviderMode.all.storageSuffix
+        if let data = try? JSONEncoder().encode(allModeMenuBarComposition.addingCodexSegments()) {
+            defaults.set(data, forKey: menuBarKey)
+        }
+    }
+
+    /// Codex mode used to start from Side by side with its Claude half taken
+    /// out (a bare ring, a chip, a lone pace tile). A stored Codex layout
+    /// that is still exactly that moves to `codexClassic`; one the user
+    /// changed stays as it is.
+    private static func migrateLegacyCodexSeed() {
+        let defaults = UserDefaults.standard
+        let key = "popoverComposition" + ProviderMode.codex.storageSuffix
+        guard let data = defaults.data(forKey: key),
+              let stored = try? JSONDecoder().decode(PopoverComposition.self, from: data),
+              stored.isEquivalent(to: .legacyCodexSeed),
+              let encoded = try? JSONEncoder().encode(PopoverComposition.codexClassic) else { return }
+        defaults.set(encoded, forKey: key)
     }
 
     /// Whether the popover shows the provider switcher.
@@ -1000,6 +1048,25 @@ final class SettingsStore: ObservableObject {
             saveMenuBarComposition()
         }
 
+        // Codex's place in the All layouts, for an install that had Codex on
+        // before the popover and the bar gave it one. Still in All here, so
+        // the published layouts are the All ones; didSet does not run in
+        // init, hence the explicit saves.
+        if codexEnabled, !UserDefaults.standard.bool(forKey: Self.codexSeededInAllKey) {
+            UserDefaults.standard.set(true, forKey: Self.codexSeededInAllKey)
+            let popover = popoverComposition.addingCodexSection()
+            if popover != popoverComposition {
+                popoverComposition = popover
+                savePopoverComposition()
+            }
+            let menuBar = menuBarComposition.addingCodexSegments()
+            if menuBar != menuBarComposition {
+                menuBarComposition = menuBar
+                saveMenuBarComposition()
+            }
+        }
+        Self.migrateLegacyCodexSeed()
+
         // Last, and after those one-shot saves on purpose: they persist the
         // migrated layout, and until this point the mode is still `.all`, so
         // they land under the pre-modes keys where they belong. Restoring
@@ -1149,10 +1216,15 @@ final class SettingsStore: ObservableObject {
         if mode == .claude {
             seeded.elements = seeded.elements.map { var element = $0; element.account = nil; return element }
         }
+        // Codex mode starts from Classic, as Claude does: two rings, then
+        // both paces. A filtered All layout gave it whatever Codex cells the
+        // All popover happened to hold, a compact section of two chips once
+        // Codex has its place there.
+        if mode == .codex { return .codexClassic }
         // A provider the user has never placed leaves only chrome behind.
         // Start from the built-in instead of handing them an empty popover.
-        // Both single-provider modes need this: an All layout built entirely
-        // out of Codex elements strands Claude mode exactly the same way.
+        // Claude mode needs this: an All layout built entirely out of Codex
+        // elements would strand it with nothing but chrome.
         let hasMetric = seeded.elements.contains { $0.kind.provider != nil }
         if !hasMetric, mode.provider != nil {
             seeded.elements = PopoverBuiltinTemplate.sideBySide.composition.elements

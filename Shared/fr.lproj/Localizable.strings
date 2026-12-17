@@ -976,6 +976,7 @@
 "status.banner.degraded" = "Claude est dégradé";
 "status.banner.down" = "Claude est hors service";
 "status.banner.view" = "État du service";
+"menubar.outage.nextCheck" = "Prochaine vérification à %@";
 
 /* Vendor Status Dashboard Card */
 "dashboard.status.degraded" = "Claude est dégradé";
@@ -1302,6 +1303,13 @@
 "duration.days" = "%dj";
 "relative.justNow" = "à l'instant";
 "widget.pacing.usedThisWeek" = "%d %% utilisés cette semaine";
+
+/* All dashboard, from three sections: one row per section */
+"dashboard.row.session" = "Session";
+"dashboard.row.reset" = "Reset";
+"dashboard.row.open" = "Afficher les cartes de cette section";
+"dashboard.row.close" = "Masquer les cartes de cette section";
+"dashboard.layout.rows" = "À partir de trois sections, Tout montre une rangée par section, pour que toute la page tienne sur un écran. Clique sur une rangée pour voir ses cartes.";
 
 /* Why a dashboard tile is orange or red */
 "tile.reason.full" = "Limite atteinte";

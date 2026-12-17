@@ -6,7 +6,8 @@ import Foundation
 struct CodexSettingsTests {
 
     private let keys = [
-        "codexEnabled",
+        "codexEnabled", SettingsStore.codexSeededInAllKey,
+        "popoverComposition", "popoverComposition.codex", "menuBarComposition", "activeProviderMode",
         "notifCodexEnabled", "notifCodexTrackSession", "notifCodexTrackWeekly",
         "notifCodexWindowReset", "notifCodexResetReminderSession",
         "notifCodexResetReminderWeekly", "notifCodexTokenExpired",

@@ -347,6 +347,23 @@ struct MenuBarComposition: Codable, Equatable {
         next.segments.insert(contentsOf: added, at: insertAt)
         return next
     }
+
+    /// The layout with Codex's session and weekly windows at its end, drawn
+    /// in the style of the first Claude usage segment so the two providers
+    /// read alike (the bar puts Codex's mark in front of them). Unchanged
+    /// when the layout already has a Codex segment, hidden ones included.
+    func addingCodexSegments() -> MenuBarComposition {
+        guard !segments.contains(where: { $0.kind.provider == .codex }) else { return self }
+        let style = visibleSegments
+            .first { $0.kind.provider == .claude && $0.kind.family == .usage }?
+            .effectiveStyle ?? .labelValue
+        var next = self
+        next.segments.append(contentsOf: [
+            MenuBarSegment(kind: .codexSession, style: style),
+            MenuBarSegment(kind: .codexWeekly, style: style),
+        ])
+        return next
+    }
 }
 
 // MARK: - Templates

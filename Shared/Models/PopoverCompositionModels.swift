@@ -365,6 +365,65 @@ struct PopoverComposition: Codable, Equatable {
         next.elements.insert(contentsOf: added, at: insertAt)
         return next
     }
+
+    /// The layout with a compact Codex section, built like an added
+    /// account's: its session and weekly windows as two half-width chips,
+    /// right after the last element that belongs to a provider (Claude's
+    /// accounts first, Codex after them). Unchanged when the layout already
+    /// shows Codex anywhere.
+    func addingCodexSection() -> PopoverComposition {
+        guard !elements.contains(where: { $0.kind.provider == .codex }) else { return self }
+        let added = [
+            PopoverElement(kind: .codexSession, style: .chip, width: .half, options: .init(showReset: true)),
+            PopoverElement(kind: .codexWeekly, style: .chip, width: .half, options: .init(showReset: true)),
+        ]
+        var next = self
+        // With no provider element at all, just below the chrome row.
+        let insertAt = elements.lastIndex { $0.kind.provider != nil }.map { $0 + 1 }
+            ?? elements.firstIndex { !$0.kind.isChrome }
+            ?? elements.count
+        next.elements.insert(contentsOf: added, at: insertAt)
+        return next
+    }
+
+    /// Codex mode's first layout: Classic, as Claude gets it (two rings, then
+    /// both paces), drawn from Codex's windows.
+    static var codexClassic: PopoverComposition {
+        var composition = PopoverBuiltinTemplate.classic.composition
+        composition.elements = composition.elements.compactMap { element in
+            guard element.kind.provider != nil else { return element }
+            guard let kind = element.kind.codexCounterpart else { return nil }
+            var mapped = element
+            mapped.kind = kind
+            return mapped
+        }
+        return composition
+    }
+
+    /// What Codex mode was seeded with before it started from Classic: the
+    /// Side by side template with its Claude half taken out. A stored Codex
+    /// layout still equivalent to it was never touched by the user, so it
+    /// moves to `codexClassic`; any other one is theirs and stays.
+    static var legacyCodexSeed: PopoverComposition {
+        var composition = PopoverBuiltinTemplate.sideBySide.composition
+        composition.elements = composition.elements.filter { ProviderMode.codex.shows($0.kind.provider) }
+        return composition
+    }
+}
+
+extension PopoverElementKind {
+    /// The Codex kind that reads the same window as this Claude kind, for the
+    /// four Codex has. Nil for everything else (Fable, Sonnet, Extra Credits,
+    /// the Codex kinds themselves and chrome).
+    var codexCounterpart: PopoverElementKind? {
+        switch self {
+        case .session: return .codexSession
+        case .weekly: return .codexWeekly
+        case .sessionPacing: return .codexSessionPacing
+        case .weeklyPacing: return .codexWeeklyPacing
+        default: return nil
+        }
+    }
 }
 
 // MARK: - Templates

@@ -189,17 +189,29 @@ private struct HomeSectionsEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                caption("dashboard.layout.label")
-                HStack(spacing: 6) {
-                    ForEach(HomeLayout.allCases) { layout in
-                        layoutPill(layout)
+            // The arrangement only lays out two sections: from three, All
+            // folds every section into a row (`MonitoringColumns.usesRows`).
+            if order.count < MonitoringColumns.rowsFromSections {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    HStack(spacing: 6) {
+                        ForEach(HomeLayout.allCases) { layout in
+                            layoutPill(layout)
+                        }
                     }
+                    Text(settingsStore.homeLayout.localizedHelp)
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(settingsStore.homeLayout.localizedHelp)
-                    .font(.system(size: 10))
-                    .foregroundStyle(DS.Palette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    Text("dashboard.layout.rows")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {

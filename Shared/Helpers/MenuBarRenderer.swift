@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 enum MenuBarRenderer {
     /// Past this width the item risks sliding under the notch of a 13 or 14
@@ -142,6 +143,9 @@ enum MenuBarRenderer {
     /// run of an account's segments" can be checked without pixels.
     enum PlannedVisual: Equatable {
         case marker(String)
+        /// Codex's mark, ahead of a run of Codex segments when the bar also
+        /// shows Claude: "5h 62%" and "5h 38%" read the same otherwise.
+        case codexMark
         case segment(UUID)
     }
 
@@ -390,7 +394,9 @@ enum MenuBarRenderer {
 
     // MARK: - Outage badge
 
-    /// Composite an outage glyph + mm:ss countdown ahead of the normal content.
+    /// Composite an outage glyph ahead of the normal content. The time to the
+    /// next check stays out of the bar, where "0:47" read as how long the
+    /// outage had lasted: the status item's tooltip says it (`outageToolTip`).
     /// When usage data isn't usable (no config / usage error), show the badge
     /// alone, which avoids compositing a template logo into a coloured image.
     private static func renderWithOutageBadge(_ data: RenderData) -> NSImage {
@@ -413,26 +419,9 @@ enum MenuBarRenderer {
             .withSymbolConfiguration(symbolConfig)
         let glyphSize = glyph?.size ?? NSSize(width: 12, height: 12)
 
-        var countdown: NSAttributedString?
-        if let secs = data.nextPollSeconds {
-            let clamped = max(0, secs)
-            let text = String(format: "%d:%02d", clamped / 60, clamped % 60)
-            countdown = NSAttributedString(string: text, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold),
-                .foregroundColor: tint,
-            ])
-        }
-
-        let gap: CGFloat = 3
-        let textWidth = countdown?.size().width ?? 0
-        let width = glyphSize.width + (countdown != nil ? gap + textWidth : 0)
-        let img = NSImage(size: NSSize(width: ceil(width) + 2, height: imageHeight), flipped: false) { _ in
+        let img = NSImage(size: NSSize(width: ceil(glyphSize.width) + 2, height: imageHeight), flipped: false) { _ in
             glyph?.draw(at: NSPoint(x: 1, y: (imageHeight - glyphSize.height) / 2),
                         from: .zero, operation: .sourceOver, fraction: 1)
-            if let countdown {
-                let ts = countdown.size()
-                countdown.draw(at: NSPoint(x: 1 + glyphSize.width + gap, y: (imageHeight - ts.height) / 2))
-            }
             return true
         }
         img.isTemplate = false
@@ -493,11 +482,17 @@ enum MenuBarRenderer {
             case pill(text: String, tint: NSColor)
             /// An account's mark: its ring, then its initial on a monochrome bar.
             case marker(dot: NSColor, diameter: CGFloat, ring: CGFloat, name: NSAttributedString?)
+            /// Codex's rosette, stroked in the period labels' colour.
+            case codexMark(color: NSColor, size: CGFloat)
         }
 
+        /// A mark that belongs to the segment after it: clicking it selects
+        /// that segment, and it sits closer to it than segments sit apart.
         var isMarker: Bool {
-            if case .marker = content { return true }
-            return false
+            switch content {
+            case .marker, .codexMark: return true
+            default: return false
+            }
         }
     }
 
@@ -568,7 +563,14 @@ enum MenuBarRenderer {
         let planned = plannedSegments(data)
         let shownAccounts = Set(planned.compactMap(\.account))
         let marks = data.marksLoneAccount || shownAccounts.count >= 2
+        let showsClaude = planned.contains { $0.segment.kind.provider == .claude }
+        var inCodexRun = false
         for planned in planned {
+            let isCodex = planned.segment.kind.provider == .codex
+            if isCodex, showsClaude, !inCodexRun {
+                plan.append(.codexMark)
+            }
+            inCodexRun = isCodex
             if marks, let account = planned.account, account != run, data.accountMarkers[account] != nil {
                 plan.append(.marker(account))
             }
@@ -598,6 +600,9 @@ enum MenuBarRenderer {
                 runStarts.insert(visuals.count)
                 guard data.showsAccountRings else { continue }
                 visuals.append(markerVisual(marker, initial: initials[account], data: data))
+            case .codexMark:
+                runStarts.insert(visuals.count)
+                visuals.append(codexMarkVisual(data))
             case .segment(let id):
                 guard let planned = segments[id],
                       let visual = visual(for: planned.segment, data: planned.source) else { continue }
@@ -662,6 +667,32 @@ enum MenuBarRenderer {
     /// the bar's order (an account split around a Codex segment is named
     /// twice, as it is ringed twice), or nil when it marks none (a single
     /// account).
+    /// The status item's tooltip: the outage line first while Claude is
+    /// degraded or down, then the names of the accounts the bar marks.
+    static func toolTip(_ data: RenderData, now: Date = Date(), locale: Locale = .current) -> String? {
+        let lines = [outageToolTip(data, now: now, locale: locale), accountsToolTip(data)].compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    /// What the bar no longer writes next to its triangle: whether Claude is
+    /// degraded or down, and when the app checks again, as a time of day so
+    /// it needs no ticking. Nil while Claude is healthy.
+    static func outageToolTip(_ data: RenderData, now: Date = Date(), locale: Locale = .current) -> String? {
+        let showsOutage = data.outageActive
+            || data.composition.visibleSegments.contains { $0.kind == .serviceStatus }
+        guard showsOutage, data.outageHealth != .healthy else { return nil }
+        let state = data.outageHealth == .down
+            ? String(localized: "status.banner.down", defaultValue: "Claude is down")
+            : String(localized: "status.banner.degraded", defaultValue: "Claude is degraded")
+        guard let secs = data.nextPollSeconds else { return state }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        let time = formatter.string(from: now.addingTimeInterval(TimeInterval(max(0, secs))))
+        return state + " · " + String(format: String(localized: "menubar.outage.nextCheck", defaultValue: "Next check at %@"), time)
+    }
+
     static func accountsToolTip(_ data: RenderData) -> String? {
         var names: [String] = []
         for visual in layoutPlan(data) {
@@ -708,6 +739,13 @@ enum MenuBarRenderer {
             ring: mono ? monochromeMarkerRingWidth : markerRingWidth,
             name: name
         ))
+    }
+
+    private static let codexMarkSize: CGFloat = 12
+
+    private static func codexMarkVisual(_ data: RenderData) -> SegmentVisual {
+        let color = data.menuBarMonochrome ? NSColor.labelColor : periodLabelColor(hex: data.sessionPeriodColorHex)
+        return SegmentVisual(id: UUID(), content: .codexMark(color: color, size: codexMarkSize))
     }
 
     /// Presence / data gating, matching the pre-5.10 renderer: metrics the
@@ -932,13 +970,7 @@ enum MenuBarRenderer {
             switch data.outageHealth {
             case .healthy: text = "OK"
             case .degraded: text = "!"
-            case .down:
-                if let secs = data.nextPollSeconds {
-                    let c = max(0, secs)
-                    text = String(format: "%d:%02d", c / 60, c % 60)
-                } else {
-                    text = "!"
-                }
+            case .down: text = "!"
             }
             return .pill(text: text, tint: color)
         }
@@ -953,12 +985,6 @@ enum MenuBarRenderer {
             attachment.image = glyph
             attachment.bounds = CGRect(x: 0, y: (11 - glyph.size.height) / 2, width: glyph.size.width, height: glyph.size.height)
             s.append(NSAttributedString(attachment: attachment))
-        }
-        if data.outageHealth == .down, let secs = data.nextPollSeconds {
-            let c = max(0, secs)
-            s.append(NSAttributedString(string: String(format: " %d:%02d", c / 60, c % 60), attributes: [
-                .font: systemFont(11, .semibold, monoDigits: true), .foregroundColor: color,
-            ]))
         }
         return .run(s)
     }
@@ -1067,6 +1093,8 @@ enum MenuBarRenderer {
         case .marker(_, let diameter, _, let name):
             guard let name else { return diameter }
             return diameter + initialGap + ceil(name.size().width)
+        case .codexMark(_, let size):
+            return size
         }
     }
 
@@ -1101,6 +1129,12 @@ enum MenuBarRenderer {
                 let ts = name.size()
                 name.draw(at: NSPoint(x: x + diameter + initialGap, y: (imageHeight - ts.height) / 2))
             }
+        case .codexMark(let color, let size):
+            let rect = CGRect(x: x, y: (imageHeight - size) / 2, width: size, height: size)
+            let path = NSBezierPath(cgPath: RosetteGlyph().path(in: rect).cgPath)
+            path.lineWidth = max(1.1, size * 1.9 / 24)
+            color.setStroke()
+            path.stroke()
         }
     }
 
