@@ -21,10 +21,7 @@ struct SessionTraitView: View {
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @State private var isPressed = false
-    @State private var breathing = false
-    @State private var glowing = false
     @State private var nudging = false
-    @State private var nudgePhase = false
 
     // MARK: - Display logic (simple vs detailed)
 
@@ -141,10 +138,12 @@ struct SessionTraitView: View {
         session.sourceKind != .unknown && proximity > 0.5 ? 14 * scale : 0
     }
 
-    /// Nudge: horizontal scale for the whole capsule (expands outward)
-    private var nudgeScaleX: CGFloat {
-        guard nudging, nudgePhase else { return 1.0 }
-        return 1.8
+    /// Nudge: the bar a session is at rest keeps springing out from the dock
+    /// until the user looks at it. Every shape that makes up the bar moves
+    /// alike.
+    private var nudge: PulsingShape.Stretch? {
+        guard nudging else { return nil }
+        return .init(scale: 1.8, pivot: leftSide ? .leading : .trailing, spring: Spring(response: 0.5, dampingRatio: 0.4))
     }
 
     // MARK: - Body
@@ -169,8 +168,6 @@ struct SessionTraitView: View {
         .background { backgroundForStyle }
         .overlay(alignment: .bottom) { neonContextProgressBar }
         .overlay(alignment: leftSide ? .bottomLeading : .bottomTrailing) { sourceIcon }
-        .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
-        .scaleEffect(x: nudgeScaleX, y: 1.0, anchor: leftSide ? .leading : .trailing)
         .scaleEffect(isPressed ? 0.96 : 1.0)
         .onTapGesture {
             guard proximity > 0.3 else { return }
@@ -184,9 +181,6 @@ struct SessionTraitView: View {
                 onTap?()
             }
         }
-        .onAppear {
-            updateAnimations()
-        }
         .onChange(of: session.state) { oldState, newState in
             let wasAttention = (oldState == .idle || oldState == .waiting)
             let isAttention = (newState == .idle || newState == .waiting)
@@ -195,7 +189,6 @@ struct SessionTraitView: View {
             } else if !isAttention {
                 stopNudge()
             }
-            updateAnimations()
         }
         .onChange(of: proximity > 0.15) { _, isNear in
             if isNear && nudging {
@@ -203,15 +196,7 @@ struct SessionTraitView: View {
             }
         }
         .onChange(of: settingsStore.watcherAnimationsEnabled) { _, enabled in
-            if enabled {
-                updateAnimations()
-            } else {
-                stopNudge()
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    breathing = false
-                    glowing = false
-                }
-            }
+            if !enabled { stopNudge() }
         }
     }
 
@@ -232,15 +217,14 @@ struct SessionTraitView: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.black.opacity(0.55))
+                .shadow(color: .black.opacity(Double(proximity) * 0.1 / 0.55), radius: 6, y: 2)
                 .opacity(materialOpacity)
 
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.ultraThinMaterial)
                 .opacity(materialOpacity)
 
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(stateColor)
-                .opacity(max(0, 1 - materialOpacity) * 0.85)
+            restingShape(color: stateColor, glow: .init(opacity: 0.2...0.7, radius: 3...8), opacity: 0.85)
 
             if proximity > 0.3 {
                 RoundedRectangle(cornerRadius: cornerRadius)
@@ -255,11 +239,10 @@ struct SessionTraitView: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.black.opacity(0.85))
+                .shadow(color: neonColor.opacity(Double(proximity) * 0.25 / 0.85), radius: 8)
                 .opacity(materialOpacity)
 
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(neonColor)
-                .opacity(max(0, 1 - materialOpacity) * 0.9)
+            restingShape(color: neonColor, glow: .init(opacity: 0.3...0.9, radius: 5...12), opacity: 0.9)
 
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(neonColor.opacity(0.8), lineWidth: 1.5)
@@ -267,39 +250,25 @@ struct SessionTraitView: View {
         }
     }
 
-    // MARK: - Shadow per style
-
-    private var shadowColor: Color {
-        switch style {
-        case .frost:
-            if isActive && proximity < 0.3 {
-                return stateColor.opacity(glowing ? 0.7 : 0.2)
-            }
-            return .black.opacity(Double(proximity) * 0.1)
-        case .neon:
-            if isActive && proximity < 0.3 {
-                return neonColor.opacity(glowing ? 0.9 : 0.3)
-            }
-            return neonColor.opacity(Double(proximity) * 0.25)
-        }
-    }
-
-    private var shadowRadius: CGFloat {
-        switch style {
-        case .frost:
-            return isActive && proximity < 0.3 ? (glowing ? 8 : 3) : 6
-        case .neon:
-            return isActive && proximity < 0.3 ? (glowing ? 12 : 5) : 8
-        }
-    }
-
-    private var shadowY: CGFloat {
-        switch style {
-        case .frost:
-            return isActive && proximity < 0.3 ? 0 : 2
-        case .neon:
-            return 0
-        }
+    /// The small bar a session is until the dock opens, glowing while it
+    /// works. The glow is cast by this shape alone: a shadow on the whole
+    /// card is drawn once more behind each text and icon inside it.
+    private func restingShape(color: Color, glow: PulsingShape.Glow, opacity: Double) -> some View {
+        let glows = isActive && proximity < 0.3
+        // The glow is dimmed with the shape under it: ask for as much more.
+        let lit = PulsingShape.Glow(
+            opacity: (glow.opacity.lowerBound / opacity)...min(1, glow.opacity.upperBound / opacity),
+            radius: glow.radius
+        )
+        return PulsingShape(
+            color: color,
+            cornerRadius: cornerRadius,
+            glow: glows ? lit : nil,
+            duration: 1.2,
+            isPulsing: glows && settingsStore.watcherAnimationsEnabled,
+            stretch: nudge
+        )
+        .opacity(max(0, 1 - materialOpacity) * opacity)
     }
 
     // MARK: - Accent indicator
@@ -321,17 +290,15 @@ struct SessionTraitView: View {
             // solid bar so the state colour still reads at a glance.
             GeometryReader { geo in
                 let radius = lerp(2.5, 1.5, proximity)
-                let liveOpacity = session.state == .thinking ? (breathing ? 1.0 : 0.65) : 0.9
                 ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: radius)
-                        .fill(activeColor.opacity(contextFraction == nil ? 1.0 : 0.22))
-                        .frame(width: barWidth, height: geo.size.height)
-                        .opacity(contextFraction == nil ? liveOpacity : 1.0)
                     if let fraction = contextFraction {
-                        RoundedRectangle(cornerRadius: radius)
-                            .fill(activeColor)
+                        PulsingShape(color: activeColor.opacity(0.22), cornerRadius: radius, stretch: nudge)
+                            .frame(width: barWidth, height: geo.size.height)
+                        breathingBar(radius: radius)
                             .frame(width: barWidth, height: geo.size.height * fraction)
-                            .opacity(liveOpacity)
+                    } else {
+                        breathingBar(radius: radius)
+                            .frame(width: barWidth, height: geo.size.height)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -340,6 +307,20 @@ struct SessionTraitView: View {
         case .neon:
             EmptyView()
         }
+    }
+
+    /// The bright part of the bar, breathing while the session thinks.
+    private func breathingBar(radius: CGFloat) -> some View {
+        let isThinking = session.state == .thinking
+        let breathes = isThinking && settingsStore.watcherAnimationsEnabled
+        return PulsingShape(
+            color: activeColor,
+            cornerRadius: radius,
+            opacity: breathes ? 0.65...1.0 : isThinking ? 0.65...0.65 : 0.9...0.9,
+            duration: 1.8,
+            isPulsing: breathes,
+            stretch: nudge
+        )
     }
 
     // MARK: - Context progress bar (Neon only)
@@ -470,47 +451,10 @@ struct SessionTraitView: View {
 
     private func startNudge() {
         guard settingsStore.watcherAnimationsEnabled else { return }
-        nudgePhase = false
         nudging = true
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.4).repeatForever(autoreverses: true)) {
-            nudgePhase = true
-        }
     }
 
     private func stopNudge() {
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
-            nudging = false
-            nudgePhase = false
-        }
-    }
-
-    private func updateAnimations() {
-        guard settingsStore.watcherAnimationsEnabled else {
-            breathing = false
-            glowing = false
-            return
-        }
-
-        if session.state == .thinking {
-            breathing = false
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                breathing = true
-            }
-        } else {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                breathing = false
-            }
-        }
-
-        if isActive {
-            glowing = false
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
-                glowing = true
-            }
-        } else {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                glowing = false
-            }
-        }
+        nudging = false
     }
 }

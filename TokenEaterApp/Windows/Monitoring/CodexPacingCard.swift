@@ -62,13 +62,13 @@ struct CodexPacingCard: View {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .fill(DS.Palette.bgElevated.opacity(0.85))
+                    .dsShadow(DS.Shadow.subtle)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card))
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .fill(LinearGradient(colors: [tint.opacity(0.06), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
             }
         )
         .overlay(RoundedRectangle(cornerRadius: DS.Radius.card).stroke(tint.opacity(0.2), lineWidth: 1))
-        .dsShadow(DS.Shadow.subtle)
     }
 
     private var zoneLabel: String {
