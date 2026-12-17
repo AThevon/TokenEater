@@ -972,6 +972,7 @@
 "status.banner.degraded" = "Claude is degraded";
 "status.banner.down" = "Claude is down";
 "status.banner.view" = "Status page";
+"menubar.outage.nextCheck" = "Next check at %@";
 
 /* Vendor Status Dashboard Card */
 "dashboard.status.degraded" = "Claude is degraded";

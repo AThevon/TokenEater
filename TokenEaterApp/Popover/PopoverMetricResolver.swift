@@ -194,6 +194,9 @@ enum PopoverMetricResolver {
         // The badge draws one capsule per provider the mode shows, so it is
         // present when any of them knows its plan.
         if kind == .planBadge {
+            // A popover split into sections names each plan in its section's
+            // header, so the row of every plan above them would say it twice.
+            if settings.activeProviderMode == .all && settings.showsAccountMarkers { return false }
             return settings.activeProviders
                 .filter { settings.activeProviderMode.shows($0) }
                 .contains { $0 == .claude ? usage.planType != .unknown : codex.planType != .unknown }

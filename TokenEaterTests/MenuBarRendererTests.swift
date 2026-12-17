@@ -88,7 +88,8 @@ struct MenuBarOutageBadgeTests {
         segments: [MenuBarSegment] = [MenuBarSegment(kind: .session, style: .labelValue)],
         outageActive: Bool = false,
         outageHealth: VendorHealth = .healthy,
-        nextPollSeconds: Int? = nil
+        nextPollSeconds: Int? = nil,
+        codex: MenuBarRenderer.CodexSegmentData? = nil
     ) -> MenuBarRenderer.RenderData {
         MenuBarRenderer.RenderData(
             composition: MenuBarComposition(segments: segments),
@@ -131,9 +132,78 @@ struct MenuBarOutageBadgeTests {
             hasExtraCredits: false,
             extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: nil, codexWeekly: nil,
+            codexSession: codex, codexWeekly: codex,
             visibleProviders: [.claude, .codex]
         )
+    }
+
+    static let codexWindow = MenuBarRenderer.CodexSegmentData(
+        pct: 38, resetDate: nil, windowDuration: 5 * 3600,
+        hasPacing: false, pacingZone: .onTrack, pacingDelta: 0
+    )
+
+    @Test("the outage badge is the triangle alone: the time to the next check stays out of the bar")
+    func outageBadgeHasNoCountdown() {
+        let soon = Self.sampleRenderData(outageActive: true, outageHealth: .down, nextPollSeconds: 47)
+        let later = Self.sampleRenderData(outageActive: true, outageHealth: .down, nextPollSeconds: 299)
+        let none = Self.sampleRenderData(outageActive: true, outageHealth: .down, nextPollSeconds: nil)
+        let width = MenuBarRenderer.renderUncached(soon).size.width
+        #expect(MenuBarRenderer.renderUncached(later).size.width == width)
+        #expect(MenuBarRenderer.renderUncached(none).size.width == width)
+    }
+
+    @Test("the tooltip says Claude's state and the time of the next check")
+    func outageToolTip() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let locale = Locale(identifier: "en_US")
+        let down = Self.sampleRenderData(outageActive: true, outageHealth: .down, nextPollSeconds: 120)
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        let time = formatter.string(from: now.addingTimeInterval(120))
+        let tip = MenuBarRenderer.toolTip(down, now: now, locale: locale)
+        #expect(tip?.contains(time) == true)
+        #expect(MenuBarRenderer.toolTip(Self.sampleRenderData(), now: now, locale: locale) == nil)
+        // Healthy again: no outage line, even with the badge setting on.
+        let healthy = Self.sampleRenderData(outageActive: true, outageHealth: .healthy, nextPollSeconds: 120)
+        #expect(MenuBarRenderer.outageToolTip(healthy, now: now, locale: locale) == nil)
+    }
+
+    @Test("Codex's mark goes ahead of its run when the bar also shows Claude")
+    func codexMarkAheadOfCodex() {
+        let segments = [
+            MenuBarSegment(kind: .session, style: .labelValue),
+            MenuBarSegment(kind: .weekly, style: .labelValue),
+            MenuBarSegment(kind: .codexSession, style: .labelValue),
+            MenuBarSegment(kind: .codexWeekly, style: .labelValue),
+        ]
+        let bar = Self.sampleRenderData(segments: segments, codex: Self.codexWindow)
+        #expect(MenuBarRenderer.layoutPlan(bar) == [
+            .segment(segments[0].id), .segment(segments[1].id),
+            .codexMark, .segment(segments[2].id), .segment(segments[3].id),
+        ])
+        // The mark belongs to the segment after it: still one hit rect each.
+        let rects = MenuBarRenderer.renderWithHitRects(bar).hitRects
+        #expect(rects.map(\.id) == segments.map(\.id))
+
+        // Codex alone needs no mark.
+        let codexOnly = Self.sampleRenderData(segments: Array(segments.suffix(2)), codex: Self.codexWindow)
+        #expect(MenuBarRenderer.layoutPlan(codexOnly) == segments.suffix(2).map { .segment($0.id) })
+    }
+
+    @Test("a Codex run split by Claude is marked again")
+    func codexMarkPerRun() {
+        let segments = [
+            MenuBarSegment(kind: .codexSession, style: .labelValue),
+            MenuBarSegment(kind: .session, style: .labelValue),
+            MenuBarSegment(kind: .codexWeekly, style: .labelValue),
+        ]
+        let bar = Self.sampleRenderData(segments: segments, codex: Self.codexWindow)
+        #expect(MenuBarRenderer.layoutPlan(bar) == [
+            .codexMark, .segment(segments[0].id), .segment(segments[1].id),
+            .codexMark, .segment(segments[2].id),
+        ])
     }
 
     @Test("outage badge widens the rendered image vs. no badge")
@@ -151,24 +221,15 @@ struct MenuBarOutageBadgeTests {
         #expect(badgedImg.size.width > baseImg.size.width)
     }
 
-    @Test("pinned serviceStatus with .down is non-template and wider than .healthy")
-    func pinnedServiceStatusDownWiderThanHealthy() {
-        let healthy = Self.sampleRenderData(
-            segments: [MenuBarSegment(kind: .serviceStatus, style: .glyph)],
-            outageHealth: .healthy,
-            nextPollSeconds: nil
-        )
-        let down = Self.sampleRenderData(
-            segments: [MenuBarSegment(kind: .serviceStatus, style: .glyph)],
-            outageHealth: .down,
-            nextPollSeconds: 125
-        )
+    @Test("pinned serviceStatus with .down is non-template and writes no countdown")
+    func pinnedServiceStatusDownHasNoCountdown() {
+        let segments = [MenuBarSegment(kind: .serviceStatus, style: .glyph)]
+        let soon = Self.sampleRenderData(segments: segments, outageHealth: .down, nextPollSeconds: 5)
+        let later = Self.sampleRenderData(segments: segments, outageHealth: .down, nextPollSeconds: 125)
 
-        let healthyImg = MenuBarRenderer.renderUncached(healthy)
-        let downImg = MenuBarRenderer.renderUncached(down)
-
-        #expect(downImg.isTemplate == false)
-        #expect(downImg.size.width > healthyImg.size.width)
+        let soonImg = MenuBarRenderer.renderUncached(soon)
+        #expect(soonImg.isTemplate == false)
+        #expect(MenuBarRenderer.renderUncached(later).size.width == soonImg.size.width)
     }
 }
 
