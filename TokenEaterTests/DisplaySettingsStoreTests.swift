@@ -142,3 +142,17 @@ struct DisplaySettingsStoreTests {
         _ = c
     }
 }
+
+@Suite("Pacing margin mirror", .serialized)
+@MainActor
+struct PacingMarginMirrorTests {
+    @Test("the pacing margin reaches the shared file, so the widgets draw the app's zones")
+    func marginReachesTheWidget() {
+        UserDefaults.standard.removeObject(forKey: "pacingMargin")
+        defer { UserDefaults.standard.removeObject(forKey: "pacingMargin") }
+        let shared = MockSharedFileService()
+        let store = PacingSettingsStore(sharedFileService: shared)
+        store.margin = 5
+        #expect(shared.pacingMargin == 5)
+    }
+}

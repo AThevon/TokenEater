@@ -7,7 +7,7 @@ struct PacingWidgetView: View {
 
     var body: some View {
         Group {
-            if let usage = entry.usage, let pacing = PacingCalculator.calculate(from: usage, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
+            if let usage = entry.usage, let pacing = PacingCalculator.calculate(from: usage, margin: WidgetTheme.pacingMargin, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
                 pacingContent(pacing)
             } else {
                 placeholderContent

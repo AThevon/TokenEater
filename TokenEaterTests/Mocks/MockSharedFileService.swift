@@ -19,6 +19,7 @@ final class MockSharedFileService: SharedFileServiceProtocol, @unchecked Sendabl
     var updateSmartColorCallCount = 0
     var updateSmartColorProfileCallCount = 0
     var updatePacingScheduleCallCount = 0
+    var pacingMargin = 10
     var updateLastWeekDailyTotalsCallCount = 0
 
     var isConfigured: Bool { _cachedUsage != nil }
@@ -68,6 +69,8 @@ final class MockSharedFileService: SharedFileServiceProtocol, @unchecked Sendabl
         updateSmartColorProfileCallCount += 1
         _smartColorProfile = profile
     }
+
+    func updatePacingMargin(_ margin: Int) { pacingMargin = margin }
 
     func updatePacingSchedule(_ schedule: PacingSchedule) {
         updatePacingScheduleCallCount += 1

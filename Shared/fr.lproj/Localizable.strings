@@ -48,8 +48,8 @@
 "widget.title.usage" = "Claude";
 "widget.title.pacingGlance" = "Rythme en bref";
 "widget.pacing.title" = "Rythme hebdo";
-"widget.pacing.session" = "5h";
-"widget.pacing.weekly" = "7j";
+"widget.pacing.session" = "Rythme session";
+"widget.pacing.weekly" = "Rythme hebdo";
 "widget.extra" = "Crédits sup.";
 "widget.title.extraCredits" = "Crédits supplémentaires";
 "widget.description.extraCredits" = "Suis ton pool de crédits supplémentaires payants : dépenses, limite mensuelle et pourcentage utilisé";
@@ -1040,7 +1040,7 @@
 
 
 "widget.codex.reset.single" = "1 réinitialisation disponible";
-"widget.codex.resets" = "%d réinitialisations disponibles";
+"widget.codex.resets" = "%d resets";
 "widget.codex.resets.accessibility" = "Réinitialisations disponibles : %d";
 
 // MARK: - Provider capabilities
@@ -1295,3 +1295,6 @@
 "watcher.state.subagent" = "sous-agent";
 "watcher.state.compacting" = "compacte";
 "watcher.state.working" = "travaille…";
+"duration.days" = "%dj";
+"relative.justNow" = "à l'instant";
+"widget.pacing.usedThisWeek" = "%d %% utilisés cette semaine";

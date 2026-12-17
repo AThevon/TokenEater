@@ -11,6 +11,7 @@ enum WidgetTheme {
     static var smartColorEnabled: Bool { shared.smartColorEnabled }
     static var smartColorProfile: SmartColorProfile { shared.smartColorProfile }
     static var pacingSchedule: PacingSchedule { shared.pacingSchedule }
+    static var pacingMargin: Double { Double(shared.pacingMargin) }
 
     /// Drop the cached read so the next access re-reads shared.json. The timeline
     /// provider owns its own SharedFileService and invalidates that one; this
@@ -106,7 +107,7 @@ struct UsageWidgetView: View {
                         )
                     }
                 }
-                if let pacing = PacingCalculator.calculate(from: usage, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
+                if let pacing = PacingCalculator.calculate(from: usage, margin: WidgetTheme.pacingMargin, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
                     CircularPacingView(pacing: pacing)
                 }
                 if let extra = usage.extraUsage, extra.isEnabled {
@@ -133,12 +134,12 @@ struct UsageWidgetView: View {
             HStack {
                 if let lastSync = entry.lastSync {
                     Text(String(format: String(localized: "widget.updated"), lastSync.relativeFormatted))
-                        .font(.system(size: 8, design: .rounded))
-                        .foregroundStyle(Color(hex: theme.widgetText).opacity(0.3))
+                        .font(.system(size: 9, design: .rounded))
+                        .foregroundStyle(Color(hex: theme.widgetText).opacity(0.55))
                 } else {
                     Text(String(format: String(localized: "widget.updated"), entry.date.relativeFormatted))
-                        .font(.system(size: 8, design: .rounded))
-                        .foregroundStyle(Color(hex: theme.widgetText).opacity(0.3))
+                        .font(.system(size: 9, design: .rounded))
+                        .foregroundStyle(Color(hex: theme.widgetText).opacity(0.55))
                 }
                 Spacer()
                 if entry.isStale {
@@ -154,8 +155,8 @@ struct UsageWidgetView: View {
     // MARK: - Large: Expanded View
 
     private func largeUsageContent(_ usage: UsageResponse) -> some View {
-        let sessionPacing = PacingCalculator.calculate(from: usage, bucket: .fiveHour)
-        let weeklyPacing = PacingCalculator.calculate(from: usage, bucket: .sevenDay, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours)
+        let sessionPacing = PacingCalculator.calculate(from: usage, bucket: .fiveHour, margin: WidgetTheme.pacingMargin)
+        let weeklyPacing = PacingCalculator.calculate(from: usage, bucket: .sevenDay, margin: WidgetTheme.pacingMargin, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours)
 
         return VStack(alignment: .leading, spacing: 12) {
             WidgetHeader("widget.title.usage")
@@ -474,9 +475,10 @@ struct CircularPacingView: View {
                     .tracking(0.2)
                     .foregroundStyle(Color(hex: theme.widgetText).opacity(0.85))
                 Text(pacing.message)
-                    .font(.system(size: 7, weight: .medium))
-                    .foregroundStyle(ringColor.opacity(0.7))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(ringColor.opacity(0.85))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
         }
         .frame(maxWidth: .infinity)

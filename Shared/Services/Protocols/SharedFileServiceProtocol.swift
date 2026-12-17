@@ -10,6 +10,7 @@ protocol SharedFileServiceProtocol: Sendable {
     var smartColorEnabled: Bool { get }
     var smartColorProfile: SmartColorProfile { get }
     var pacingSchedule: PacingSchedule { get }
+    var pacingMargin: Int { get }
     var lastWeekDailyTotals: [Int]? { get }
     var lastWeekTotalsRefreshedAt: Date? { get }
     /// The tracked Claude accounts as the widget's account picker sees them,
@@ -26,6 +27,7 @@ protocol SharedFileServiceProtocol: Sendable {
     func updateSmartColorEnabled(_ enabled: Bool)
     func updateSmartColorProfile(_ profile: SmartColorProfile)
     func updatePacingSchedule(_ schedule: PacingSchedule)
+    func updatePacingMargin(_ margin: Int)
     func updateLastWeekDailyTotals(_ totals: [Int], refreshedAt: Date)
     func updateAccountsIndex(_ index: [AccountIndexEntry])
     func clear()
