@@ -813,11 +813,23 @@ private struct PopoverRefreshButtonCell: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var codexStore: CodexUsageStore
     @State private var refreshHovering = false
+
+    private func shows(_ provider: MetricProvider) -> Bool {
+        settingsStore.activeProviders.contains(provider) && settingsStore.activeProviderMode.shows(provider)
+    }
+
+    private var isLoading: Bool {
+        (shows(.claude) && usageStore.isLoading) || (shows(.codex) && codexStore.isLoading)
+    }
 
     var body: some View {
         Button {
-            Task { await usageStore.refresh(force: true) }
+            // What the popover shows, and nothing else: in Codex mode this
+            // used to refresh Claude and leave Codex's numbers alone.
+            if shows(.claude) { Task { await usageStore.refresh(force: true) } }
+            if shows(.codex) { Task { await codexStore.refresh(force: true) } }
             // All shows every running account, so it refreshes them all.
             if settingsStore.activeProviderMode == .all {
                 for store in accountsStore.runningExtraStores {
@@ -826,7 +838,7 @@ private struct PopoverRefreshButtonCell: View {
             }
         } label: {
             Group {
-                if usageStore.isLoading {
+                if isLoading {
                     ProgressView()
                         .scaleEffect(0.5)
                 } else {
@@ -849,7 +861,7 @@ private struct PopoverRefreshButtonCell: View {
             .scaleEffect(refreshHovering && !reduceMotion ? 1.05 : 1.0)
         }
         .buttonStyle(.plain)
-        .disabled(usageStore.isLoading)
+        .disabled(isLoading)
         .help(String(localized: "contextmenu.refresh"))
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.15)) { refreshHovering = hovering }

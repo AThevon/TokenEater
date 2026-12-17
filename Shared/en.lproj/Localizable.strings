@@ -1007,6 +1007,8 @@
 "codex.credits.cap" = "Overage cap reached";
 "codex.credits.unlimited" = "Unlimited credits";
 "codex.error.rateLimited" = "Codex is temporarily rate limited. Retrying automatically.";
+"codex.error.network" = "Could not reach Codex. Check your connection.";
+"codex.banner.waiting" = "Waiting for Codex to refresh its login";
 
 "widget.gallery.claude.overview" = "Claude Overview";
 "widget.gallery.claude.pacingGlance" = "Claude Pacing Glance";

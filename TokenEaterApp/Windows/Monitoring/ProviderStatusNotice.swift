@@ -31,7 +31,10 @@ struct ProviderStatusNotice: View {
                     }
                     .font(DS.Typography.label)
                     .foregroundStyle(.orange)
-                    CopyDiagnosticButton()
+                    HStack(spacing: DS.Spacing.xs) {
+                        retryButton
+                        CopyDiagnosticButton()
+                    }
                 }
                 if showsLimitReached {
                     Label(String(localized: "codex.limitReached"), systemImage: "exclamationmark.circle.fill")
@@ -45,6 +48,33 @@ struct ProviderStatusNotice: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The way out, in front of the report meant for support: read the login
+    /// again and try, like the popover's banner.
+    private var retryButton: some View {
+        Button(action: retry) {
+            Text(String(localized: "error.banner.retry.button"))
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.orange.opacity(0.3))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(provider == .claude ? usageStore.isLoading : codexStore.isLoading)
+    }
+
+    private func retry() {
+        switch provider {
+        case .claude:
+            usageStore.handleTokenChange()
+            Task { await usageStore.refresh(force: true) }
+        case .codex:
+            codexStore.handleAuthChange()
+            Task { await codexStore.refresh(force: true) }
         }
     }
 
@@ -78,7 +108,8 @@ struct ProviderStatusNotice: View {
             switch usageStore.errorState {
             case .tokenUnavailable:
                 if let hint = usageStore.authFailureHint { return hint }
-                let generic = String(localized: "error.banner.reauth.hint")
+                // The popover's headline first, so both name the same problem.
+                let generic = String(localized: "error.banner.reauth") + ". " + String(localized: "error.banner.reauth.hint")
                 // A config folder's login is renewed by one command naming
                 // that folder: say it now rather than only after the hour of
                 // calm, since with no numbers on screen there is no calm to keep.
@@ -91,7 +122,9 @@ struct ProviderStatusNotice: View {
             case .none:             return nil
             }
         case .codex:
-            guard !codexStore.isAwaitingRefresh else { return nil }
+            // Calm for the first hour, like Claude's; past it the numbers are
+            // greyed and dated, and this says why.
+            guard !codexStore.isAwaitingRefresh || codexStore.lastNumbersDate != nil else { return nil }
             switch codexStore.errorState {
             case .tokenUnavailable: return codexStore.connectionStatus
             case .rateLimited:      return String(localized: "codex.error.rateLimited")

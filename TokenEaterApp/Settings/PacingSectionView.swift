@@ -322,6 +322,8 @@ struct PacingSectionView: View {
                     profileCard(profile)
                 }
             }
+            // The three cards share the tallest one's height.
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -341,14 +343,11 @@ struct PacingSectionView: View {
                         .frame(width: 16)
                     Text(profileDisplayLabel(profile))
                         .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // Clear of the checkmark in the corner.
+                        .padding(.trailing, isActive ? 6 : 0)
                         .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textSecondary)
-                    Spacer(minLength: 0)
-                    if isActive {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(accent)
-                            .transition(.scale.combined(with: .opacity))
-                    }
                 }
                 Text(profileHint(for: profile))
                     .font(.system(size: 10))
@@ -359,7 +358,7 @@ struct PacingSectionView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(isActive ? accent.opacity(0.14) : Color.white.opacity(0.03))
@@ -368,6 +367,15 @@ struct PacingSectionView: View {
                             .stroke(isActive ? accent.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
+            .overlay(alignment: .topTrailing) {
+                if isActive {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(accent)
+                        .padding(5)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -611,10 +619,14 @@ struct PacingSectionView: View {
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(range)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.6))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)
