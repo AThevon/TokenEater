@@ -763,24 +763,30 @@ private struct PlanBadgeCell: View {
     /// Codex's. Without plans, each badge keeps its dot (or mark) and says
     /// the rest in its tooltip.
     private func accountBadges(showsPlans: Bool) -> some View {
+        // In the section order, like the mode pills and the sections below.
         HStack(spacing: 4) {
-            ForEach(settingsStore.activeClaudeAccounts) { account in
-                if let plan = accountsStore.usageStore(for: account.id)?.planType, plan != .unknown {
-                    HStack(spacing: 3) {
-                        AccountDot(colorHex: account.colorHex, size: 6)
-                        if showsPlans { Text(plan.displayLabel) }
+            ForEach(settingsStore.orderedSections) { section in
+                switch section {
+                case .claude(let id):
+                    if let account = settingsStore.activeClaudeAccounts.first(where: { $0.id == id }),
+                       let plan = accountsStore.usageStore(for: id)?.planType, plan != .unknown {
+                        HStack(spacing: 3) {
+                            AccountDot(colorHex: account.colorHex, size: 6)
+                            if showsPlans { Text(plan.displayLabel) }
+                        }
+                        .modifier(PlanCapsule(tint: plan.badgeColor))
+                        .help(account.name + " · " + plan.displayLabel)
                     }
-                    .modifier(PlanCapsule(tint: plan.badgeColor))
-                    .help(account.name + " · " + plan.displayLabel)
+                case .codex:
+                    if visible.contains(.codex), codexStore.planType != .unknown {
+                        HStack(spacing: 3) {
+                            ProviderGlyph(provider: .codex, size: 7)
+                            if showsPlans { Text(codexStore.planType.displayLabel) }
+                        }
+                        .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
+                        .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
+                    }
                 }
-            }
-            if visible.contains(.codex), codexStore.planType != .unknown {
-                HStack(spacing: 3) {
-                    ProviderGlyph(provider: .codex, size: 7)
-                    if showsPlans { Text(codexStore.planType.displayLabel) }
-                }
-                .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
-                .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
             }
         }
         .fixedSize()
