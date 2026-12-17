@@ -539,21 +539,32 @@ final class SettingsStore: ObservableObject {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    /// Compared on major.minor only: a patch release has nothing to announce,
-    /// and putting a full-screen takeover in front of a bug fix is how a
-    /// what's-new screen turns into something people learn to dismiss blind.
+    /// The release line whose what's-new screen ships in this build. Bump it
+    /// only with a new screen: a release with nothing to show (6.2 is one)
+    /// leaves it alone, so its users are not shown the previous screen again.
+    static let whatsNewLine = "6.1"
+
+    /// A patch release has nothing to announce, and putting a full-screen
+    /// takeover in front of a bug fix is how a what's-new screen turns into
+    /// something people learn to dismiss blind. Neither does a release line
+    /// without a screen of its own.
     var needsWhatsNew: Bool {
         guard hasCompletedOnboarding else { return false }
-        return Self.isNewRelease(lastSeen: lastSeenVersion, current: Self.currentVersion)
+        return Self.missesWhatsNew(lastSeen: lastSeenVersion)
     }
 
-    /// Whether `current` is a release line (major.minor) the user has not
-    /// seen yet. Pure, so the 6.0.x to 6.1.x upgrade can be tested without a
+    /// Whether the user last saw the app before the release line of the
+    /// current what's-new screen. Pure, so upgrades can be tested without a
     /// bundle carrying that version. An empty `lastSeen` (an install older
     /// than the key, or the Settings button that replays the screen) always
-    /// counts as new.
-    static func isNewRelease(lastSeen: String, current: String) -> Bool {
-        releaseLine(of: lastSeen) != releaseLine(of: current)
+    /// counts.
+    static func missesWhatsNew(lastSeen: String, screen: String = whatsNewLine) -> Bool {
+        guard !lastSeen.isEmpty else { return true }
+        func parts(_ version: String) -> [Int] {
+            let numbers = version.split(separator: ".").prefix(2).map { Int($0) ?? 0 }
+            return numbers + Array(repeating: 0, count: max(0, 2 - numbers.count))
+        }
+        return parts(lastSeen).lexicographicallyPrecedes(parts(screen))
     }
 
     /// Whether `lastSeen` comes from before 6.0, the release that brought
