@@ -51,11 +51,17 @@ struct CodexHeroCard: View {
 
     var body: some View {
         let pct = window?.pct ?? 0
+        // Same rule as Claude's card: no window to read is "--", and the old
+        // numbers of a login that stopped answering are greyed and dated,
+        // with no pace and no countdown.
+        let lastNumbers = codexStore.lastNumbersDate
+        let hasNumbers = window != nil
+        let muted = lastNumbers != nil || !hasNumbers
         let mode = GaugeColorResolver.mode(
             smartColorEnabled: settingsStore.smartColorEnabled,
             windowDuration: window?.windowDuration ?? 0
         )
-        let accent = GaugeColorResolver.color(
+        let accent = muted ? DS.Palette.textSecondary : GaugeColorResolver.color(
             mode: mode,
             utilization: pct,
             resetDate: window?.resetDate,
@@ -66,7 +72,10 @@ struct CodexHeroCard: View {
             now: Date(),
             profile: settingsStore.smartColorProfile
         )
-        let gradient = GaugeColorResolver.gradient(
+        let gradient = muted
+            ? LinearGradient(colors: [DS.Palette.textSecondary, DS.Palette.textTertiary],
+                             startPoint: .topLeading, endPoint: .bottomTrailing)
+            : GaugeColorResolver.gradient(
             mode: mode,
             utilization: pct,
             resetDate: window?.resetDate,
@@ -83,13 +92,19 @@ struct CodexHeroCard: View {
         return ProviderHeroFace(
             provider: .codex,
             windowLabel: window.map { $0.kind.heroLabel(for: $0.windowDuration) }
-                ?? String(localized: "codex.hero.noWindow"),
+                // Not yet known what windows the plan has: the card keeps the
+                // label it opens with rather than claim there is none.
+                ?? (codexStore.lastUsage == nil
+                    ? CodexWindowKind.session.heroLabel(for: 5 * 3600)
+                    : String(localized: "codex.hero.noWindow")),
             pct: pct,
             gaugeColor: accent,
             gaugeGradient: gradient,
-            zone: window?.pacing?.zone,
+            zone: muted ? nil : window?.pacing?.zone,
             resetText: isResetPending ? (window?.relativeReset ?? "") : "",
-            resetDate: isResetPending ? window?.resetDate : nil
+            resetDate: isResetPending ? window?.resetDate : nil,
+            lastNumbersDate: lastNumbers,
+            hasNumbers: hasNumbers
         )
         .padding(DS.Spacing.lg)
         .frame(height: 200)
@@ -125,6 +140,8 @@ struct CodexHeroCard: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("OpenAI Codex \(window?.label ?? "") \(pct)%"))
+        .accessibilityLabel(Text(verbatim: hasNumbers
+            ? "OpenAI Codex \(window?.label ?? "") \(pct)%"
+            : "OpenAI Codex, " + String(localized: "dashboard.hero.noNumbers")))
     }
 }

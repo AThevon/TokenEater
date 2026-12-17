@@ -46,6 +46,23 @@ final class CodexUsageStore: ObservableObject {
     /// refresh this itself" case rather than the alarming re-auth banner.
     var isAwaitingRefresh: Bool { errorState == .tokenUnavailable && lastUsage != nil }
 
+    /// Same meaning as `UsageStore.lastNumbersDate`, by the same rule: set
+    /// once the numbers on screen are the old ones of a login that stopped
+    /// answering, nil while they are live and through the first hour of calm.
+    var lastNumbersDate: Date? {
+        UsageStore.lastNumbersDate(
+            isAwaitingRefresh: isAwaitingRefresh,
+            lastUpdate: lastUpdate,
+            loginExpiredSince: TokenExpiryPolicy.staleSince(expiresAt: authState.expiresAt),
+            now: Date()
+        )
+    }
+
+    /// Same meaning as `UsageStore.hasNoNumbers`: the provider failed with
+    /// nothing to show, so the surfaces draw "--", never a 0% that would
+    /// read as a quota left whole.
+    var hasNoNumbers: Bool { hasError && lastUsage == nil }
+
     /// Settings-fed knobs, wired by `StatusBarController` exactly like the
     /// Claude store's.
     var pacingMargin: Int = 10 {

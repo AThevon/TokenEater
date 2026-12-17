@@ -91,11 +91,22 @@ struct ComposablePopoverView: View {
 /// through the environment so it observes whichever store that is.
 private struct PopoverScopedBody: View {
     @EnvironmentObject private var usageStore: UsageStore
+    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var settingsStore: SettingsStore
+
+    /// Whether the popover shows this provider's numbers right now, so a
+    /// banner never speaks for one the mode leaves out.
+    private func shows(_ provider: MetricProvider) -> Bool {
+        settingsStore.activeProviders.contains(provider) && settingsStore.activeProviderMode.shows(provider)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            if usageStore.hasError {
+            if usageStore.hasError, shows(.claude) {
                 PopoverErrorBanner()
+            }
+            if codexStore.hasError, shows(.codex) {
+                PopoverCodexErrorBanner()
             }
 
             PopoverGrid()
@@ -232,6 +243,14 @@ private struct PopoverGrid: View {
         }
     }
 
+    private func hasLastNumbers(_ element: PopoverElement, store: UsageStore) -> Bool {
+        switch element.kind.provider {
+        case .claude: return store.lastNumbersDate != nil
+        case .codex: return codexStore.lastNumbersDate != nil
+        case nil: return false
+        }
+    }
+
     private func rowIndexMap(_ visible: [PopoverElement]) -> [UUID: Int] {
         var map: [UUID: Int] = [:]
         for (rowIndex, row) in PopoverRowPacker.pack(visible).enumerated() {
@@ -250,8 +269,7 @@ private struct PopoverGrid: View {
             .environmentObject(cellStore)
             // A login that no longer answers keeps its last numbers, greyed:
             // its section header says how old they are.
-            .lastNumbersDimmed(element.kind.provider == .claude && !element.kind.isChrome
-                               && cellStore.lastNumbersDate != nil)
+            .lastNumbersDimmed(!element.kind.isChrome && hasLastNumbers(element, store: cellStore))
             .overlay {
                 if selected {
                     RoundedRectangle(cornerRadius: 12)
@@ -405,6 +423,23 @@ private struct ClaudeAccountSectionHeader: View {
 private struct CodexSectionHeader: View {
     @EnvironmentObject private var codexStore: CodexUsageStore
 
+    /// What is wrong, in the words the Claude accounts' headers use. Calm for
+    /// the first hour after the login stopped answering, like theirs.
+    private var alert: String? {
+        switch codexStore.errorState {
+        case .none: return nil
+        case .rateLimited: return String(localized: "popover.account.rateLimited")
+        case .networkError: return String(localized: "popover.account.offline")
+        case .tokenUnavailable:
+            if let last = codexStore.lastNumbersDate {
+                return String(localized: "popover.account.expired") + " · "
+                    + last.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+            }
+            guard !codexStore.isAwaitingRefresh else { return nil }
+            return String(localized: codexStore.authState.isTrackable ? "popover.account.expired" : "popover.account.noLogin")
+        }
+    }
+
     var body: some View {
         HStack(spacing: 5) {
             ProviderGlyph(provider: .codex, size: 9)
@@ -414,7 +449,12 @@ private struct CodexSectionHeader: View {
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
             Spacer(minLength: 6)
-            if codexStore.planType != .unknown {
+            if let alert {
+                Text(alert)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(DS.Palette.semanticWarning.opacity(0.9))
+                    .lineLimit(1)
+            } else if codexStore.planType != .unknown {
                 Text(codexStore.planType.displayLabel)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.4))
