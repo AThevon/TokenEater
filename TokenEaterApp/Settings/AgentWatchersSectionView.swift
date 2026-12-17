@@ -63,6 +63,14 @@ struct AgentWatchersSectionView: View {
         }
     }
 
+    private func displayModeIcon(_ mode: WatcherDisplayMode) -> String {
+        switch mode {
+        case .branchPriority: return "arrow.triangle.branch"
+        case .projectAndBranch: return "folder.fill"
+        case .sessionTitle: return "text.quote"
+        }
+    }
+
     // MARK: - Behavior group
 
     private var behaviorGroup: some View {
@@ -74,7 +82,7 @@ struct AgentWatchersSectionView: View {
                     ForEach(WatcherDisplayMode.allCases, id: \.self) { mode in
                         BinaryChoiceChip(
                             label: mode.label,
-                            icon: mode == .branchPriority ? "arrow.triangle.branch" : "folder.fill",
+                            icon: displayModeIcon(mode),
                             isActive: settingsStore.watcherDisplayMode == mode
                         ) {
                             settingsStore.watcherDisplayMode = mode
