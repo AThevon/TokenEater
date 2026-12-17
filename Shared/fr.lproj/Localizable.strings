@@ -48,8 +48,8 @@
 "widget.title.usage" = "Claude";
 "widget.title.pacingGlance" = "Coup d'œil pacing";
 "widget.pacing.title" = "Rythme hebdo";
-"widget.pacing.session" = "5h";
-"widget.pacing.weekly" = "7j";
+"widget.pacing.session" = "Rythme session";
+"widget.pacing.weekly" = "Rythme hebdo";
 "widget.extra" = "Crédits sup.";
 "widget.title.extraCredits" = "Crédits supplémentaires";
 "widget.description.extraCredits" = "Suivez votre pool de crédits supplémentaires payants : dépenses, limite mensuelle et pourcentage utilisé";
@@ -1040,7 +1040,7 @@
 
 
 "widget.codex.reset.single" = "1 réinitialisation disponible";
-"widget.codex.resets" = "%d réinitialisations disponibles";
+"widget.codex.resets" = "%d resets";
 "widget.codex.resets.accessibility" = "Réinitialisations disponibles : %d";
 
 // MARK: - Provider capabilities
@@ -1273,3 +1273,7 @@
 "accounts.mainFolder.note" = "Le changer lit une fois la connexion du nouveau dossier, puis efface les chiffres de l'ancienne.";
 "onboarding.claude.configDir" = "Tu utilises CLAUDE_CONFIG_DIR ? Choisis son dossier";
 "onboarding.claude.configDir.current" = "Dossier : %@ · Modifier";
+
+"duration.days" = "%dj";
+"relative.justNow" = "à l'instant";
+"widget.pacing.usedThisWeek" = "%d %% utilisés cette semaine";

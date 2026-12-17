@@ -9,7 +9,10 @@ final class PacingSettingsStore: ObservableObject {
     /// pacing zone turns warning/hot. Snapped to the nearest 5 and clamped to
     /// 5...30 when loaded (see init); the setter persists the raw value.
     @Published var margin: Int {
-        didSet { UserDefaults.standard.set(margin, forKey: "pacingMargin") }
+        didSet {
+            UserDefaults.standard.set(margin, forKey: "pacingMargin")
+            sharedFileService.updatePacingMargin(margin)
+        }
     }
     /// Workweek pacing: when on, the expected pace only advances over the user's
     /// active days, so off-days don't make them look ahead of pace.

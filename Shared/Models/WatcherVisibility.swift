@@ -19,8 +19,8 @@ enum WatcherVisibility: Int, CaseIterable, Sendable {
         case .thirtyMinutes: return "30m"
         case .twoHours: return "2h"
         case .eightHours: return "8h"
-        case .oneDay: return "1d"
-        case .sevenDays: return "7d"
+        case .oneDay: return String(format: String(localized: "duration.days", defaultValue: "%dd"), 1)
+        case .sevenDays: return String(format: String(localized: "duration.days", defaultValue: "%dd"), 7)
         }
     }
 }

@@ -86,7 +86,7 @@ struct CodexUsageWidgetView: View {
             ? String(localized: "widget.codex.reset.single")
             : String(format: String(localized: "widget.codex.resets"), count)
         return Text(label)
-            .font(.system(size: family == .systemSmall ? 7.5 : 9, weight: .semibold, design: .rounded))
+            .font(.system(size: 9, weight: .semibold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(tint)
             .lineLimit(1)

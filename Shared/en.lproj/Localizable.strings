@@ -48,8 +48,8 @@
 "widget.title.usage" = "Claude";
 "widget.title.pacingGlance" = "Pacing Glance";
 "widget.pacing.title" = "Weekly Pace";
-"widget.pacing.session" = "5h";
-"widget.pacing.weekly" = "7d";
+"widget.pacing.session" = "Session pace";
+"widget.pacing.weekly" = "Weekly pace";
 "widget.extra" = "Extra Credits";
 "widget.title.extraCredits" = "Extra Credits";
 "widget.description.extraCredits" = "Track your paid Extra Credits pool: spend, monthly limit and percentage used";
@@ -1040,7 +1040,7 @@
 
 
 "widget.codex.reset.single" = "1 reset available";
-"widget.codex.resets" = "%d resets available";
+"widget.codex.resets" = "%d resets";
 "widget.codex.resets.accessibility" = "Available resets: %d";
 
 // MARK: - Provider capabilities
@@ -1273,3 +1273,7 @@
 "accounts.mainFolder.note" = "Changing it reads the new folder's login once, then clears the numbers of the previous one.";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
+
+"duration.days" = "%dd";
+"relative.justNow" = "just now";
+"widget.pacing.usedThisWeek" = "%d%% used this week";
