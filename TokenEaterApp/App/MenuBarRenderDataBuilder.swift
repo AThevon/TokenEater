@@ -16,7 +16,16 @@ extension MenuBarRenderer.RenderData {
         /// A window the plan does not have, or a provider that is switched
         /// off, resolves to nil and its segments disappear from the bar.
         func codexSegment(_ wanted: CodexWindowKind) -> MenuBarRenderer.CodexSegmentData? {
-            guard codex.isEnabled, let window = codex.windows.first(where: { $0.kind == wanted }) else { return nil }
+            guard codex.isEnabled else { return nil }
+            guard let window = codex.windows.first(where: { $0.kind == wanted }) else {
+                // Failed before it ever answered: the segment keeps its place
+                // and reads "--" (`codexHasNoNumbers`).
+                guard codex.hasNoNumbers else { return nil }
+                return MenuBarRenderer.CodexSegmentData(
+                    pct: 0, resetDate: nil, windowDuration: wanted == .session ? 5 * 3600 : 7 * 86_400,
+                    hasPacing: false, pacingZone: .onTrack, pacingDelta: 0
+                )
+            }
             return MenuBarRenderer.CodexSegmentData(
                 pct: window.pct,
                 resetDate: window.resetDate,
@@ -75,6 +84,8 @@ extension MenuBarRenderer.RenderData {
         )
         data.hasNumbers = usage.lastUsage != nil
         data.showsLastNumbers = usage.lastNumbersDate != nil
+        data.codexHasNoNumbers = codex.hasNoNumbers
+        data.codexShowsLastNumbers = codex.lastNumbersDate != nil
         data.hasSessionWindow = usage.hasSessionWindow
         data.showsAccountRings = settings.showMenuBarAccountRings
         // Each running added account, built the same way from its own store,

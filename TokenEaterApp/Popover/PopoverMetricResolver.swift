@@ -51,6 +51,15 @@ enum PopoverMetricResolver {
 
     static func usageSnapshot(for kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> UsageSnapshot? {
         guard var snapshot = rawSnapshot(for: kind, usage: usage, codex: codex) else { return nil }
+        if snapshot.provider == .codex {
+            if codex.hasNoNumbers {
+                snapshot.unscaledValue = "--"
+                snapshot.resetText = ""
+            } else if codex.lastNumbersDate != nil {
+                snapshot.resetText = ""
+            }
+            return snapshot
+        }
         guard snapshot.provider == .claude else { return snapshot }
         if usage.hasNoNumbers {
             // A login that failed with nothing to show: "--" on an open
@@ -71,7 +80,17 @@ enum PopoverMetricResolver {
     private static func rawSnapshot(for kind: PopoverElementKind, usage: UsageStore, codex: CodexUsageStore) -> UsageSnapshot? {
         switch kind {
         case .codexSession, .codexWeekly:
-            guard let window = codexWindow(kind == .codexSession ? .session : .weekly, codex) else { return nil }
+            let wanted: CodexWindowKind = kind == .codexSession ? .session : .weekly
+            guard let window = codexWindow(wanted, codex) else {
+                // Failed before it ever answered: the cell stays, as "--".
+                guard codex.isEnabled, codex.hasNoNumbers else { return nil }
+                return UsageSnapshot(
+                    label: String(localized: wanted == .session ? "metric.session" : "metric.weekly"),
+                    pct: 0, resetDate: nil, resetText: "",
+                    windowDuration: wanted == .session ? 5 * 3600 : 7 * 86_400,
+                    provider: .codex
+                )
+            }
             return UsageSnapshot(
                 // The window's own short name ("5h", "Weekly"), not "Codex
                 // weekly": the mark in front of it says which provider.
@@ -141,6 +160,7 @@ enum PopoverMetricResolver {
         // a Claude login with no numbers or only old ones gets the idle
         // placeholder, as the dashboard drops its pacing cards.
         if kind.provider == .claude, usage.hasNoNumbers || usage.lastNumbersDate != nil { return nil }
+        if kind.provider == .codex, codex.lastNumbersDate != nil { return nil }
         switch kind {
         case .codexSessionPacing: return codexWindow(.session, codex)?.pacing
         case .codexWeeklyPacing: return codexWindow(.weekly, codex)?.pacing
@@ -186,8 +206,12 @@ enum PopoverMetricResolver {
         // Same three-state model as the Claude pacing cells: a window that
         // exists but is idle keeps its placeholder, a window this plan does
         // not have disappears and the row recompacts.
-        case .codexSession, .codexSessionPacing: return codexWindow(.session, codex) != nil
-        case .codexWeekly, .codexWeeklyPacing: return codexWindow(.weekly, codex) != nil
+        // Failed before it ever answered, which windows the plan has is not
+        // known: the cells stay and read "--".
+        case .codexSession, .codexSessionPacing:
+            return codexWindow(.session, codex) != nil || (codex.isEnabled && codex.hasNoNumbers)
+        case .codexWeekly, .codexWeeklyPacing:
+            return codexWindow(.weekly, codex) != nil || (codex.isEnabled && codex.hasNoNumbers)
         case .sonnet: return usage.hasSonnet
         case .fable: return usage.hasFable
         case .extraCredits: return usage.hasExtraCredits

@@ -433,4 +433,45 @@ struct CodexUsageStoreTests {
         #expect(sut.store.session?.pacing?.zone == .onTrack)
         #expect(sut.repo.refreshCallCount == callsBefore)
     }
+
+    // MARK: - Old numbers, and none at all
+
+    @Test("a login expired for over an hour turns the cached numbers into old ones, dated")
+    func oldNumbersAreDated() async {
+        let fetched = Date().addingTimeInterval(-600)
+        let sut = makeSUT(
+            credentials: CodexFixtures.credentials(expiresAt: Date().addingTimeInterval(-2 * 3600)),
+            enabled: false
+        )
+        sut.sharedFile._cachedUsage = CachedCodexUsage(usage: CodexFixtures.decode(CodexFixtures.plusJSON), fetchDate: fetched)
+        sut.store.setEnabled(true)
+        await sut.store.refresh(force: true)
+
+        #expect(sut.store.isAwaitingRefresh)
+        #expect(sut.store.lastNumbersDate == fetched)
+        #expect(!sut.store.hasNoNumbers)
+    }
+
+    @Test("a login that expired minutes ago stays calm over fresh numbers")
+    func freshExpiryIsCalm() async {
+        let sut = makeSUT(
+            credentials: CodexFixtures.credentials(expiresAt: Date().addingTimeInterval(-300)),
+            enabled: false
+        )
+        sut.sharedFile._cachedUsage = CachedCodexUsage(usage: CodexFixtures.decode(CodexFixtures.plusJSON), fetchDate: Date().addingTimeInterval(-600))
+        sut.store.setEnabled(true)
+        await sut.store.refresh(force: true)
+
+        #expect(sut.store.isAwaitingRefresh)
+        #expect(sut.store.lastNumbersDate == nil)
+    }
+
+    @Test("a first fetch that fails has no numbers, and says so instead of reading 0%")
+    func failedFirstFetchHasNoNumbers() async {
+        let sut = makeSUT(error: .networkError(endpoint: "x", underlying: "offline"))
+        await sut.store.refresh(force: true)
+
+        #expect(sut.store.hasNoNumbers)
+        #expect(sut.store.lastNumbersDate == nil)
+    }
 }

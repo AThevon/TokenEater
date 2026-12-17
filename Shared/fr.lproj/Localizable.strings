@@ -1007,6 +1007,8 @@
 "codex.credits.cap" = "Plafond de dépassement atteint";
 "codex.credits.unlimited" = "Crédits illimités";
 "codex.error.rateLimited" = "Codex limite temporairement les requêtes. Nouvelle tentative automatique.";
+"codex.error.network" = "Codex est injoignable. Vérifie ta connexion.";
+"codex.banner.waiting" = "En attente : Codex doit renouveler sa connexion";
 
 "widget.gallery.claude.overview" = "Vue d'ensemble Claude";
 "widget.gallery.claude.pacingGlance" = "Rythme Claude en bref";

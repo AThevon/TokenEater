@@ -405,7 +405,7 @@ struct MonitoringView: View {
         case (.windows, .codex):
             grid(of: codexGridWindows
                 .map { window in
-                    labelled(TileDescriptor(
+                    var tile = labelled(TileDescriptor(
                         id: "codex-" + window.id,
                         label: window.kind.heroLabel(for: window.windowDuration),
                         icon: window.kind == .session ? "timer" : "calendar",
@@ -414,6 +414,8 @@ struct MonitoringView: View {
                         resetDate: window.resetDate,
                         windowDuration: window.windowDuration
                     ), for: .codex)
+                    tile.lastNumbersDate = codexStore.lastNumbersDate
+                    return tile
                 })
 
         case (.pacing, .claude):
@@ -423,7 +425,9 @@ struct MonitoringView: View {
                 claudePacing(abreast: pacingAbreast)
             }
         case (.pacing, .codex):
-            codexPacing(abreast: pacingAbreast)
+            if codexStore.lastNumbersDate == nil {
+                codexPacing(abreast: pacingAbreast)
+            }
 
         case (.extraCredits, .claude):
             if let extra = usageStore.extraUsage, extra.isEnabled {

@@ -111,6 +111,10 @@ enum MenuBarRenderer {
         /// pace and no countdown, which describe a now they do not. False
         /// through the calm wait over fresh numbers.
         var showsLastNumbers: Bool = false
+        /// `hasNumbers` and `showsLastNumbers` for Codex, which reads its own
+        /// store whatever account a Claude segment names.
+        var codexHasNoNumbers: Bool = false
+        var codexShowsLastNumbers: Bool = false
         /// Whether the account's plan has the 5-hour window
         /// (`UsageStore.hasSessionWindow`). Without it, a session segment
         /// draws the week instead or steps aside (`SessionWindowFallback`).
@@ -187,7 +191,16 @@ enum MenuBarRenderer {
     /// falls back to the logo only when nothing at all is drawable.
     private static func hasUsableMetrics(_ data: RenderData) -> Bool {
         if !data.accountMarkers.isEmpty { return true }
-        return data.hasConfig && (!data.hasError || data.isAwaitingRefresh)
+        if claudeHasMetrics(data) { return true }
+        // Codex answers for itself too: a Claude that failed, or was never
+        // set up, must not take Codex's numbers off the bar with it.
+        return !data.codexHasNoNumbers && data.composition.visibleSegments.contains {
+            $0.kind.provider == .codex && isSegmentAvailable($0.kind, data: data)
+        }
+    }
+
+    private static func claudeHasMetrics(_ data: RenderData) -> Bool {
+        data.hasConfig && (!data.hasError || data.isAwaitingRefresh)
     }
 
     /// `image` as a dark menu bar draws it, whatever the appearance of the
@@ -499,15 +512,21 @@ enum MenuBarRenderer {
 
     /// The visible segments that will draw, in order, each with its source.
     private static func plannedSegments(_ data: RenderData) -> [PlannedSegment] {
-        let marksAccounts = !data.accountMarkers.isEmpty
+        // With one account this is only reached without Claude's numbers when
+        // Codex keeps the bar up, and the same rule then applies.
+        let claudeMayBeMissing = !data.accountMarkers.isEmpty || !claudeHasMetrics(data)
         return drawnSegments(data).compactMap { segment in
             guard var source = source(for: segment, data: data),
                   isSegmentAvailable(segment.kind, data: source) else { return nil }
             let account = segment.kind.provider == .claude ? accountKey(for: segment, data: data) : nil
             // With several accounts, one with no snapshot yet (or no login)
             // shows "--" in its run rather than a 0% or the bare logo.
-            if marksAccounts, account != nil, !source.hasNumbers {
+            if claudeMayBeMissing, account != nil, !source.hasNumbers {
                 source.showsPlaceholderValues = true
+            }
+            if segment.kind.provider == .codex {
+                source.showsPlaceholderValues = data.codexHasNoNumbers
+                source.showsLastNumbers = data.codexShowsLastNumbers
             }
             return PlannedSegment(segment: segment, source: source, account: account)
         }
@@ -750,10 +769,9 @@ enum MenuBarRenderer {
             return placeholderContent(kind: kind, style: style, data: data)
         }
         let spend = kind == .extraCredits ? data.extraCreditsUncappedSpend : nil
-        // Old numbers of a Claude login that no longer answers: drawn in the
+        // Old numbers of a login that no longer answers: drawn in the
         // secondary colour, so a frozen value never reads as a live risk.
-        // Codex reads its own store and keeps its colours.
-        let color: NSColor = kind.provider == .claude && data.showsLastNumbers
+        let color: NSColor = data.showsLastNumbers
             ? .secondaryLabelColor
             : spend != nil
             ? uncappedSpendColor(
@@ -850,7 +868,7 @@ enum MenuBarRenderer {
         }
         // A pace measures frozen numbers against a clock that kept running:
         // old numbers of a login that no longer answers get the idle "-".
-        let hasData = hasWindow && !(kind.provider == .claude && data.showsLastNumbers)
+        let hasData = hasWindow && !data.showsLastNumbers
         let tint = hasData ? colorForZone(zone, data: data) : NSColor.tertiaryLabelColor
         let sign = delta >= 0 ? "+" : ""
         let glyph = shape.glyph
