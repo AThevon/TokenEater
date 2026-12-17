@@ -1,9 +1,10 @@
 import Foundation
 
-// Bridges Codex's own types to the provider-neutral ones. Nothing calls this
-// yet: Codex still runs on `CodexWindowResolver` and `CodexAuthState`. It
-// exists so the tests can prove the generic path gives Codex's exact windows
-// before Codex is moved onto it.
+// Bridges Codex's own types to the provider-neutral ones. `CodexUsageSource`
+// adapts every Codex answer through it, and Codex's store resolves its
+// windows from the result; the tests prove that gives exactly the windows
+// `CodexWindowResolver` gives, which the widget and the connection check
+// still use directly.
 
 // MARK: - Usage
 
