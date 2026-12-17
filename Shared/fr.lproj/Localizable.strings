@@ -681,7 +681,7 @@
 "history.chip.heaviest.sub" = "%@ tokens";
 "history.chip.topProject" = "Top projet";
 "history.chip.topProject.sub" = "%@ tokens";
-"history.chip.topModel" = "Top model";
+"history.chip.topModel" = "Top modèle";
 "history.chip.topModel.sub" = "%d%% du total";
 
 /* Stats card tabs */
