@@ -154,7 +154,11 @@ private struct AlertCopy {
             )
         case .weekly: return .weekly
         case .monthly: return .named("monthly")
-        case .other: return nil
+        case .other:
+            // A window of no familiar length that has a name of its own (a
+            // custom source's "Orb credits") reads like a model's pool.
+            guard !legacy, let title = window.title, !title.isEmpty else { return nil }
+            return .named("model", subject: title)
         }
     }
 }
@@ -600,7 +604,9 @@ final class NotificationService: NotificationServiceProtocol {
             .map(\.element)
 
         for entry in primary {
+            let namedPool = entry.window.cadence == .other && entry.window.title?.isEmpty == false
             let tracked = entry.window.modelID != nil || switches.tracks(entry.window.cadence)
+                || (namedPool && switches.trackModels)
             guard tracked else { continue }
             checkSurface(entry.surface, snapshot: entry.window.metricSnapshot, pacing: entry.window.pacing?.zone,
                          toggles: toggles, allowsRecovery: false)
@@ -647,6 +653,24 @@ final class NotificationService: NotificationServiceProtocol {
     func cancelReminders(provider: ProviderID) {
         let naming = ProviderAlertNaming(provider)
         center.removePending(identifiers: naming.reminderCadences.map(naming.reminderID))
+    }
+
+    /// Every identifier a provider's alerts can use for `windowIDs`, pending
+    /// reminders included. What `purge(provider:windowIDs:)` sweeps.
+    static func providerIdentifiers(for provider: ProviderID, windowIDs: [String]) -> [String] {
+        let naming = ProviderAlertNaming(provider)
+        let surfaces = windowIDs.map { "\(provider.rawValue):\($0)" }
+        return surfaces.flatMap { ["escalation_\($0)", "recovery_\($0)", naming.resetID($0)] }
+            + [PacingZone.hot, .warning].map { "pacing_\(provider.rawValue)_\($0.rawValue)" }
+            + naming.reminderCadences.map(naming.reminderID)
+            + [naming.tokenExpiredID]
+    }
+
+    func purge(provider: ProviderID, windowIDs: [String]) {
+        guard provider != .claude, !ProviderRegistry.isBuiltIn(provider) else { return }
+        let ids = Self.providerIdentifiers(for: provider, windowIDs: windowIDs)
+        center.removePending(identifiers: ids)
+        center.removeDelivered(identifiers: ids)
     }
 
     /// The naming of a provider that alerts: not Claude (whose alerts are

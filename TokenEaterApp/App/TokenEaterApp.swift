@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var sessionStore: SessionStore!
     var vendorStatusStore: VendorStatusStore!
     var accountsStore: AccountsStore!
+    var customSourcesStore: CustomSourcesStore!
 
     private var statusBarController: StatusBarController?
     private var overlayWindowController: OverlayWindowController?
@@ -47,7 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updateStore: updateStore,
             sessionStore: sessionStore,
             vendorStatusStore: vendorStatusStore,
-            accountsStore: accountsStore
+            accountsStore: accountsStore,
+            customSourcesStore: customSourcesStore
         )
         // Apply persisted watcher scan settings before the first tick uses them.
         sessionStore.setScanInterval(settingsStore.watcherScanInterval.seconds)
@@ -128,6 +130,7 @@ struct TokenEaterApp: App {
     private let sessionStore: SessionStore
     private let vendorStatusStore: VendorStatusStore
     private let accountsStore: AccountsStore
+    private let customSourcesStore: CustomSourcesStore
 
     init() {
         // NSRunningApplication only enumerates the current login session, so this
@@ -154,6 +157,9 @@ struct TokenEaterApp: App {
         self.historyWidgetStore = HistoryWidgetStore()
         // Every provider other than Claude: Codex, read through its source.
         self.providersStore = ProvidersStore(codex: ProviderUsageStore(source: CodexUsageSource()))
+        // The user's own sources join the registry here, before
+        // SettingsStore reads a mode, a section or a layout naming one.
+        self.customSourcesStore = CustomSourcesStore(providersStore: providersStore)
         // The main account's store reads the folder the user chose for it,
         // `~/.claude` unless they chose another one (#294).
         let mainNotifications = NotificationService()
@@ -190,6 +196,7 @@ struct TokenEaterApp: App {
         appDelegate.sessionStore = sessionStore
         appDelegate.vendorStatusStore = vendorStatusStore
         appDelegate.accountsStore = accountsStore
+        appDelegate.customSourcesStore = customSourcesStore
     }
 
     var body: some Scene {

@@ -199,6 +199,10 @@ protocol NotificationServiceProtocol {
     /// `includingDelivered` the banners already in Notification Center. For
     /// an account paused (pending only) or removed (both).
     func purge(account: AccountID, includingDelivered: Bool)
+    /// Drops every alert of a provider that is gone (a custom source
+    /// removed): its pending reminders and the banners already delivered,
+    /// for the windows it reported.
+    func purge(provider: ProviderID, windowIDs: [String])
 }
 
 extension NotificationServiceProtocol {

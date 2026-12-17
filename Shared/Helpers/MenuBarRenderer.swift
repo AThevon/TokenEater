@@ -1217,14 +1217,65 @@ enum MenuBarRenderer {
                 path = NSBezierPath(cgPath: AsteriskGlyph().path(in: rect).cgPath)
                 path.lineWidth = max(1.0, size * 2.1 / 24)
                 path.lineCapStyle = .round
+            case .symbol(let name):
+                let config = NSImage.SymbolConfiguration(pointSize: size * 0.82, weight: .semibold)
+                if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(config) {
+                    drawTinted(image, in: rect, color: color)
+                    return
+                }
+                path = ringPath(in: rect, size: size)
+            case .image:
+                if let image = ProviderGlyphImages.image(for: glyph) {
+                    drawTinted(image, in: rect.insetBy(dx: size * 0.06, dy: size * 0.06), color: color)
+                    return
+                }
+                path = ringPath(in: rect, size: size)
+            case .initial(let letter):
+                path = ringPath(in: rect, size: size)
+                color.setStroke()
+                path.stroke()
+                let font = NSFont.systemFont(ofSize: size * 0.52, weight: .bold)
+                let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+                let ts = (letter as NSString).size(withAttributes: attrs)
+                (letter as NSString).draw(
+                    at: NSPoint(x: rect.midX - ts.width / 2, y: rect.midY - ts.height / 2),
+                    withAttributes: attrs
+                )
+                return
             case nil:
-                let inset = size * 2.4 / 24
-                path = NSBezierPath(ovalIn: rect.insetBy(dx: inset, dy: inset))
-                path.lineWidth = max(1.0, size * 2.0 / 24)
+                path = ringPath(in: rect, size: size)
             }
             color.setStroke()
             path.stroke()
         }
+    }
+
+    private static func ringPath(in rect: CGRect, size: CGFloat) -> NSBezierPath {
+        let inset = size * 2.4 / 24
+        let path = NSBezierPath(ovalIn: rect.insetBy(dx: inset, dy: inset))
+        path.lineWidth = max(1.0, size * 2.0 / 24)
+        return path
+    }
+
+    /// Draws `image` as a mask filled with `color`, fitted into `rect`, the
+    /// way a template image renders: a custom source's symbol or picture
+    /// then reads in the bar's own colour, monochrome bar included.
+    private static func drawTinted(_ image: NSImage, in rect: CGRect, color: NSColor) {
+        let size = image.size
+        guard size.width > 0, size.height > 0 else { return }
+        let scale = min(rect.width / size.width, rect.height / size.height)
+        let fitted = CGRect(
+            x: rect.midX - size.width * scale / 2, y: rect.midY - size.height * scale / 2,
+            width: size.width * scale, height: size.height * scale
+        )
+        let tinted = NSImage(size: fitted.size, flipped: false) { bounds in
+            image.draw(in: bounds)
+            color.set()
+            bounds.fill(using: .sourceAtop)
+            return true
+        }
+        tinted.draw(in: fitted)
     }
 
     /// App logo silhouette for menu bar (template - macOS renders white/black automatically).
@@ -1308,7 +1359,9 @@ extension MenuBarRenderer.WindowSegmentData {
     /// which is named by its length.
     static func scopedLabel(id: String, title: String?) -> String? {
         let window = ProviderWindow(id: id, title: title, usedPercent: 0, resetsAt: nil, duration: 0)
-        guard !window.isAccountWide else { return nil }
+        // An account-wide window is named by its length, unless it carries
+        // a name of its own (a custom source's "Credits").
+        guard !window.isAccountWide || title?.isEmpty == false else { return nil }
         let name = (title?.isEmpty == false ? title : nil) ?? window.modelID ?? window.additionalName ?? id
         guard name.count > maxLabelLength else { return name }
         return String(name.prefix(maxLabelLength - 1)) + "…"

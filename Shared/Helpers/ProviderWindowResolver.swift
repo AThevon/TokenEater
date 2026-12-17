@@ -14,13 +14,17 @@ enum ProviderWindowResolver {
     /// The account-wide windows of a payload, sorted. Model and additional
     /// pools are left out, as `CodexWindowResolver` leaves out Codex's
     /// `additional_rate_limits`: they are not the provider's own gauges.
+    ///
+    /// - Parameter keepOrder: the payload's order instead, for a provider
+    ///   whose order means something (`ProviderWindowPolicy.classifiedAsListed`).
     static func windows(
         in payload: ProviderPayload,
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
-        now: Date = Date()
+        now: Date = Date(),
+        keepOrder: Bool = false
     ) -> [ProviderWindowSnapshot] {
-        windows(payload.accountWideWindows, margin: margin, schedule: schedule, now: now)
+        windows(payload.accountWideWindows, margin: margin, schedule: schedule, now: now, keepOrder: keepOrder)
     }
 
     /// Any list of windows (one model's pool, say), sorted the same way.
@@ -28,10 +32,12 @@ enum ProviderWindowResolver {
         _ windows: [ProviderWindow],
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
-        now: Date = Date()
+        now: Date = Date(),
+        keepOrder: Bool = false
     ) -> [ProviderWindowSnapshot] {
-        windows
-            .map { snapshot(for: $0, margin: margin, schedule: schedule, now: now) }
+        let snapshots = windows.map { snapshot(for: $0, margin: margin, schedule: schedule, now: now) }
+        guard !keepOrder else { return snapshots }
+        return snapshots
             .sorted { lhs, rhs in
                 if lhs.cadence.displayOrder != rhs.cadence.displayOrder {
                     return lhs.cadence.displayOrder < rhs.cadence.displayOrder

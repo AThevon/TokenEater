@@ -148,7 +148,9 @@ extension ProviderWindowSnapshot {
 
     /// The glance card's and the small cards' name for the window.
     func dashboardName(for provider: ProviderID) -> String {
-        if !isAccountWide, let title, !title.isEmpty {
+        // A scoped window's model or pool, or an account-wide window that
+        // carries a name of its own (a custom source's).
+        if let title, !title.isEmpty {
             return title
         }
         if DashboardWindowWords.applies(to: provider), let word = DashboardWindowWords.word(for: cadence) {
@@ -160,7 +162,7 @@ extension ProviderWindowSnapshot {
     /// The name over the window's cell in a row of All: the words Claude's
     /// row has always used for the session and the week.
     func dashboardRowLabel(for provider: ProviderID) -> String {
-        guard isAccountWide else { return dashboardName(for: provider) }
+        guard isAccountWide, title?.isEmpty != false else { return dashboardName(for: provider) }
         switch cadence {
         case .session: return String(localized: "dashboard.row.session")
         case .weekly: return String(localized: "metric.weekly")

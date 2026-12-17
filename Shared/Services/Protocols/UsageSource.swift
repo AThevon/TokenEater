@@ -77,8 +77,17 @@ protocol UsageSource: AnyObject, Sendable {
     /// How those transcripts are written, which picks the parser. Nil when
     /// the app has no parser for them: the provider then adds no History leg.
     var transcriptFormat: TranscriptFormat? { get }
+
+    // MARK: Cadence
+
+    /// True for a source that reads a local file rather than calling a
+    /// service: a retry gains nothing from the store's faster polling, so
+    /// the store never switches to it, and no timer runs faster than the
+    /// regular refresh.
+    var readsLocally: Bool { get }
 }
 
 extension UsageSource {
     var transcriptFormat: TranscriptFormat? { nil }
+    var readsLocally: Bool { false }
 }
