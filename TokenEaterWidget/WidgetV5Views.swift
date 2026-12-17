@@ -495,7 +495,8 @@ struct HistorySparklineWidgetView: View {
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                     }
-                    .foregroundStyle(dayDelta >= 0 ? Color(hex: "#FFB347") : Color(hex: "#32CE6A"))
+                    // Neutral: more tokens than yesterday is not a warning.
+                    .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.secondary))
                     Text("widget.history.vsYesterday")
                         .font(WidgetTokens.micro)
                         .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.tertiary))
