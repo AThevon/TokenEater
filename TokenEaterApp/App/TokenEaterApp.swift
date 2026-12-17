@@ -52,9 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Apply persisted watcher scan settings before the first tick uses them.
         sessionStore.setScanInterval(settingsStore.watcherScanInterval.seconds)
         sessionStore.setVisibility(settingsStore.watcherVisibility.seconds)
-        if settingsStore.overlayEnabled {
-            sessionStore.startMonitoring()
-        }
         overlayWindowController = OverlayWindowController(
             sessionStore: sessionStore,
             settingsStore: settingsStore
@@ -78,16 +75,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStore.checkBrewMigration()
         updateStore.checkForUpdates()
 
+        // The overlay and the keep-awake switch both need the session scan;
+        // either one keeps it running without the other.
         monitorCancellable = settingsStore.overlay.$overlayEnabled
-            .dropFirst()
-            .sink { [weak self] enabled in
+            .combineLatest(settingsStore.overlay.$watchersKeepAwake)
+            .map { $0 || $1 }
+            .removeDuplicates()
+            .sink { [weak self] needed in
                 guard let self else { return }
-                if enabled {
+                if needed {
                     self.sessionStore.startMonitoring()
                 } else {
                     self.sessionStore.stopMonitoring()
                 }
             }
+
+        settingsStore.overlay.$watchersKeepAwake
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                self?.sessionStore.keepsMacAwake = enabled
+            }
+            .store(in: &cancellables)
 
         settingsStore.overlay.$watcherScanInterval
             .dropFirst()

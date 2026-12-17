@@ -7,6 +7,14 @@ enum SessionState: String, Sendable {
     case waiting
     case subagent
     case compacting
+
+    /// Whether the agent is busy, as opposed to done or waiting for the user.
+    var isWorking: Bool {
+        switch self {
+        case .thinking, .toolExec, .subagent, .compacting: return true
+        case .idle, .waiting: return false
+        }
+    }
 }
 
 enum SessionSourceKind: Sendable {
