@@ -56,7 +56,8 @@ A native menu bar app, desktop widgets, and a floating overlay that track your C
 - **Every Claude plan.** On Claude Ultra, which has a weekly limit and no 5-hour window, the week takes the big dashboard card, every 5-hour slot in the popover and menu bar shows the week instead, and Studio says so.
 - **Several Claude accounts.** Track another Claude Code login kept in its own `CLAUDE_CONFIG_DIR`, with a name and colour you choose, next to your main account in the menu bar, popover, dashboard, notifications and History. Your main account can live in a custom config folder too.
 - **History.** Combined Claude Code and Codex tokens from local session logs: a stacked chart by model, project ranking, session counts, and cache hit rate, filterable by Claude family or Codex model across 24h to 90d ranges. The History widget shows the combined daily totals.
-- **Widgets.** Native WidgetKit gauges, progress bars, and pacing, refreshed reactively, with a Codex Usage widget alongside the Claude ones and a Claude Account widget you point at any tracked account.
+- **Your own sources.** Any other tool with a limit (Amp, Cursor, an internal API, prepaid credits) can join through a small script of yours that writes a JSON file. Settings > Providers > Add your own source hands your coding agent a ready-made prompt to write and schedule that script, then checks the file live as it lands. See [Custom sources](docs/custom-sources.md).
+- **Widgets.** Native WidgetKit gauges, progress bars, and pacing, refreshed reactively, with a Codex Usage widget alongside the Claude ones, a Claude Account widget you point at any tracked account, and a Provider Usage widget for Codex or any of your own sources.
 - **Agent Watchers.** A floating overlay of your live Claude Code sessions, terminals and VSCode-family extensions alike. Click a session to jump to its terminal or editor (Terminal, iTerm2, tmux, Kitty, WezTerm), right-click for quick actions. Each card says whether its session is working, done, or needs you. They can also keep your Mac awake while a session is working.
 - **Smart Color.** Blends how much you have used with how fast you are burning, so the color warns you before the number does. Three temperaments set how cautious it is.
 - **Smart pacing.** Are you burning through tokens or cruising? Four zones: chill, on track, warning, hot.
@@ -177,6 +178,7 @@ Anything deeper, including the full clean reset that wipes caches, preferences, 
 
 - [Setup](SETUP.md), building from source step by step
 - [Troubleshooting](docs/TROUBLESHOOTING.md), common fixes and the clean reset
+- [Custom sources](docs/custom-sources.md), the file format for tracking any other tool
 - [Contributing](CONTRIBUTING.md), workflow, commit conventions, and testing
 - [AGENTS.md](AGENTS.md), architecture, data flow, and the SwiftUI rules, for contributors and AI agents alike
 - [Design system](docs/design/MASTER.md), how the windows are built and colored
