@@ -14,7 +14,7 @@ struct ProvidersSectionProviders: View {
     var showsCodex: Bool = true
 
     var body: some View {
-        ProvidersSectionView(showsCoverage: false, showsCodex: showsCodex)
+        ProvidersSectionView(showsCoverage: false, showsCodex: showsCodex, isSettingsPage: false)
     }
 }
 
@@ -25,6 +25,9 @@ struct ProvidersSectionView: View {
     /// The 6.1 what's-new step is about Claude accounts; Codex's card there
     /// would be a second subject on a screen that has one.
     var showsCodex: Bool = true
+    /// The Settings page: the title, subtitle and margins every other
+    /// settings page has, so switching tabs no longer makes the page jump.
+    var isSettingsPage: Bool = true
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
@@ -43,8 +46,16 @@ struct ProvidersSectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            if isSettingsPage {
+                sectionTitle(
+                    String(localized: "sidebar.providers"),
+                    subtitle: String(localized: "sidebar.providers.subtitle")
+                )
+            }
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                cardLabel(String(localized: "settings.providers.title"))
+                if !isSettingsPage {
+                    cardLabel(String(localized: "settings.providers.title"))
+                }
 
                 ProviderCard(
                     provider: .claude,
@@ -117,6 +128,7 @@ struct ProvidersSectionView: View {
                 )
             }
         }
+        .padding(isSettingsPage ? 24 : 0)
         .sheet(isPresented: $showsAddAccount) {
             AddClaudeAccountSheet(isPresented: $showsAddAccount)
         }

@@ -289,12 +289,12 @@ struct PacingSectionView: View {
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .frame(width: 30, height: 30)
                 .background(
-                    Circle().fill(selected ? DS.Palette.brandPrimary.opacity(0.22) : Color.white.opacity(0.06))
+                    Circle().fill(selected ? DS.Palette.accentSettings.opacity(0.22) : Color.white.opacity(0.06))
                 )
                 .overlay(
-                    Circle().stroke(selected ? DS.Palette.brandPrimary.opacity(0.6) : Color.white.opacity(0.12), lineWidth: 1)
+                    Circle().stroke(selected ? DS.Palette.accentSettings.opacity(0.6) : Color.white.opacity(0.12), lineWidth: 1)
                 )
-                .foregroundStyle(selected ? DS.Palette.brandPrimary : Color.white.opacity(0.5))
+                .foregroundStyle(selected ? DS.Palette.accentSettings : Color.white.opacity(0.5))
         }
         .buttonStyle(.plain)
     }
@@ -329,7 +329,7 @@ struct PacingSectionView: View {
 
     private func profileCard(_ profile: SmartColorProfile) -> some View {
         let isActive = settingsStore.smartColorProfile == profile
-        let accent = DS.Palette.brandPrimary
+        let accent = DS.Palette.accentSettings
         return Button {
             withAnimation(DS.Motion.springSnap) {
                 settingsStore.smartColorProfile = profile

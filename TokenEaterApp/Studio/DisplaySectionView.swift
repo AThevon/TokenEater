@@ -16,7 +16,7 @@ struct DisplaySectionView: View {
                     label: String(localized: "settings.menubar.toggle"),
                     icon: settingsStore.showMenuBar ? "checkmark" : "eye.slash",
                     isActive: settingsStore.showMenuBar,
-                    accent: .blue,
+                    accent: DS.Palette.accentStudio,
                     style: .compact
                 ) {
                     settingsStore.showMenuBar.toggle()
@@ -48,7 +48,7 @@ struct DisplaySectionView: View {
                 Toggle(String(localized: "menuBar.editor.accounts.ring"), isOn: $settingsStore.display.showMenuBarAccountRings)
                     .toggleStyle(.switch)
                     .controlSize(.mini)
-                    .tint(.blue)
+                    .tint(DS.Palette.accentStudio)
                     .labelsHidden()
                     .accessibilityLabel(Text("menuBar.editor.accounts.ring"))
             }
@@ -247,6 +247,9 @@ struct BinaryChoiceChip: View {
     let label: String
     let icon: String
     let isActive: Bool
+    /// The module's accent: the Studio's violet here, the Settings' orange
+    /// on the Agent Watchers page.
+    var accent: Color = DS.Palette.accentStudio
     let action: () -> Void
 
     @State private var hovering = false
@@ -267,10 +270,10 @@ struct BinaryChoiceChip: View {
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 9)
-                    .fill(isActive ? Color.blue.opacity(0.18) : Color.white.opacity(0.03))
+                    .fill(isActive ? accent.opacity(0.18) : Color.white.opacity(0.03))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9)
-                            .stroke(isActive ? Color.blue.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
+                            .stroke(isActive ? accent.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
             .scaleEffect(hovering ? 1.01 : 1.0)
