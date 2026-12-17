@@ -569,8 +569,6 @@ enum WhatsNewSample {
             hasExtraCredits: false,
             extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: nil,
-            codexWeekly: nil,
             visibleProviders: [.claude]
         )
     }

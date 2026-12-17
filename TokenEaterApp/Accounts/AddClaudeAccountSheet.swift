@@ -17,7 +17,7 @@ struct AddClaudeAccountSheet: View {
     @EnvironmentObject private var accountsStore: AccountsStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
 
@@ -448,7 +448,7 @@ struct AddClaudeAccountSheet: View {
             theme: themeStore,
             settings: settingsStore,
             vendor: vendorStatusStore,
-            codex: codexStore,
+            providers: providersStore,
             accounts: accountsStore
         )
         return AddPreview(before: preview.before, after: preview.after)

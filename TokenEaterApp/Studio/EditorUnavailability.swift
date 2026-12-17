@@ -92,21 +92,31 @@ extension EditorUnavailability {
 
     /// Why a segment of the layout being edited would draw nothing, its
     /// account taken into account: a segment pinned to a paused account says
-    /// so before anything else about it.
+    /// so before anything else about it. A segment of a provider other than
+    /// Claude asks that provider's store, whichever provider it is.
     static func reason(
         for segment: MenuBarSegment,
         settings: SettingsStore,
         accounts: AccountsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard let store = store(
-            declared: segment.account, provider: segment.kind.provider,
+            declared: segment.account, provider: segment.provider,
             settings: settings, accounts: accounts, fallback: usage
         ) else {
-            return pausedReason(provider: segment.kind.provider, declared: segment.account, settings: settings)
+            return pausedReason(provider: segment.provider, declared: segment.account, settings: settings)
         }
-        return reason(for: segment.kind, settings: settings, usage: store, codex: codex)
+        guard !MenuBarSegmentAvailability.isAvailable(
+            segment, settings: settings, usage: store, providers: providers
+        ) else { return nil }
+        return reason(
+            provider: segment.provider,
+            isPlanFact: isPlanFact(segment.kind),
+            isSessionKind: SessionWindowFallback.role(of: segment.kind).isSession,
+            settings: settings, usage: store,
+            hasFetched: hasFetched(segment.provider, usage: store, providers: providers)
+        )
     }
 
     /// Same contract for an element of the popover being edited.
@@ -143,26 +153,6 @@ extension EditorUnavailability {
         return .accountPaused(declared.flatMap { settings.claudeAccount($0)?.name })
     }
 
-    /// nil when the segment draws. Availability itself is still asked of
-    /// `MenuBarSegmentAvailability`, which mirrors the renderer: this type
-    /// only explains a "no" that has already been decided elsewhere.
-    static func reason(
-        for kind: MenuBarSegmentKind,
-        settings: SettingsStore,
-        usage: UsageStore,
-        codex: CodexUsageStore
-    ) -> EditorUnavailability? {
-        guard !MenuBarSegmentAvailability.isAvailable(
-            kind, settings: settings, usage: usage, codex: codex
-        ) else { return nil }
-        return reason(
-            provider: kind.provider,
-            isPlanFact: isPlanFact(kind),
-            isSessionKind: SessionWindowFallback.role(of: kind).isSession,
-            settings: settings, usage: usage, codex: codex
-        )
-    }
-
     /// Same contract for the popover, asking `PopoverMetricResolver`.
     static func reason(
         for kind: PopoverElementKind,
@@ -193,6 +183,23 @@ extension EditorUnavailability {
         usage: UsageStore,
         codex: CodexUsageStore
     ) -> EditorUnavailability {
+        reason(
+            provider: provider, isPlanFact: isPlanFact, isSessionKind: isSessionKind,
+            settings: settings, usage: usage,
+            hasFetched: hasFetched(provider, usage: usage, codex: codex)
+        )
+    }
+
+    /// The explanation itself, once availability said no. `hasFetched` is
+    /// whether the row's provider has had an answer at all.
+    private static func reason(
+        provider: MetricProvider?,
+        isPlanFact: Bool,
+        isSessionKind: Bool,
+        settings: SettingsStore,
+        usage: UsageStore,
+        hasFetched: Bool
+    ) -> EditorUnavailability {
         if let provider {
             guard settings.activeProviders.contains(provider) else {
                 return .providerOff(provider)
@@ -210,7 +217,7 @@ extension EditorUnavailability {
         // landed. Before that the honest answer is that we do not know yet,
         // which is also what a Claude-only machine sees for every Codex
         // segment while the first refresh is in flight.
-        guard hasFetched(provider, usage: usage, codex: codex) else { return .noDataYet }
+        guard hasFetched else { return .noDataYet }
         guard isPlanFact, let provider else { return .noDataYet }
         return .notOnPlan(provider)
     }
@@ -229,14 +236,31 @@ extension EditorUnavailability {
         }
     }
 
+    /// Whether a menu bar row's provider has answered at all: Claude's
+    /// account, the provider's own store, or anyone for a neutral row.
+    private static func hasFetched(
+        _ provider: MetricProvider?,
+        usage: UsageStore,
+        providers: ProvidersStore
+    ) -> Bool {
+        switch provider {
+        case .claude: return usage.lastUpdate != nil
+        case nil: return usage.lastUpdate != nil || providers.orderedStores.contains { $0.lastUpdate != nil }
+        case let provider?: return providers.store(for: provider)?.lastUpdate != nil
+        }
+    }
+
     /// Kinds whose absence is a property of the plan rather than of the
     /// fetch: a window the subscription does not include, a pool it does not
-    /// grant. Everything else that reports unavailable is missing data.
+    /// grant. Everything else that reports unavailable is missing data. Any
+    /// provider window counts: once its provider has answered, a window it
+    /// does not report is one the plan does not have.
     private static func isPlanFact(_ kind: MenuBarSegmentKind) -> Bool {
         switch kind {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
-             .codexWeekly, .codexWeeklyPacing:
+             .codexWeekly, .codexWeeklyPacing,
+             .providerUsage, .providerPacing:
             return true
         default:
             return false

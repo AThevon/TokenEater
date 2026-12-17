@@ -618,11 +618,12 @@ final class StatusBarController: NSObject {
         }
         let data = MenuBarRenderer.RenderData.live(
             usage: usageStore, theme: themeStore, settings: settingsStore, vendor: vendorStatusStore,
-            codex: codexStore, accounts: accountsStore
+            providers: providersStore, accounts: accountsStore
         )
         statusItem.button?.image = MenuBarRenderer.render(data)
         // The bar marks accounts by colour only; hovering it names every
-        // account it marks, in full and in the bar's order. During an outage
+        // account it marks, in full and in the bar's order, and the providers
+        // it marks once there are two of them. During an outage
         // it also says when the next check is, which the bar no longer
         // counts down.
         let toolTip = MenuBarRenderer.toolTip(data)
