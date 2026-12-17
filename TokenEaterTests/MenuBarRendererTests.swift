@@ -91,7 +91,7 @@ struct MenuBarOutageBadgeTests {
         nextPollSeconds: Int? = nil,
         codex: MenuBarRenderer.CodexSegmentData? = nil
     ) -> MenuBarRenderer.RenderData {
-        MenuBarRenderer.RenderData(
+        var data = MenuBarRenderer.RenderData(
             composition: MenuBarComposition(segments: segments),
             fiveHourPct: 10,
             sevenDayPct: 5,
@@ -132,9 +132,10 @@ struct MenuBarOutageBadgeTests {
             hasExtraCredits: false,
             extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: codex, codexWeekly: codex,
             visibleProviders: [.claude, .codex]
         )
+        if let codex { data.providerData[.codex] = .codex(session: codex, weekly: codex) }
+        return data
     }
 
     static let codexWindow = MenuBarRenderer.CodexSegmentData(
@@ -369,7 +370,6 @@ struct MenuBarExtraCreditsRenderTests {
             extraCreditsPct: extraCreditsPct, hasExtraCredits: hasExtraCredits,
             extraCreditsUncappedSpend: uncappedSpend,
             extraCreditsUncappedHasSpend: uncappedHasSpend,
-            codexSession: nil, codexWeekly: nil,
             visibleProviders: [.claude, .codex]
         )
     }
@@ -540,7 +540,6 @@ struct MenuBarFablePacingRenderTests {
             outageActive: false, outageHealth: .healthy, nextPollSeconds: nil,
             extraCreditsPct: 0, hasExtraCredits: false, extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: nil, codexWeekly: nil,
             visibleProviders: [.claude, .codex]
         )
     }
@@ -663,7 +662,7 @@ struct MenuBarAccountMarkerTests {
                 smartColorProfile: .balanced, pacingMargin: 10, fablePct: 0, hasFable: false,
                 fableResetDate: nil, outageActive: false, outageHealth: .healthy, nextPollSeconds: nil,
                 extraCreditsPct: 0, hasExtraCredits: false, extraCreditsUncappedSpend: nil,
-                extraCreditsUncappedHasSpend: false, codexSession: nil, codexWeekly: nil,
+                extraCreditsUncappedHasSpend: false,
                 visibleProviders: [.claude, .codex]
             )
         }
@@ -861,7 +860,7 @@ struct MenuBarAccountMarkerTests {
             smartColorProfile: .balanced, pacingMargin: 10, fablePct: 0, hasFable: false,
             fableResetDate: nil, outageActive: false, outageHealth: .healthy, nextPollSeconds: nil,
             extraCreditsPct: 0, hasExtraCredits: false, extraCreditsUncappedSpend: nil,
-            extraCreditsUncappedHasSpend: false, codexSession: nil, codexWeekly: nil,
+            extraCreditsUncappedHasSpend: false,
             visibleProviders: [.claude, .codex],
             accountData: noMainToken.accountData,
             accountMarkers: noMainToken.accountMarkers,

@@ -606,3 +606,78 @@ extension MenuBarSegment {
     }
 }
 
+
+// MARK: - Provider windows (editor UI)
+
+extension MenuBarSegment {
+    /// The windows the Studio editor offers for a provider other than
+    /// Claude, in order: the windows its descriptor seeds (Codex's session
+    /// and weekly, which come out as Codex's own kinds), then every other
+    /// window its store reports now (`reportedIDs`, the store's order), each
+    /// once. A window that meters one model or pool is offered only by a
+    /// provider that declares per-model limits, so Codex's add menu stays the
+    /// four segments 6.x listed.
+    static func offeredWindows(for descriptor: ProviderDescriptor, reportedIDs: [String]) -> [WindowRef] {
+        var windows: [WindowRef] = []
+        let perModel = descriptor.supports(.perModel)
+        for ref in descriptor.seeds.windows where !windows.contains(ref) {
+            windows.append(ref)
+        }
+        for id in reportedIDs {
+            guard let ref = WindowRef.window(id), !windows.contains(ref) else { continue }
+            guard perModel || !Self.isScoped(id) else { continue }
+            windows.append(ref)
+        }
+        return windows
+    }
+
+    /// What the editor calls this segment: a fixed kind's own name, or, for
+    /// a generic one, the window it reads (its cadence, its model, its
+    /// length) and whether it is the pace. `snapshot` is that window as the
+    /// provider reports it now, when it does; it names a model's window and
+    /// the provider's first one.
+    func editorLabel(window snapshot: ProviderWindowSnapshot?) -> String {
+        guard kind.isGeneric else { return kind.localizedLabel }
+        let pacing = kind == .providerPacing
+        if let cadence = Self.nameableCadence(window, snapshot: snapshot) {
+            let key = "menuBarSegment.window.\(cadence.rawValue)" + (pacing ? ".pacing" : "")
+            return NSLocalizedString(key, comment: "")
+        }
+        let name = Self.windowName(window, snapshot: snapshot)
+        guard pacing else { return name }
+        return String(format: NSLocalizedString("menuBarSegment.window.named.pacing", comment: ""), name)
+    }
+
+    /// The cadence a reference is named by: its own, or, for the provider's
+    /// first window, the cadence that window turns out to have.
+    private static func nameableCadence(_ window: WindowRef?, snapshot: ProviderWindowSnapshot?) -> WindowCadence? {
+        switch window {
+        case .cadence(let cadence): return cadence
+        case nil:
+            guard let cadence = snapshot?.cadence, WindowRef.nameableCadences.contains(cadence) else { return nil }
+            return cadence
+        case .id: return nil
+        }
+    }
+
+    /// A window named by id: a model's or a pool's by that model or pool
+    /// (its title when the provider gives one) and its length, an
+    /// account-wide one by its length.
+    private static func windowName(_ window: WindowRef?, snapshot: ProviderWindowSnapshot?) -> String {
+        guard case .id(let id) = window else {
+            // The provider's first window, not reported yet.
+            return MenuBarSegmentKind.providerUsage.localizedLabel
+        }
+        let parsed = ProviderWindow(id: id, title: snapshot?.title, usedPercent: 0, resetsAt: nil, duration: 0)
+        let length = snapshot.map { MenuBarRenderer.durationShortLabel($0.windowDuration) } ?? ""
+        guard !parsed.isAccountWide else {
+            return length.isEmpty ? NSLocalizedString("window.unknown", comment: "") : length
+        }
+        let name = snapshot?.title ?? parsed.modelID ?? parsed.additionalName ?? id
+        return length.isEmpty ? name : "\(name) (\(length))"
+    }
+
+    private static func isScoped(_ id: String) -> Bool {
+        id.hasPrefix(ProviderWindow.modelPrefix) || id.hasPrefix(ProviderWindow.additionalPrefix)
+    }
+}

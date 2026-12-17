@@ -180,7 +180,7 @@ struct CodexCompositionTests {
             codexSession: Self.window, hasConfig: false, hasError: true
         )
         data.hasNumbers = false
-        data.codexHasNoNumbers = true
+        data.providerData[.codex]?.hasNoNumbers = true
         #expect(MenuBarRenderer.renderUncached(data).isTemplate)
     }
 
@@ -189,13 +189,13 @@ struct CodexCompositionTests {
         let pacing = [MenuBarSegment(kind: .codexSessionPacing, style: .dotDelta)]
         let live = renderData(segments: pacing, codexSession: Self.window)
         var old = live
-        old.codexShowsLastNumbers = true
+        old.providerData[.codex]?.showsLastNumbers = true
         #expect(MenuBarRenderer.renderUncached(old).size.width < MenuBarRenderer.renderUncached(live).size.width)
 
         let claude = [MenuBarSegment(kind: .session, style: .labelValue)]
         let claudeLive = renderData(segments: claude)
         var claudeNextToOldCodex = claudeLive
-        claudeNextToOldCodex.codexShowsLastNumbers = true
+        claudeNextToOldCodex.providerData[.codex, default: .init()].showsLastNumbers = true
         #expect(MenuBarRenderer.renderUncached(claudeLive).tiffRepresentation
                 == MenuBarRenderer.renderUncached(claudeNextToOldCodex).tiffRepresentation)
     }
@@ -209,7 +209,7 @@ struct CodexCompositionTests {
         hasConfig: Bool = true,
         hasError: Bool = false
     ) -> MenuBarRenderer.RenderData {
-        MenuBarRenderer.RenderData(
+        var data = MenuBarRenderer.RenderData(
             composition: MenuBarComposition(segments: segments),
             fiveHourPct: 10, sevenDayPct: 5, sonnetPct: 0,
             weeklyPacingDelta: 0, weeklyPacingZone: .onTrack, hasWeeklyPacing: false,
@@ -226,9 +226,10 @@ struct CodexCompositionTests {
             outageActive: false, outageHealth: .healthy, nextPollSeconds: nil,
             extraCreditsPct: 0, hasExtraCredits: false, extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: codexSession, codexWeekly: codexWeekly,
             visibleProviders: [.claude, .codex]
         )
+        data.providerData[.codex] = .codex(session: codexSession, weekly: codexWeekly)
+        return data
     }
 }
 

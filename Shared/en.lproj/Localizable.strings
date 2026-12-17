@@ -879,6 +879,15 @@
 "popoverElement.providerPacing" = "Pacing";
 "menuBarSegment.providerUsage" = "Usage";
 "menuBarSegment.providerPacing" = "Pacing";
+"menuBarSegment.window.session" = "Session";
+"menuBarSegment.window.daily" = "Daily";
+"menuBarSegment.window.weekly" = "Weekly";
+"menuBarSegment.window.monthly" = "Monthly";
+"menuBarSegment.window.session.pacing" = "Session pacing";
+"menuBarSegment.window.daily.pacing" = "Daily pacing";
+"menuBarSegment.window.weekly.pacing" = "Weekly pacing";
+"menuBarSegment.window.monthly.pacing" = "Monthly pacing";
+"menuBarSegment.window.named.pacing" = "%@ pacing";
 "popoverElement.sessionPacing" = "Session pacing";
 "popoverElement.weeklyPacing" = "Weekly pacing";
 "popoverElement.fablePacing" = "Fable pacing";

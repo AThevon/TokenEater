@@ -161,13 +161,15 @@ private struct StudioPopoverThumbnail: View {
 /// through the shared `RenderData.live` path, on a simulated dark menu bar.
 private struct StudioMenuBarThumbnail: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The thumbnail draws every running account's numbers.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// And every other provider's.
+    @StateObject private var providerStores = MenuBarProvidersObserver()
 
     var body: some View {
         let data = MenuBarRenderer.RenderData.live(
@@ -175,7 +177,7 @@ private struct StudioMenuBarThumbnail: View {
             theme: themeStore,
             settings: settingsStore,
             vendor: vendorStatusStore,
-            codex: codexStore,
+            providers: providersStore,
             accounts: accountsStore
         )
         // Same RenderData as the real status item -> `render(_:)` is the
@@ -198,6 +200,7 @@ private struct StudioMenuBarThumbnail: View {
         }
         .environment(\.colorScheme, .dark)
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 }
 

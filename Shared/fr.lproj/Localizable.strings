@@ -879,6 +879,15 @@
 "popoverElement.providerPacing" = "Rythme";
 "menuBarSegment.providerUsage" = "Utilisation";
 "menuBarSegment.providerPacing" = "Rythme";
+"menuBarSegment.window.session" = "Session";
+"menuBarSegment.window.daily" = "Quotidien";
+"menuBarSegment.window.weekly" = "Hebdo";
+"menuBarSegment.window.monthly" = "Mensuel";
+"menuBarSegment.window.session.pacing" = "Rythme session";
+"menuBarSegment.window.daily.pacing" = "Rythme quotidien";
+"menuBarSegment.window.weekly.pacing" = "Rythme hebdo";
+"menuBarSegment.window.monthly.pacing" = "Rythme mensuel";
+"menuBarSegment.window.named.pacing" = "Rythme %@";
 "popoverElement.sessionPacing" = "Rythme session";
 "popoverElement.weeklyPacing" = "Rythme hebdo";
 "popoverElement.fablePacing" = "Rythme Fable";

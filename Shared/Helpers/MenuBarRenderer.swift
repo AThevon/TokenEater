@@ -71,12 +71,13 @@ enum MenuBarRenderer {
         /// Whether that uncapped amount is above zero: neutral at zero, the
         /// warning gauge colour once spent. Ignored while a limit is set.
         let extraCreditsUncappedHasSpend: Bool
-        /// Nested rather than flattened into ten more fields: `RenderData` is
-        /// the Equatable key of the render cache, and a nested Equatable value
-        /// keeps that comparison honest without widening the struct further.
-        /// nil means the plan has no such window, which is normal on Codex.
-        let codexSession: CodexSegmentData?
-        let codexWeekly: CodexSegmentData?
+        /// The numbers of every provider but Claude, keyed by provider. One
+        /// entry per provider the user tracks and has switched on; a provider
+        /// missing here draws nothing, its segments step aside and the bar
+        /// recompacts. Nested rather than flattened: `RenderData` is the
+        /// Equatable key of the render cache, and a nested Equatable value
+        /// keeps that comparison honest however many providers there are.
+        var providerData: [ProviderID: ProviderRenderData] = [:]
         /// Providers the user tracks, intersected with the current display
         /// mode. A segment whose provider is absent from this set draws
         /// nothing and the bar recompacts.
@@ -112,10 +113,6 @@ enum MenuBarRenderer {
         /// pace and no countdown, which describe a now they do not. False
         /// through the calm wait over fresh numbers.
         var showsLastNumbers: Bool = false
-        /// `hasNumbers` and `showsLastNumbers` for Codex, which reads its own
-        /// store whatever account a Claude segment names.
-        var codexHasNoNumbers: Bool = false
-        var codexShowsLastNumbers: Bool = false
         /// Whether the account's plan has the 5-hour window
         /// (`UsageStore.hasSessionWindow`). Without it, a session segment
         /// draws the week instead or steps aside (`SessionWindowFallback`).
@@ -138,19 +135,41 @@ enum MenuBarRenderer {
         let colorHex: String
     }
 
-    /// One thing the bar draws, in order: an account marker or a segment. The
-    /// plan is computed apart from the drawing so the rule "one marker per
-    /// run of an account's segments" can be checked without pixels.
+    /// One thing the bar draws, in order: an account marker, a provider's
+    /// mark or a segment. The plan is computed apart from the drawing so the
+    /// rule "one marker per run of an account's segments" can be checked
+    /// without pixels.
     enum PlannedVisual: Equatable {
         case marker(String)
-        /// Codex's mark, ahead of a run of Codex segments when the bar also
-        /// shows Claude: "5h 62%" and "5h 38%" read the same otherwise.
-        case codexMark
+        /// A provider's mark (its descriptor's glyph), ahead of a run of that
+        /// provider's segments once the bar shows two providers or more:
+        /// "5h 62%" and "5h 38%" read the same otherwise. Never Claude, whose
+        /// runs are told apart by account markers.
+        case providerMark(ProviderID)
         case segment(UUID)
+
+        /// Codex's mark, the one 6.x drew, under the name the frozen tests
+        /// of #330 still spell.
+        static var codexMark: PlannedVisual { .providerMark(.codex) }
     }
 
-    /// One Codex window, in the shape the renderer needs.
-    struct CodexSegmentData: Equatable {
+    /// What one provider other than Claude gives the bar.
+    struct ProviderRenderData: Equatable {
+        /// The windows the layout's segments name, keyed by the reference a
+        /// segment carries (`MetricRef.window`, nil for the provider's first
+        /// window). A window the provider does not report is absent, and the
+        /// segments naming it draw nothing.
+        var windows: [WindowRef?: WindowSegmentData] = [:]
+        /// The provider failed before it ever answered: its segments keep
+        /// their place and read "--" (`UsageStore.hasNoNumbers`' rule).
+        var hasNoNumbers: Bool = false
+        /// Its numbers are the old ones of a login that stopped answering:
+        /// secondary colour, no pace (`UsageStore.lastNumbersDate`' rule).
+        var showsLastNumbers: Bool = false
+    }
+
+    /// One provider window, in the shape the renderer needs.
+    struct WindowSegmentData: Equatable {
         let pct: Int
         let resetDate: Date?
         let windowDuration: TimeInterval
@@ -159,7 +178,17 @@ enum MenuBarRenderer {
         /// placeholder in that case and never reads the zone.
         let pacingZone: PacingZone
         let pacingDelta: Int
+        /// The label a usage segment draws before its value. Nil names the
+        /// window by its length ("5h", "7d", "30d"), which is what every
+        /// account-wide window gets; a window that meters one model or pool
+        /// carries that model's name instead, so it never reads as the
+        /// account's own window of the same length.
+        var label: String? = nil
     }
+
+    /// The name Codex's window data had before every provider shared it,
+    /// kept for the frozen tests of #330.
+    typealias CodexSegmentData = WindowSegmentData
 
     private static var cachedImage: NSImage?
     private static var cachedData: RenderData?
@@ -196,10 +225,12 @@ enum MenuBarRenderer {
     private static func hasUsableMetrics(_ data: RenderData) -> Bool {
         if !data.accountMarkers.isEmpty { return true }
         if claudeHasMetrics(data) { return true }
-        // Codex answers for itself too: a Claude that failed, or was never
-        // set up, must not take Codex's numbers off the bar with it.
-        return !data.codexHasNoNumbers && data.composition.visibleSegments.contains {
-            $0.kind.provider == .codex && isSegmentAvailable($0.kind, data: data)
+        // Every other provider answers for itself too: a Claude that failed,
+        // or was never set up, must not take Codex's numbers off the bar.
+        return data.composition.visibleSegments.contains { segment in
+            guard let provider = segment.provider, provider != .claude,
+                  let numbers = data.providerData[provider], !numbers.hasNoNumbers else { return false }
+            return isSegmentAvailable(segment, data: data)
         }
     }
 
@@ -482,23 +513,23 @@ enum MenuBarRenderer {
             case pill(text: String, tint: NSColor)
             /// An account's mark: its ring, then its initial on a monochrome bar.
             case marker(dot: NSColor, diameter: CGFloat, ring: CGFloat, name: NSAttributedString?)
-            /// Codex's rosette, stroked in the period labels' colour.
-            case codexMark(color: NSColor, size: CGFloat)
+            /// A provider's glyph, stroked in the period labels' colour.
+            case providerMark(glyph: ProviderGlyphShape?, color: NSColor, size: CGFloat)
         }
 
         /// A mark that belongs to the segment after it: clicking it selects
         /// that segment, and it sits closer to it than segments sit apart.
         var isMarker: Bool {
             switch content {
-            case .marker, .codexMark: return true
+            case .marker, .providerMark: return true
             default: return false
             }
         }
     }
 
     /// One drawable segment with the numbers it reads and the account whose
-    /// run it belongs to (nil for Codex and the neutral kinds, which break a
-    /// run).
+    /// run it belongs to (nil for the other providers and the neutral kinds,
+    /// which break a run).
     private struct PlannedSegment {
         let segment: MenuBarSegment
         let source: RenderData
@@ -508,20 +539,23 @@ enum MenuBarRenderer {
     /// The visible segments that will draw, in order, each with its source.
     private static func plannedSegments(_ data: RenderData) -> [PlannedSegment] {
         // With one account this is only reached without Claude's numbers when
-        // Codex keeps the bar up, and the same rule then applies.
+        // another provider keeps the bar up, and the same rule then applies.
         let claudeMayBeMissing = !data.accountMarkers.isEmpty || !claudeHasMetrics(data)
         return drawnSegments(data).compactMap { segment in
             guard var source = source(for: segment, data: data),
-                  isSegmentAvailable(segment.kind, data: source) else { return nil }
-            let account = segment.kind.provider == .claude ? accountKey(for: segment, data: data) : nil
+                  isSegmentAvailable(segment, data: source) else { return nil }
+            let account = segment.provider == .claude ? accountKey(for: segment, data: data) : nil
             // With several accounts, one with no snapshot yet (or no login)
             // shows "--" in its run rather than a 0% or the bare logo.
             if claudeMayBeMissing, account != nil, !source.hasNumbers {
                 source.showsPlaceholderValues = true
             }
-            if segment.kind.provider == .codex {
-                source.showsPlaceholderValues = data.codexHasNoNumbers
-                source.showsLastNumbers = data.codexShowsLastNumbers
+            // Another provider reads its own store whatever account a
+            // Claude segment names, and says for itself what its numbers are.
+            if let provider = segment.provider, provider != .claude {
+                let numbers = data.providerData[provider]
+                source.showsPlaceholderValues = numbers?.hasNoNumbers ?? false
+                source.showsLastNumbers = numbers?.showsLastNumbers ?? false
             }
             return PlannedSegment(segment: segment, source: source, account: account)
         }
@@ -553,24 +587,26 @@ enum MenuBarRenderer {
 
     /// What the bar draws, in order: a marker before each run of consecutive
     /// Claude segments of one account (the main account included) once the
-    /// bar shows two accounts (or one in Claude mode), and every drawable
-    /// segment. A Codex or neutral segment ends a run, so an account split
-    /// around one is marked twice. With a single account there is no marker,
-    /// and the plan is the segments alone.
+    /// bar shows two accounts (or one in Claude mode), a provider's mark
+    /// before each run of consecutive segments of a provider other than
+    /// Claude once the bar shows two providers or more, and every drawable
+    /// segment. Any other segment ends a run, so an account or a provider
+    /// split around one is marked twice. With a single account and a single
+    /// provider there is no mark, and the plan is the segments alone.
     static func layoutPlan(_ data: RenderData) -> [PlannedVisual] {
         var plan: [PlannedVisual] = []
         var run: String?
         let planned = plannedSegments(data)
         let shownAccounts = Set(planned.compactMap(\.account))
         let marks = data.marksLoneAccount || shownAccounts.count >= 2
-        let showsClaude = planned.contains { $0.segment.kind.provider == .claude }
-        var inCodexRun = false
+        let marksProviders = Set(planned.compactMap(\.segment.provider)).count >= 2
+        var providerRun: ProviderID?
         for planned in planned {
-            let isCodex = planned.segment.kind.provider == .codex
-            if isCodex, showsClaude, !inCodexRun {
-                plan.append(.codexMark)
+            let provider = planned.segment.provider.flatMap { $0 == .claude ? nil : $0 }
+            if let provider, marksProviders, provider != providerRun {
+                plan.append(.providerMark(provider))
             }
-            inCodexRun = isCodex
+            providerRun = provider
             if marks, let account = planned.account, account != run, data.accountMarkers[account] != nil {
                 plan.append(.marker(account))
             }
@@ -600,9 +636,9 @@ enum MenuBarRenderer {
                 runStarts.insert(visuals.count)
                 guard data.showsAccountRings else { continue }
                 visuals.append(markerVisual(marker, initial: initials[account], data: data))
-            case .codexMark:
+            case .providerMark(let provider):
                 runStarts.insert(visuals.count)
-                visuals.append(codexMarkVisual(data))
+                visuals.append(providerMarkVisual(provider, data: data))
             case .segment(let id):
                 guard let planned = segments[id],
                       let visual = visual(for: planned.segment, data: planned.source) else { continue }
@@ -663,14 +699,15 @@ enum MenuBarRenderer {
         return AccountNameRules.monochromeInitials(marked)
     }
 
-    /// The full names of the accounts the bar marks, one per ring and in
-    /// the bar's order (an account split around a Codex segment is named
-    /// twice, as it is ringed twice), or nil when it marks none (a single
-    /// account).
     /// The status item's tooltip: the outage line first while Claude is
-    /// degraded or down, then the names of the accounts the bar marks.
+    /// degraded or down, then the names of the accounts the bar marks, then
+    /// the names of the providers it marks when they need saying.
     static func toolTip(_ data: RenderData, now: Date = Date(), locale: Locale = .current) -> String? {
-        let lines = [outageToolTip(data, now: now, locale: locale), accountsToolTip(data)].compactMap { $0 }
+        let lines = [
+            outageToolTip(data, now: now, locale: locale),
+            accountsToolTip(data),
+            providersToolTip(data),
+        ].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
@@ -693,6 +730,10 @@ enum MenuBarRenderer {
         return state + " · " + String(format: String(localized: "menubar.outage.nextCheck", defaultValue: "Next check at %@"), time)
     }
 
+    /// The full names of the accounts the bar marks, one per ring and in
+    /// the bar's order (an account split around another provider's segment
+    /// is named twice, as it is ringed twice), or nil when it marks none (a
+    /// single account).
     static func accountsToolTip(_ data: RenderData) -> String? {
         var names: [String] = []
         for visual in layoutPlan(data) {
@@ -701,6 +742,22 @@ enum MenuBarRenderer {
             names.append(marker.label)
         }
         return names.isEmpty ? nil : names.joined(separator: " · ")
+    }
+
+    /// The names of the providers whose marks the bar draws, each once and in
+    /// the bar's order, or nil while it marks a single provider or none. Next
+    /// to Claude alone, a provider's glyph says whose numbers follow and the
+    /// bar stays as 6.x drew it; from two marked providers on, two glyphs can
+    /// look alike (a provider added at run time may share one), and hovering
+    /// the bar names them.
+    static func providersToolTip(_ data: RenderData) -> String? {
+        var names: [ProviderID] = []
+        for visual in layoutPlan(data) {
+            guard case .providerMark(let provider) = visual, !names.contains(provider) else { continue }
+            names.append(provider)
+        }
+        guard names.count >= 2 else { return nil }
+        return names.map(\.displayName).joined(separator: " · ")
     }
 
     /// The account a Claude segment reads: the one it names, or the bar's
@@ -713,7 +770,7 @@ enum MenuBarRenderer {
     /// that resolves to it, the bar's own otherwise. Nil when that account is
     /// not running, so the segment is skipped and the bar recompacts.
     static func source(for segment: MenuBarSegment, data: RenderData) -> RenderData? {
-        guard segment.kind.provider == .claude else { return data }
+        guard segment.provider == .claude else { return data }
         let account = accountKey(for: segment, data: data)
         guard account != AccountID.main.rawValue else { return data }
         return data.accountData[account]
@@ -741,19 +798,42 @@ enum MenuBarRenderer {
         ))
     }
 
-    private static let codexMarkSize: CGFloat = 12
+    private static let providerMarkSize: CGFloat = 12
 
-    private static func codexMarkVisual(_ data: RenderData) -> SegmentVisual {
+    /// The glyph the provider's descriptor declares, drawn as the glyph views
+    /// draw it (`ProviderGlyph`): Codex's rosette is the mark 6.x drew, to
+    /// the pixel. An id no descriptor knows gets a plain ring, a mark that
+    /// belongs to nobody rather than another provider's.
+    private static func providerMarkVisual(_ provider: ProviderID, data: RenderData) -> SegmentVisual {
         let color = data.menuBarMonochrome ? NSColor.labelColor : periodLabelColor(hex: data.sessionPeriodColorHex)
-        return SegmentVisual(id: UUID(), content: .codexMark(color: color, size: codexMarkSize))
+        return SegmentVisual(id: UUID(), content: .providerMark(
+            glyph: ProviderRegistry.descriptor(for: provider)?.glyph,
+            color: color,
+            size: providerMarkSize
+        ))
+    }
+
+    /// The window a segment of a provider other than Claude reads, or nil
+    /// when that provider is off, does not report the window, or the segment
+    /// is Claude's or neutral.
+    static func windowData(for segment: MenuBarSegment, data: RenderData) -> WindowSegmentData? {
+        guard let ref = segment.metricRef, ref.provider != .claude else { return nil }
+        return data.providerData[ref.provider]?.windows[ref.window]
     }
 
     /// Presence / data gating, matching the pre-5.10 renderer: metrics the
     /// account lacks, or session/pacing segments with no data yet, draw nothing
     /// and the row recompacts (falling back to the logo if all are filtered).
-    private static func isSegmentAvailable(_ kind: MenuBarSegmentKind, data: RenderData) -> Bool {
-        if let provider = kind.provider, !data.visibleProviders.contains(provider) { return false }
-        switch kind {
+    static func isSegmentAvailable(_ segment: MenuBarSegment, data: RenderData) -> Bool {
+        if let provider = segment.provider, !data.visibleProviders.contains(provider) { return false }
+        // Every other provider, Codex's own kinds included: present when its
+        // store reports the window the segment names (or holds its "--"
+        // placeholder), so the same rule draws Codex's session and a monthly
+        // or per-model window of any provider added later.
+        if let provider = segment.provider, provider != .claude {
+            return windowData(for: segment, data: data) != nil
+        }
+        switch segment.kind {
         case .sonnet: return data.hasSonnet
         case .fable: return data.hasFable
         case .extraCredits: return data.hasExtraCredits
@@ -767,23 +847,19 @@ enum MenuBarRenderer {
         case .session: return data.hasSessionWindow
         case .sessionReset, .sessionPacing: return data.hasSessionWindow && data.hasFiveHourBucket
         case .fablePacing: return data.hasFable
-        case .codexSession, .codexSessionPacing: return data.codexSession != nil
-        case .codexWeekly, .codexWeeklyPacing: return data.codexWeekly != nil
-        // A provider and window named on the segment: `RenderData` carries
-        // no generic provider data yet, so it draws nothing rather than 0%.
-        case .providerUsage, .providerPacing: return false
         default: return true // weeklyPacing + non-gated kinds: present with config
         }
     }
 
     private static func visual(for segment: MenuBarSegment, data: RenderData) -> SegmentVisual? {
         let style = segment.effectiveStyle
+        let window = windowData(for: segment, data: data)
         let content: SegmentVisual.Content?
         switch segment.kind.family {
         case .usage:
-            content = usageContent(kind: segment.kind, style: style, data: data)
+            content = usageContent(kind: segment.kind, window: window, style: style, data: data)
         case .pacing:
-            content = pacingContent(kind: segment.kind, style: style, shape: segment.options.pacingShape, data: data)
+            content = pacingContent(kind: segment.kind, window: window, style: style, shape: segment.options.pacingShape, data: data)
         case .status:
             switch segment.kind {
             case .sessionReset: content = resetContent(style: style, format: segment.options.resetFormat, data: data)
@@ -797,9 +873,11 @@ enum MenuBarRenderer {
 
     // MARK: - Per-family content
 
-    private static func usageContent(kind: MenuBarSegmentKind, style: MenuBarSegmentStyle, data: RenderData) -> SegmentVisual.Content {
-        let value = usageValue(kind, data: data)
-        let label = usageLabel(kind, data: data)
+    /// `window` is the provider window a segment of a provider other than
+    /// Claude reads; nil for Claude's kinds, which read the named fields.
+    private static func usageContent(kind: MenuBarSegmentKind, window: WindowSegmentData?, style: MenuBarSegmentStyle, data: RenderData) -> SegmentVisual.Content {
+        let value = usageValue(kind, window: window, data: data)
+        let label = usageLabel(kind, window: window, data: data)
         // Extra Credits with no monthly limit: the amount spent stands where
         // the always-0 percentage would, in every style. With no limit there
         // is no threshold to measure against, so the colour follows the money
@@ -807,7 +885,7 @@ enum MenuBarRenderer {
         // once something is spent. Everything else, the capped pool included,
         // draws its percentage through the same path.
         if data.showsPlaceholderValues {
-            return placeholderContent(kind: kind, style: style, data: data)
+            return placeholderContent(label: label, style: style, data: data)
         }
         let spend = kind == .extraCredits ? data.extraCreditsUncappedSpend : nil
         // Old numbers of a login that no longer answers: drawn in the
@@ -821,7 +899,12 @@ enum MenuBarRenderer {
                 themeColors: data.themeColors,
                 thresholds: data.thresholds
             )
-            : colorForPct(value, resetDate: usageResetDate(kind, data: data), windowDuration: usageWindow(kind, data: data), data: data)
+            : colorForPct(
+                value,
+                resetDate: usageResetDate(kind, window: window, data: data),
+                windowDuration: usageWindow(kind, window: window),
+                data: data
+            )
         let valueText = spend ?? "\(value)%"
 
         switch style {
@@ -855,8 +938,7 @@ enum MenuBarRenderer {
 
     /// A usage segment with no number yet: its label as usual and "--" in
     /// a muted colour, so it never passes for a real 0%.
-    private static func placeholderContent(kind: MenuBarSegmentKind, style: MenuBarSegmentStyle, data: RenderData) -> SegmentVisual.Content {
-        let label = usageLabel(kind, data: data)
+    private static func placeholderContent(label: String, style: MenuBarSegmentStyle, data: RenderData) -> SegmentVisual.Content {
         let muted = NSColor.tertiaryLabelColor
         switch style {
         case .labelValue:
@@ -886,7 +968,7 @@ enum MenuBarRenderer {
         }
     }
 
-    private static func pacingContent(kind: MenuBarSegmentKind, style: MenuBarSegmentStyle, shape: PacingShape, data: RenderData) -> SegmentVisual.Content {
+    private static func pacingContent(kind: MenuBarSegmentKind, window: WindowSegmentData?, style: MenuBarSegmentStyle, shape: PacingShape, data: RenderData) -> SegmentVisual.Content {
         // A pacing segment reaches here whenever its bucket is present
         // (isSegmentAvailable). `hasWindow` is whether there's an active window to
         // compute a pace against; when false the segment draws a muted "-"
@@ -894,18 +976,15 @@ enum MenuBarRenderer {
         let hasWindow: Bool
         let zone: PacingZone
         let delta: Int
-        switch kind {
-        case .codexSessionPacing:
-            hasWindow = data.codexSession?.hasPacing ?? false
-            zone = data.codexSession?.pacingZone ?? .onTrack
-            delta = data.codexSession?.pacingDelta ?? 0
-        case .codexWeeklyPacing:
-            hasWindow = data.codexWeekly?.hasPacing ?? false
-            zone = data.codexWeekly?.pacingZone ?? .onTrack
-            delta = data.codexWeekly?.pacingDelta ?? 0
-        case .sessionPacing: hasWindow = data.hasSessionPacing; zone = data.sessionPacingZone; delta = data.sessionPacingDelta
-        case .fablePacing:   hasWindow = data.hasFablePacing;   zone = data.fablePacingZone;   delta = data.fablePacingDelta
-        default:             hasWindow = data.hasWeeklyPacing;  zone = data.weeklyPacingZone;  delta = data.weeklyPacingDelta
+        if let window {
+            // Another provider's window carries its own pace.
+            hasWindow = window.hasPacing; zone = window.pacingZone; delta = window.pacingDelta
+        } else {
+            switch kind {
+            case .sessionPacing: hasWindow = data.hasSessionPacing; zone = data.sessionPacingZone; delta = data.sessionPacingDelta
+            case .fablePacing:   hasWindow = data.hasFablePacing;   zone = data.fablePacingZone;   delta = data.fablePacingDelta
+            default:             hasWindow = data.hasWeeklyPacing;  zone = data.weeklyPacingZone;  delta = data.weeklyPacingDelta
+            }
         }
         // A pace measures frozen numbers against a clock that kept running:
         // old numbers of a login that no longer answers get the idle "-".
@@ -994,35 +1073,32 @@ enum MenuBarRenderer {
 
     // MARK: - Metric value lookups
 
-    private static func usageValue(_ kind: MenuBarSegmentKind, data: RenderData) -> Int {
+    private static func usageValue(_ kind: MenuBarSegmentKind, window: WindowSegmentData?, data: RenderData) -> Int {
+        if let window { return window.pct }
         switch kind {
         case .session: return data.fiveHourPct
         case .weekly: return data.sevenDayPct
         case .sonnet: return data.sonnetPct
         case .fable: return data.fablePct
         case .extraCredits: return data.extraCreditsPct
-        case .codexSession: return data.codexSession?.pct ?? 0
-        case .codexWeekly: return data.codexWeekly?.pct ?? 0
         default: return 0
         }
     }
 
-    private static func usageLabel(_ kind: MenuBarSegmentKind, data: RenderData) -> String {
+    private static func usageLabel(_ kind: MenuBarSegmentKind, window: WindowSegmentData?, data: RenderData) -> String {
+        // "CX" / "CXW" named the provider, not the window, so the menu bar
+        // went from "5h 68%" to "CX 41%" for two windows of the same length.
+        // The label describes the window; it is derived from the duration the
+        // payload declares rather than assumed, so a plan with a window this
+        // app has never seen still gets an honest label instead of a
+        // hardcoded one. A window that meters one model says which.
+        if let window { return window.label ?? durationShortLabel(window.windowDuration) }
         switch kind {
         case .session: return MetricID.fiveHour.shortLabel
         case .weekly: return MetricID.sevenDay.shortLabel
         case .sonnet: return MetricID.sonnet.shortLabel
         case .fable: return MetricID.fable.shortLabel
         case .extraCredits: return MetricID.extraCredits.shortLabel
-        // "CX" / "CXW" named the provider, not the window, so the menu bar
-        // went from "5h 68%" to "CX 41%" for two windows of the same length.
-        // The label describes the window; it is derived from the duration the
-        // payload declares rather than assumed, so a Codex plan with a window
-        // this app has never seen still gets an honest label instead of a
-        // hardcoded one.
-        case .codexSession, .codexWeekly:
-            return durationShortLabel(usageWindow(kind, data: data))
-
         default: return ""
         }
     }
@@ -1037,26 +1113,24 @@ enum MenuBarRenderer {
         return "\(Int((seconds / 86_400).rounded()))d"
     }
 
-    private static func usageResetDate(_ kind: MenuBarSegmentKind, data: RenderData) -> Date? {
+    private static func usageResetDate(_ kind: MenuBarSegmentKind, window: WindowSegmentData?, data: RenderData) -> Date? {
+        if let window { return window.resetDate }
         switch kind {
         case .session: return data.fiveHourResetDate
         case .weekly: return data.sevenDayResetDate
         case .sonnet: return data.sonnetResetDate
         case .fable: return data.fableResetDate
-        case .codexSession: return data.codexSession?.resetDate
-        case .codexWeekly: return data.codexWeekly?.resetDate
         default: return nil  // extraCredits: no reset window -> static threshold
         }
     }
 
-    private static func usageWindow(_ kind: MenuBarSegmentKind, data: RenderData) -> TimeInterval {
+    private static func usageWindow(_ kind: MenuBarSegmentKind, window: WindowSegmentData?) -> TimeInterval {
+        // Server-declared, not assumed: a provider can carry a window length
+        // this app has never seen, and Smart Color only needs the number.
+        if let window { return window.windowDuration }
         switch kind {
         case .session: return 5 * 3600
         case .weekly, .sonnet, .fable: return 7 * 86_400
-        // Server-declared, not assumed: a Codex plan can carry a window length
-        // this app has never seen, and Smart Color only needs the number.
-        case .codexSession: return data.codexSession?.windowDuration ?? 0
-        case .codexWeekly: return data.codexWeekly?.windowDuration ?? 0
         default: return 0  // extraCredits: windowless
         }
     }
@@ -1096,7 +1170,7 @@ enum MenuBarRenderer {
         case .marker(_, let diameter, _, let name):
             guard let name else { return diameter }
             return diameter + initialGap + ceil(name.size().width)
-        case .codexMark(_, let size):
+        case .providerMark(_, _, let size):
             return size
         }
     }
@@ -1132,10 +1206,22 @@ enum MenuBarRenderer {
                 let ts = name.size()
                 name.draw(at: NSPoint(x: x + diameter + initialGap, y: (imageHeight - ts.height) / 2))
             }
-        case .codexMark(let color, let size):
+        case .providerMark(let glyph, let color, let size):
             let rect = CGRect(x: x, y: (imageHeight - size) / 2, width: size, height: size)
-            let path = NSBezierPath(cgPath: RosetteGlyph().path(in: rect).cgPath)
-            path.lineWidth = max(1.1, size * 1.9 / 24)
+            let path: NSBezierPath
+            switch glyph {
+            case .rosette:
+                path = NSBezierPath(cgPath: RosetteGlyph().path(in: rect).cgPath)
+                path.lineWidth = max(1.1, size * 1.9 / 24)
+            case .asterisk:
+                path = NSBezierPath(cgPath: AsteriskGlyph().path(in: rect).cgPath)
+                path.lineWidth = max(1.0, size * 2.1 / 24)
+                path.lineCapStyle = .round
+            case nil:
+                let inset = size * 2.4 / 24
+                path = NSBezierPath(ovalIn: rect.insetBy(dx: inset, dy: inset))
+                path.lineWidth = max(1.0, size * 2.0 / 24)
+            }
             color.setStroke()
             path.stroke()
         }
@@ -1175,5 +1261,95 @@ enum MenuBarRenderer {
         }
         img.isTemplate = true
         return img
+    }
+}
+
+// MARK: - Provider data
+
+extension MenuBarRenderer.WindowSegmentData {
+    /// The longest label a window that meters one model or pool draws: a
+    /// model's name can be long, and the bar sits next to the notch.
+    static let maxLabelLength = 12
+
+    /// A resolved window, as a segment draws it.
+    init(_ snapshot: ProviderWindowSnapshot) {
+        self.init(
+            pct: snapshot.pct,
+            resetDate: snapshot.resetDate,
+            windowDuration: snapshot.windowDuration,
+            hasPacing: snapshot.pacing != nil,
+            pacingZone: snapshot.pacing?.zone ?? .onTrack,
+            pacingDelta: Int(snapshot.pacing?.delta ?? 0),
+            label: Self.scopedLabel(id: snapshot.id, title: snapshot.title)
+        )
+    }
+
+    /// What a segment draws for a window its provider has not answered for
+    /// yet: "--" under the window's usual label. A cadence gets its usual
+    /// length (Codex's session and weekly keep the "5h" and "7d" 6.x drew),
+    /// a model's window its model's name.
+    static func placeholder(for ref: WindowRef?) -> MenuBarRenderer.WindowSegmentData {
+        var duration: TimeInterval = 0
+        var label: String?
+        switch ref {
+        case .cadence(let cadence): duration = nominalDuration(of: cadence)
+        case .id(let id): label = scopedLabel(id: id, title: nil)
+        case nil: break
+        }
+        return MenuBarRenderer.WindowSegmentData(
+            pct: 0, resetDate: nil, windowDuration: duration,
+            hasPacing: false, pacingZone: .onTrack, pacingDelta: 0,
+            label: label
+        )
+    }
+
+    /// The label of a window that meters one model or pool: its title, else
+    /// the model's or pool's id, shortened. Nil for an account-wide window,
+    /// which is named by its length.
+    static func scopedLabel(id: String, title: String?) -> String? {
+        let window = ProviderWindow(id: id, title: title, usedPercent: 0, resetsAt: nil, duration: 0)
+        guard !window.isAccountWide else { return nil }
+        let name = (title?.isEmpty == false ? title : nil) ?? window.modelID ?? window.additionalName ?? id
+        guard name.count > maxLabelLength else { return name }
+        return String(name.prefix(maxLabelLength - 1)) + "…"
+    }
+
+    /// The usual length of a cadence, for a label drawn before any window
+    /// of it arrived.
+    private static func nominalDuration(of cadence: WindowCadence) -> TimeInterval {
+        switch cadence {
+        case .session: return 5 * 3600
+        case .daily: return 86_400
+        case .weekly: return 7 * 86_400
+        case .monthly: return 30 * 86_400
+        case .other: return 0
+        }
+    }
+}
+
+extension MenuBarRenderer.ProviderRenderData {
+    /// What `store` gives the bar for the windows `composition` names, or
+    /// nil while the provider is switched off (its segments step aside).
+    /// Only the windows the layout names are resolved, so the render cache
+    /// does not change when a window nobody shows does.
+    @MainActor
+    static func live(store: ProviderUsageStore, composition: MenuBarComposition) -> MenuBarRenderer.ProviderRenderData? {
+        guard store.isEnabled else { return nil }
+        let id = store.descriptor.id
+        var data = MenuBarRenderer.ProviderRenderData(
+            hasNoNumbers: store.hasNoNumbers,
+            showsLastNumbers: store.lastNumbersDate != nil
+        )
+        for segment in composition.segments {
+            guard let ref = segment.metricRef, ref.provider == id, data.windows[ref.window] == nil else { continue }
+            if let snapshot = store.snapshot(for: ref.window) {
+                data.windows[ref.window] = MenuBarRenderer.WindowSegmentData(snapshot)
+            } else if store.hasNoNumbers {
+                // Failed before it ever answered: the segment keeps its place
+                // and reads "--".
+                data.windows[ref.window] = .placeholder(for: ref.window)
+            }
+        }
+        return data
     }
 }
