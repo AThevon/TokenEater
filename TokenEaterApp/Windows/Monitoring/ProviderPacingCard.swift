@@ -1,6 +1,9 @@
 import SwiftUI
 
-struct CodexPacingCard: View {
+/// A pacing card of any provider but Claude: one window's pace, as a delta,
+/// a zone and a track. Claude's own cards carry the workweek hatch and the
+/// cooldown estimate, which only Claude's weekly pace has.
+struct ProviderPacingCard: View {
     @EnvironmentObject private var themeStore: ThemeStore
 
     let pacing: PacingResult
@@ -112,7 +115,7 @@ struct DashboardCardLabel: View {
 }
 
 /// A dashboard pacing card's track: the fill so far and a white tick where
-/// the pace should be. Shared by the Claude and Codex cards.
+/// the pace should be. Shared by Claude's cards and the other providers'.
 struct DashboardPacingTrack: View {
     let actual: Double
     let expected: Double

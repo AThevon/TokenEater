@@ -11,7 +11,7 @@ import Foundation
 extension ProviderPayload {
 
     /// The payload Codex's usage response amounts to. Footer facts are worded
-    /// exactly as `CodexFooterPills` words them today (the plan badge is
+    /// exactly as Codex's footer pills always worded them (the plan badge is
     /// `planLabel`, not a fact). Spend control and the reached type are left
     /// out because no screen shows them yet.
     init(codex usage: CodexUsageResponse, locale: Locale = .current) {
@@ -63,7 +63,7 @@ extension ProviderPayload {
         }
     }
 
-    /// Same facts, same order, same words and same tints as `CodexFooterPills`.
+    /// Same facts, same order, same words and same tints as Codex's footer pills always had (`ProviderFooterPills` draws them).
     private static func footerFacts(codex usage: CodexUsageResponse, locale: Locale) -> [FooterFact] {
         var facts: [FooterFact] = []
         if let resets = usage.resetCreditsAvailable {

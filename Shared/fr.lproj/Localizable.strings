@@ -855,9 +855,21 @@
 "popoverTemplate.complete" = "Complet";
 "settings.providers.claude.connecting" = "Connexion en cours";
 "codex.status.notInstalled.claude" = "Aucun identifiant trouvé";
-"monitoring.codex.invitation" = "Une connexion Codex est disponible sur ce Mac. Suivre sa consommation à côté de Claude ?";
-"monitoring.codex.invitation.enable" = "Suivre Codex";
+"monitoring.provider.invitation" = "Une connexion %@ est disponible sur ce Mac. Suivre sa consommation à côté de Claude ?";
+"monitoring.provider.invitation.enable" = "Suivre %@";
 "monitoring.codex.invitation.dismiss" = "Ignorer";
+"dashboard.window.daily" = "Quotidien";
+"dashboard.window.monthly" = "Mensuel";
+"dashboard.pacing.daily" = "Rythme quotidien";
+"dashboard.pacing.monthly" = "Rythme mensuel";
+"provider.notice.expired" = "Ta connexion %1$@ a expiré. Lance %2$@ pour te reconnecter.";
+"provider.notice.expired.noCommand" = "Ta connexion %@ a expiré. Reconnecte-toi pour continuer à la suivre.";
+"provider.notice.notInstalled" = "%1$@ n'est pas encore installé sur ce Mac. Installe-le, puis lance %2$@ pour te connecter.";
+"provider.notice.notInstalled.noCommand" = "%@ n'est pas encore installé sur ce Mac.";
+"provider.notice.noLogin" = "Aucune connexion %1$@ trouvée. Lance %2$@ pour te connecter.";
+"provider.notice.noLogin.noCommand" = "Aucune connexion %@ trouvée. Connecte-toi pour commencer à la suivre.";
+"provider.notice.untrackable" = "Cette connexion %@ n'a aucune limite d'usage à suivre.";
+"provider.notice.rateLimited" = "%@ limite temporairement les requêtes. Nouvelle tentative automatique.";
 "providerMode.all" = "Tout";
 
 /* Provider names (ProviderRegistry). Product names, the same in every language. */
