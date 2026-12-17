@@ -51,61 +51,13 @@ struct MainAppView: View {
 
     private var mainContent: some View {
         VStack(spacing: DS.Spacing.sm) {
-            HStack(alignment: .center) {
-                TopPillsNav(selection: $selectedSpace)
-                    .padding(.leading, DS.Spacing.xs)
-
-                Spacer()
-
-                // App-level chrome, deliberately not inside a page. The mode
-                // scopes every surface at once, so putting it in the
-                // Monitoring header made it compete with that page's own
-                // filters and implied a page-level scope it does not have.
-                // One control, in the window bar, driving everything.
-                //
-                // Shown only where something on screen answers to it. Studio
-                // has its own scope control, and two controls that look alike
-                // and do different jobs (one reads, one edits) is the
-                // confusion rather than the fix. Settings has none: no page in
-                // there is scoped by the mode, so the control sat above four
-                // screens it changed nothing on, which reads as a broken
-                // control rather than as a global one (#267).
-                if displayedSpace == .monitoring || displayedSpace == .history {
-                    ProviderModeSwitcher(size: .regular)
-                        .padding(.trailing, DS.Spacing.xs)
-                }
-
-                Button {
-                    NSApplication.shared.terminate(nil)
-                } label: {
-                    Image(systemName: "power")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(powerHovering ? DS.Palette.semanticError : DS.Palette.textTertiary)
-                        .frame(width: 28, height: 28)
-                        .background(
-                            Circle()
-                                .fill(powerHovering
-                                      ? DS.Palette.semanticError.opacity(0.18)
-                                      : DS.Palette.glassFill)
-                                .overlay(
-                                    Circle().stroke(
-                                        powerHovering
-                                            ? DS.Palette.semanticError.opacity(0.55)
-                                            : DS.Palette.glassBorderLo,
-                                        lineWidth: 1
-                                    )
-                                )
-                        )
-                        .shadow(color: powerHovering ? DS.Palette.semanticError.opacity(0.55) : .clear,
-                                radius: powerHovering ? 8 : 0)
-                        .scaleEffect(powerHovering && !reduceMotion ? 1.05 : 1.0)
-                }
-                .buttonStyle(.plain)
-                .help(String(localized: "menubar.quit"))
-                .padding(.trailing, DS.Spacing.xs)
-                .onHover { hovering in
-                    withAnimation(DS.Motion.springSnap) { powerHovering = hovering }
-                }
+            // The window goes down to 600 points. The bar gives up the words it
+            // can do without, the mode's first since its marks say the same
+            // thing, rather than sliding its ends out of the window.
+            ViewThatFits(in: .horizontal) {
+                topBar(navLabels: true, switcher: .regular)
+                topBar(navLabels: true, switcher: .dots)
+                topBar(navLabels: false, switcher: .dots)
             }
             .padding(.top, DS.Spacing.xs)
 
@@ -212,6 +164,66 @@ struct MainAppView: View {
             // Reaching the Studio by any road retires the discovery bubble.
             if newSpace == .studio && !settingsStore.hasSeenStudioIntro {
                 settingsStore.hasSeenStudioIntro = true
+            }
+        }
+    }
+
+    private func topBar(navLabels: Bool, switcher: ProviderModeSwitcher.Size) -> some View {
+        HStack(alignment: .center) {
+            TopPillsNav(selection: $selectedSpace, showsLabels: navLabels)
+                .padding(.leading, DS.Spacing.xs)
+
+            Spacer(minLength: DS.Spacing.sm)
+
+            // App-level chrome, deliberately not inside a page. The mode
+            // scopes every surface at once, so putting it in the
+            // Monitoring header made it compete with that page's own
+            // filters and implied a page-level scope it does not have.
+            // One control, in the window bar, driving everything.
+            //
+            // Shown only where something on screen answers to it. Studio
+            // has its own scope control, and two controls that look alike
+            // and do different jobs (one reads, one edits) is the
+            // confusion rather than the fix. Settings has none: no page in
+            // there is scoped by the mode, so the control sat above four
+            // screens it changed nothing on, which reads as a broken
+            // control rather than as a global one (#267).
+            if displayedSpace == .monitoring || displayedSpace == .history {
+                ProviderModeSwitcher(size: switcher)
+                    .fixedSize()
+                    .padding(.trailing, DS.Spacing.xs)
+            }
+
+            Button {
+                NSApplication.shared.terminate(nil)
+            } label: {
+                Image(systemName: "power")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(powerHovering ? DS.Palette.semanticError : DS.Palette.textTertiary)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        Circle()
+                            .fill(powerHovering
+                                  ? DS.Palette.semanticError.opacity(0.18)
+                                  : DS.Palette.glassFill)
+                            .overlay(
+                                Circle().stroke(
+                                    powerHovering
+                                        ? DS.Palette.semanticError.opacity(0.55)
+                                        : DS.Palette.glassBorderLo,
+                                    lineWidth: 1
+                                )
+                            )
+                    )
+                    .shadow(color: powerHovering ? DS.Palette.semanticError.opacity(0.55) : .clear,
+                            radius: powerHovering ? 8 : 0)
+                    .scaleEffect(powerHovering && !reduceMotion ? 1.05 : 1.0)
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "menubar.quit"))
+            .padding(.trailing, DS.Spacing.xs)
+            .onHover { hovering in
+                withAnimation(DS.Motion.springSnap) { powerHovering = hovering }
             }
         }
     }

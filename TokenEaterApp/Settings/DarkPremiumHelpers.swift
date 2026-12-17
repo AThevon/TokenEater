@@ -58,6 +58,8 @@ func darkButton(_ titleKey: LocalizedStringResource, action: @escaping () -> Voi
     Button(action: action) {
         Text(titleKey)
             .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(.white.opacity(0.7))
             .padding(.horizontal, 20)
             .padding(.vertical, 10)

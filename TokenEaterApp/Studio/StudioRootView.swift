@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Studio space -> the customization atelier. A strip of three live
+/// Studio space -> the customization atelier. A strip of live
 /// mini-preview cards (`StudioSurfaceSwitcher`) switches between the
 /// customizable surfaces; the matching editor fills the stage below. The
 /// whole space sits on its own aurora ambient (`StudioBackground`) so it
