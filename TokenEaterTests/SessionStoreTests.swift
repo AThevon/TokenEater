@@ -234,4 +234,73 @@ struct SessionStoreTests {
         #expect(store.overlaySessions.isEmpty)
         #expect(store.hiddenSessionIds == ["a"])
     }
+
+    // MARK: - Keeping the Mac awake (#262)
+
+    private func makeAwakeStore() -> (SessionStore, MockSessionMonitorService, MockSleepPreventionService) {
+        let mock = MockSessionMonitorService()
+        let sleep = MockSleepPreventionService()
+        let store = SessionStore(monitorService: mock, sleepPrevention: sleep)
+        store.startMonitoring()
+        return (store, mock, sleep)
+    }
+
+    /// `isDead` only looks at sessions with no process; these have one.
+    private func liveSession(_ state: SessionState, lastUpdate: Date = Date()) -> ClaudeSession {
+        var session = makeSampleSession(state: state, lastUpdate: lastUpdate)
+        session.processPid = 42
+        return session
+    }
+
+    @Test("off by default: a working session does not keep the Mac awake")
+    func keepAwakeIsOptIn() async throws {
+        let (store, mock, sleep) = makeAwakeStore()
+        mock.emit([liveSession(.thinking)])
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(store.workingSessions().count == 1)
+        #expect(!sleep.preventsSleep)
+    }
+
+    @Test("awake while a session works, asleep again once it is done or waits for the user")
+    func keepAwakeFollowsTheSessions() async throws {
+        let (store, mock, sleep) = makeAwakeStore()
+        store.keepsMacAwake = true
+        #expect(!sleep.preventsSleep)
+
+        for busy in [SessionState.thinking, .toolExec, .subagent, .compacting] {
+            mock.emit([liveSession(.idle), liveSession(busy)])
+            try await Task.sleep(nanoseconds: 50_000_000)
+            #expect(sleep.preventsSleep, "\(busy)")
+        }
+        mock.emit([liveSession(.idle), liveSession(.waiting)])
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(!sleep.preventsSleep)
+        // One assertion for the whole busy stretch, not one per scan.
+        #expect(sleep.changes == [true, false])
+    }
+
+    @Test("a busy session that has written nothing for an hour no longer counts")
+    func silentSessionLetsTheMacSleep() {
+        let store = SessionStore(monitorService: MockSessionMonitorService(), sleepPrevention: MockSleepPreventionService())
+        let now = Date()
+        store.sessions = [liveSession(.toolExec, lastUpdate: now.addingTimeInterval(-59 * 60))]
+        #expect(store.workingSessions(now: now).count == 1)
+        store.sessions = [liveSession(.toolExec, lastUpdate: now.addingTimeInterval(-61 * 60))]
+        #expect(store.workingSessions(now: now).isEmpty)
+    }
+
+    @Test("switching it off, or stopping the scan, lets the Mac sleep at once")
+    func keepAwakeReleases() async throws {
+        let (store, mock, sleep) = makeAwakeStore()
+        store.keepsMacAwake = true
+        mock.emit([liveSession(.thinking)])
+        try await Task.sleep(nanoseconds: 100_000_000)
+        store.keepsMacAwake = false
+        #expect(!sleep.preventsSleep)
+
+        store.keepsMacAwake = true
+        #expect(sleep.preventsSleep)
+        store.stopMonitoring()
+        #expect(!sleep.preventsSleep)
+    }
 }

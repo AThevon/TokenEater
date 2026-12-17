@@ -10,7 +10,7 @@ struct OverlaySettingsStoreTests {
         "overlayEnabled", "overlayDockEffect", "overlayScale", "overlayLeftSide",
         "overlayTriggerZone", "watchersDetailedMode", "watcherStyle",
         "watcherDisplayMode", "watcherScanInterval", "watcherVisibility",
-        "watcherAnimationsEnabled",
+        "watcherAnimationsEnabled", "watchersKeepAwake",
     ]
     private func clean() { overlayKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
 
@@ -29,6 +29,14 @@ struct OverlaySettingsStoreTests {
         #expect(store.watcherScanInterval == .twoSeconds)
         #expect(store.watcherVisibility == .thirtyMinutes)
         #expect(store.watcherAnimationsEnabled == true)
+        #expect(store.watchersKeepAwake == false)
+    }
+
+    @Test("keeping the Mac awake is remembered")
+    func keepAwakePersists() {
+        clean(); defer { clean() }
+        OverlaySettingsStore().watchersKeepAwake = true
+        #expect(OverlaySettingsStore().watchersKeepAwake)
     }
 
     @Test("changing overlayEnabled persists to UserDefaults")
