@@ -48,10 +48,9 @@ enum MonitoringColumns {
     /// so the sections stack whatever the layout asks for.
     static let minimumSideBySideWidth: CGFloat = 340
 
-    /// The narrowest page that still puts two sections abreast. The view
-    /// gives the two-per-row candidate this minimum inside `ViewThatFits`,
-    /// so a narrower page falls back to one per row in every layout, with
-    /// no measured width stored.
+    /// The narrowest page that still puts two sections abreast. A narrower
+    /// page falls back to one per row in every layout; the view stores only
+    /// which side of this width it is on.
     static func twoAbreastMinimumWidth(spacing: CGFloat) -> CGFloat {
         minimumSideBySideWidth * 2 + spacing
     }
