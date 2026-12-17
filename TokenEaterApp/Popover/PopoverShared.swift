@@ -509,12 +509,17 @@ struct PopoverOpenButton: View {
 
 struct PopoverQuitButton: View {
     var body: some View {
-        Button(String(localized: "menubar.quit")) {
+        Button {
             NSApplication.shared.terminate(nil)
+        } label: {
+            Text(String(localized: "menubar.quit"))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(.white.opacity(0.4))
     }
 }
 

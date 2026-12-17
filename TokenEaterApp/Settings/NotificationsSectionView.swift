@@ -67,7 +67,8 @@ struct NotificationsSectionView: View {
                 )
                 Spacer()
                 ClickChip(
-                    label: String(localized: "settings.notifications.master"),
+                    label: String(localized: settingsStore.notificationsEnabled
+                                  ? "settings.notifications.master" : "settings.notifications.master.off"),
                     icon: settingsStore.notificationsEnabled ? "checkmark" : "bell.slash",
                     isActive: settingsStore.notificationsEnabled,
                     accent: .blue,
@@ -148,7 +149,7 @@ struct NotificationsSectionView: View {
                                 .foregroundStyle(master(provider).wrappedValue
                                                  ? DS.Palette.textSecondary : DS.Palette.textTertiary)
                         }
-                        bareToggle(master(provider))
+                        bareToggle(master(provider), label: provider.displayName)
                     }
                     .frame(width: columnWidth)
                 }
@@ -232,7 +233,7 @@ struct NotificationsSectionView: View {
                 }
                 Spacer(minLength: 8)
                 ForEach(providers) { provider in
-                    cell(for: provider, binding: bindings[provider], planless: planless.contains(provider))
+                    cell(for: provider, binding: bindings[provider], planless: planless.contains(provider), label: label)
                         .frame(width: showsColumns ? columnWidth : nil)
                 }
             }
@@ -240,9 +241,9 @@ struct NotificationsSectionView: View {
     }
 
     @ViewBuilder
-    private func cell(for provider: MetricProvider, binding: Binding<Bool>?, planless: Bool = false) -> some View {
+    private func cell(for provider: MetricProvider, binding: Binding<Bool>?, planless: Bool = false, label: String) -> some View {
         if let binding {
-            bareToggle(binding)
+            bareToggle(binding, label: label + ", " + provider.displayName)
                 .disabled(!master(provider).wrappedValue)
                 .opacity(master(provider).wrappedValue ? 1 : 0.35)
         } else {
@@ -275,7 +276,7 @@ struct NotificationsSectionView: View {
             }
             Spacer(minLength: 8)
             if showsColumns { sharedMark }
-            bareToggle(binding)
+            bareToggle(binding, label: label)
                 .frame(width: showsColumns ? columnWidth : nil)
         }
     }
@@ -292,8 +293,8 @@ struct NotificationsSectionView: View {
             .help(String(localized: "settings.notifications.shared.hint"))
     }
 
-    private func bareToggle(_ binding: Binding<Bool>) -> some View {
-        Toggle("", isOn: binding)
+    private func bareToggle(_ binding: Binding<Bool>, label: String) -> some View {
+        Toggle(label, isOn: binding)
             .toggleStyle(.switch)
             .controlSize(.mini)
             .labelsHidden()
@@ -590,7 +591,7 @@ private struct AccountNotificationToggle: View {
     @State private var isOn = true
 
     var body: some View {
-        Toggle("", isOn: $isOn)
+        Toggle(record.name, isOn: $isOn)
             .toggleStyle(.switch)
             .controlSize(.mini)
             .labelsHidden()

@@ -95,17 +95,17 @@ struct SessionTraitView: View {
     private var stateLabel: String {
         if isDetailed {
             switch session.state {
-            case .idle: return "idle"
-            case .thinking: return "thinking…"
-            case .toolExec: return "executing"
-            case .waiting: return "waiting…"
-            case .subagent: return "subagent"
-            case .compacting: return "compacting"
+            case .idle: return String(localized: "watcher.state.idle")
+            case .thinking: return String(localized: "watcher.state.thinking")
+            case .toolExec: return String(localized: "watcher.state.executing")
+            case .waiting: return String(localized: "watcher.state.waiting")
+            case .subagent: return String(localized: "watcher.state.subagent")
+            case .compacting: return String(localized: "watcher.state.compacting")
             }
         } else {
             switch session.state {
-            case .idle, .waiting: return "idle"
-            case .thinking, .toolExec, .subagent, .compacting: return "working…"
+            case .idle, .waiting: return String(localized: "watcher.state.idle")
+            case .thinking, .toolExec, .subagent, .compacting: return String(localized: "watcher.state.working")
             }
         }
     }

@@ -58,6 +58,7 @@ struct WatchersCard: View {
         .toggleStyle(SwitchToggleStyle(tint: DS.Palette.brandPrimary))
         .controlSize(.mini)
         .labelsHidden()
+        .accessibilityLabel(Text("sidebar.agentWatchers"))
     }
 
     private var statusText: LocalizedStringResource {

@@ -92,7 +92,7 @@
 "pacing.session.label" = "Session pacing";
 "pacing.weekly.label" = "Weekly pacing";
 "pacing.fable.label" = "Fable pacing";
-"pacing.cooldown" = "back to 0%% in %@";
+"pacing.cooldown" = "back on pace in %@";
 "settings.metrics.pinned" = "Pinned metrics";
 "settings.metrics.pinned.footer" = "Choose which metrics appear in the menu bar.";
 "settings.pacing.display" = "Pacing display";
@@ -142,7 +142,7 @@
 "guide.widget.detail" = "Right-click desktop > **Edit Widgets** > **TokenEater**";
 
 /* Errors - API */
-"error.notoken" = "No OAuth token found. Install Claude Code and click Connect.";
+"error.notoken" = "No Claude Code login found. Open TokenEater to connect it.";
 "error.tokenexpired" = "OAuth token expired - relaunch Claude Code to refresh it";
 "error.invalidurl" = "Invalid URL";
 "error.invalidresponse" = "Invalid server response";
@@ -1273,3 +1273,25 @@
 "accounts.mainFolder.note" = "Changing it reads the new folder's login once, then clears the numbers of the previous one.";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
+
+"settings.notifications.master.off" = "Notifications off";
+"update.failed.title" = "Update failed";
+"update.retry" = "Try again";
+"update.dismiss" = "Dismiss";
+"dashboard.flip.hint" = "Click to see the other side";
+"editor.show" = "Show";
+"editor.hide" = "Hide";
+"editor.remove" = "Remove";
+"metric.back.loading" = "Loading...";
+"metric.back.total" = "TOTAL";
+"metric.back.peak" = "PEAK";
+"metric.back.resets" = "RESETS";
+"metric.back.rolling.hours" = "%dh rolling";
+"metric.back.rolling.days" = "%dd rolling";
+"watcher.state.idle" = "idle";
+"watcher.state.thinking" = "thinking…";
+"watcher.state.executing" = "executing";
+"watcher.state.waiting" = "waiting…";
+"watcher.state.subagent" = "subagent";
+"watcher.state.compacting" = "compacting";
+"watcher.state.working" = "working…";

@@ -224,6 +224,14 @@ struct UpdateModalView: View {
         var blocks: [MarkdownBlock] = []
         for rawLine in source.components(separatedBy: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
+            // The release body ends with GitHub's generated list of pull
+            // requests and contributors: what is new for the user is above.
+            if line.hasPrefix("#"), line.lowercased().contains("what's changed") { break }
+            // A rule is a separator, not text.
+            if line == "---" || line == "***" {
+                blocks.append(.blank)
+                continue
+            }
             if line.isEmpty {
                 blocks.append(.blank)
             } else if line.hasPrefix("### ") {
@@ -469,7 +477,7 @@ struct UpdateModalView: View {
             }
 
             VStack(spacing: 8) {
-                Text("Install failed")
+                Text(String(localized: "update.failed.title"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
 
@@ -481,10 +489,15 @@ struct UpdateModalView: View {
                     .lineLimit(5)
             }
 
-            Button("Dismiss") {
-                updateStore.dismissUpdateModal()
+            VStack(spacing: 12) {
+                shimmerButton(String(localized: "update.retry")) {
+                    updateStore.retryAfterError()
+                }
+                Button(String(localized: "update.dismiss")) {
+                    updateStore.dismissUpdateModal()
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .font(.system(size: 12))
             .foregroundStyle(.white.opacity(0.35))
         }

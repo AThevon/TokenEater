@@ -796,11 +796,15 @@ private struct MenuBarSegmentRow: View {
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: segment.isHidden ? "editor.show" : "editor.hide"))
+                .accessibilityLabel(Text(segment.isHidden ? "editor.show" : "editor.hide"))
                 Button(action: onDelete) {
                     Image(systemName: "trash").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4)).frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "editor.remove"))
+                .accessibilityLabel(Text("editor.remove"))
             }
 
             HStack(spacing: 8) {
