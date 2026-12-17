@@ -95,7 +95,11 @@ final class MockUsageSource: UsageSource, @unchecked Sendable {
         cached = nil
     }
 
-    var transcriptRoots: [URL] { [] }
+    var stubbedTranscriptRoots: [URL] = []
+    var stubbedTranscriptFormat: TranscriptFormat?
+
+    var transcriptRoots: [URL] { stubbedTranscriptRoots }
+    var transcriptFormat: TranscriptFormat? { stubbedTranscriptFormat }
 
     // MARK: - Builders
 

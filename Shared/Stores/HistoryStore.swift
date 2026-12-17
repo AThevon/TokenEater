@@ -76,20 +76,21 @@ final class HistoryStore: ObservableObject {
     /// (see `ProjectTotal`), so it only changes with the range, not the filter.
     @Published private(set) var projectTotals: [ProjectTotal] = []
 
+    /// Claude's fixed families, then each other provider's models found in
+    /// the range, grouped by provider (their raw values start with its id).
+    /// A provider's mode offers its own models only.
     var availableFamilies: [ModelFamily] {
-        let codex = activeFamilies.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        let others = activeFamilies.filter { $0.provider != .claude }.sorted { $0.rawValue < $1.rawValue }
         switch providerMode.provider {
-        case .claude: return ModelFamily.allCases
-        case .codex:  return codex
-        case nil:     return ModelFamily.allCases + codex
-        // History reads Claude and Codex transcripts only: another
-        // provider's mode has no family of its own to offer yet.
-        default:      return []
+        case nil:             return ModelFamily.allCases + others
+        case .claude:         return ModelFamily.allCases
+        case let provider?:   return others.filter { $0.provider == provider }
         }
     }
 
     var sortedModelKinds: [ModelKind] {
-        ModelKind.stackOrder + totalsByKind.keys.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        ModelKind.stackOrder
+            + totalsByKind.keys.filter { $0.provider != .claude }.sorted { $0.rawValue < $1.rawValue }
     }
 
     // MARK: - Wiring
@@ -251,9 +252,8 @@ final class HistoryStore: ObservableObject {
     /// mode; scaling them by the surviving share would invent numbers.
     nonisolated static func gate(_ buckets: [HistoryBucket], to mode: ProviderMode) -> [HistoryBucket] {
         guard let provider = mode.provider else { return buckets }
-        let wantsCodex = provider == .codex
         return buckets.compactMap { bucket in
-            let kept = bucket.tokensByModel.filter { $0.key.isCodex == wantsCodex }
+            let kept = bucket.tokensByModel.filter { $0.key.provider == provider }
             guard !kept.isEmpty else { return nil }
             var copy = bucket
             copy.tokensByModel = kept

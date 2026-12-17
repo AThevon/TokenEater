@@ -29,7 +29,7 @@ struct TokenFileMonitorTests {
         defer { try? FileManager.default.removeItem(at: home) }
         let auth = codex.appendingPathComponent("auth.json")
         try Data("initial".utf8).write(to: auth)
-        let monitor = TokenFileMonitor(debounceInterval: 0.1, homeDirectory: home, codexHomeURL: codex)
+        let monitor = TokenFileMonitor(debounceInterval: 0.1, homeDirectory: home, providerFiles: [.codex: [codex.appendingPathComponent("auth.json")]])
         let codexEvents = Events()
         let claudeEvents = Events()
         let subscription = monitor.codexAuthChanged.sink { codexEvents.record() }
@@ -52,7 +52,7 @@ struct TokenFileMonitorTests {
         let codex = home.appendingPathComponent("custom-codex-home")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
-        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, codexHomeURL: codex)
+        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, providerFiles: [.codex: [codex.appendingPathComponent("auth.json")]])
         let events = Events()
         let subscription = monitor.codexAuthChanged.sink { events.record() }
         defer { subscription.cancel(); monitor.stopMonitoring() }
@@ -71,7 +71,7 @@ struct TokenFileMonitorTests {
         let claude = home.appendingPathComponent(".claude")
         try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
-        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, codexHomeURL: home.appendingPathComponent(".codex"))
+        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, providerFiles: [.codex: [home.appendingPathComponent(".codex/auth.json")]])
         let claudeEvents = Events()
         let codexEvents = Events()
         let subscription = monitor.tokenChanged.sink { claudeEvents.record() }
@@ -102,7 +102,7 @@ struct TokenFileMonitorTests {
         try FileManager.default.createDirectory(at: custom, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
 
-        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, codexHomeURL: home.appendingPathComponent(".codex"))
+        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, providerFiles: [.codex: [home.appendingPathComponent(".codex/auth.json")]])
         let events = Events()
         let subscription = monitor.tokenChanged.sink { events.record() }
         defer { subscription.cancel(); monitor.stopMonitoring() }
@@ -130,7 +130,7 @@ struct TokenFileMonitorTests {
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: home) }
 
-        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, codexHomeURL: home.appendingPathComponent(".codex"))
+        let monitor = TokenFileMonitor(debounceInterval: 0.05, homeDirectory: home, providerFiles: [.codex: [home.appendingPathComponent(".codex/auth.json")]])
         let mainEvents = Events()
         let accountEvents = AccountEvents()
         let a = monitor.tokenChanged.sink { mainEvents.record() }

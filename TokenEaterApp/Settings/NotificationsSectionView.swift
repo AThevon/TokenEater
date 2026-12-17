@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Settings sub-section dedicated to notifications.
@@ -14,10 +15,14 @@ struct NotificationsSectionView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @EnvironmentObject private var usageStore: UsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
 
     /// Follows the added accounts' stores, so the Sonnet row appears as soon
     /// as any of them reports that limit.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// Follows the other providers' stores, so a provider's rows follow the
+    /// windows it reports.
+    @StateObject private var providerStores = ProviderStoresFollower()
 
     @State private var notifTestCooldown = false
 
@@ -52,7 +57,73 @@ struct NotificationsSectionView: View {
     /// every card so the columns line up down the whole page.
     private let columnWidth: CGFloat = 58
 
-    private var providers: [MetricProvider] { settingsStore.activeProviders }
+    /// One column per tracked provider that has alerts at all.
+    private var providers: [MetricProvider] {
+        settingsStore.activeProviders.filter {
+            ProviderRegistry.descriptor(for: $0)?.supports(.notifications) ?? false
+        }
+    }
+
+    // MARK: - Providers added after Codex
+
+    /// Claude and Codex keep their own switches (the properties of
+    /// `NotificationSettingsStore`, bound below); every other provider's are
+    /// `ProviderNotificationToggles` under its own keys, drawn by
+    /// `ProviderAlertSwitch`.
+    private func isGeneric(_ provider: MetricProvider) -> Bool {
+        provider != .claude && provider != .codex
+    }
+
+    /// A row's switch for the providers added after Codex: which of their
+    /// switches it writes, and whether the provider has the event at all.
+    private struct GenericSwitch {
+        let path: WritableKeyPath<ProviderNotificationToggles, Bool>
+        let applies: (ProviderID) -> Bool
+
+        static func always(_ path: WritableKeyPath<ProviderNotificationToggles, Bool>) -> GenericSwitch {
+            GenericSwitch(path: path, applies: { _ in true })
+        }
+    }
+
+    /// What a provider alerts on: the cadences of its account-wide windows
+    /// and whether it has per-model limits. Read off its last reading, or,
+    /// before it has one, off the windows its descriptor seeds its layouts
+    /// with, so the rows are there from the first launch.
+    private func alertShape(_ provider: ProviderID) -> (cadences: Set<WindowCadence>, models: Bool) {
+        guard let descriptor = ProviderRegistry.descriptor(for: provider) else { return ([], false) }
+        let perModel = descriptor.supports(.perModel)
+        if let windows = providersStore.store(for: provider)?.payload?.windows, !windows.isEmpty {
+            let cadences = Set(windows.filter(\.isAccountWide).map(\.cadence)).subtracting([.other])
+            return (cadences, perModel && windows.contains { $0.modelID != nil })
+        }
+        var cadences = Set<WindowCadence>()
+        var models = false
+        for ref in descriptor.seeds.windows {
+            switch ref {
+            case .cadence(let cadence): cadences.insert(cadence)
+            case .id(let id): if id.hasPrefix(ProviderWindow.modelPrefix) { models = perModel }
+            }
+        }
+        return (cadences.subtracting([.other]), models)
+    }
+
+    private func generic(_ cadence: WindowCadence, _ path: WritableKeyPath<ProviderNotificationToggles, Bool>) -> GenericSwitch {
+        GenericSwitch(path: path, applies: { alertShape($0).cadences.contains(cadence) })
+    }
+
+    /// Whether any generic provider on the page has an event of this cadence.
+    private func anyGenericHas(_ cadences: Set<WindowCadence>) -> Bool {
+        providers.contains { isGeneric($0) && !alertShape($0).cadences.isDisjoint(with: cadences) }
+    }
+
+    /// Whether any generic provider on the page has one of these reminders on.
+    private func anyGenericReminds(_ paths: [WritableKeyPath<ProviderNotificationToggles, Bool>]) -> Bool {
+        providers.contains { provider in
+            guard isGeneric(provider) else { return false }
+            let toggles = settingsStore.notification.toggles(for: provider)
+            return paths.contains { toggles[keyPath: $0] }
+        }
+    }
 
     /// One provider needs no columns: the rows have a single switch and the
     /// page reads exactly as it did before modes existed.
@@ -95,6 +166,10 @@ struct NotificationsSectionView: View {
         .padding(24)
         .task { await settingsStore.refreshNotificationStatus() }
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .onAppear { providerStores.track(providersStore.orderedStores) }
+        .onReceive(providersStore.$stores) { stores in
+            providerStores.track(ProviderRegistry.ids.compactMap { stores[$0] })
+        }
     }
 
     private func resetToDefaults() {
@@ -122,6 +197,7 @@ struct NotificationsSectionView: View {
         settingsStore.notification.codexResetReminderSession = false
         settingsStore.notification.codexResetReminderWeekly = false
         settingsStore.notification.codexTokenExpired = true
+        settingsStore.notification.resetOtherProviderToggles()
     }
 
     // MARK: - Provider columns
@@ -132,7 +208,10 @@ struct NotificationsSectionView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     cardLabel(String(localized: "settings.notifications.group.providers"))
-                    Text(String(localized: "settings.notifications.group.providers.hint"))
+                    // "The other" and "both" read wrong past two columns.
+                    Text(String(localized: providers.count > 2
+                                ? "settings.notifications.group.providers.hint.many"
+                                : "settings.notifications.group.providers.hint"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.4))
                         .fixedSize(horizontal: false, vertical: true)
@@ -142,14 +221,21 @@ struct NotificationsSectionView: View {
                     VStack(spacing: 6) {
                         HStack(spacing: 4) {
                             ProviderGlyph(provider: provider, size: 11)
-                                .foregroundStyle(master(provider).wrappedValue
+                                .foregroundStyle(isMasterOn(provider)
                                                  ? DS.Palette.textPrimary : DS.Palette.textTertiary)
                             Text(provider.displayName)
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(master(provider).wrappedValue
+                                .foregroundStyle(isMasterOn(provider)
                                                  ? DS.Palette.textSecondary : DS.Palette.textTertiary)
                         }
-                        bareToggle(master(provider), label: provider.displayName)
+                        if let binding = master(provider) {
+                            bareToggle(binding, label: provider.displayName)
+                        } else {
+                            ProviderAlertSwitch(
+                                notification: settingsStore.notification,
+                                provider: provider, path: \.enabled, label: provider.displayName
+                            )
+                        }
                     }
                     .frame(width: columnWidth)
                 }
@@ -157,14 +243,19 @@ struct NotificationsSectionView: View {
         }
     }
 
-    private func master(_ provider: MetricProvider) -> Binding<Bool> {
+    /// Claude's and Codex's sub-masters, bound to their own properties.
+    /// Nil for a provider added after them, whose switch is a
+    /// `ProviderAlertSwitch` on its own key.
+    private func master(_ provider: MetricProvider) -> Binding<Bool>? {
         switch provider {
         case .claude: return $settingsStore.notification.claudeEnabled
         case .codex:  return $settingsStore.notification.codexEnabled
-        // Only Claude and Codex have a notification sub-master; another
-        // provider's column shows a switch that stays off.
-        default:      return .constant(false)
+        default:      return nil
         }
+    }
+
+    private func isMasterOn(_ provider: MetricProvider) -> Bool {
+        master(provider)?.wrappedValue ?? settingsStore.notification.toggles(for: provider).enabled
     }
 
     // MARK: - Claude accounts
@@ -219,9 +310,14 @@ struct NotificationsSectionView: View {
         _ label: String,
         hint: String? = nil,
         planless: Set<MetricProvider> = [],
-        _ bindings: [MetricProvider: Binding<Bool>]
+        _ bindings: [MetricProvider: Binding<Bool>],
+        generic: GenericSwitch? = nil
     ) -> some View {
-        if providers.contains(where: { bindings[$0] != nil }) {
+        let genericCell: (MetricProvider) -> GenericSwitch? = { provider in
+            guard self.isGeneric(provider), let generic, generic.applies(provider) else { return nil }
+            return generic
+        }
+        if providers.contains(where: { bindings[$0] != nil || genericCell($0) != nil }) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(label)
@@ -236,7 +332,8 @@ struct NotificationsSectionView: View {
                 }
                 Spacer(minLength: 8)
                 ForEach(providers) { provider in
-                    cell(for: provider, binding: bindings[provider], planless: planless.contains(provider), label: label)
+                    cell(for: provider, binding: bindings[provider], generic: genericCell(provider),
+                         planless: planless.contains(provider), label: label)
                         .frame(width: showsColumns ? columnWidth : nil)
                 }
             }
@@ -244,11 +341,24 @@ struct NotificationsSectionView: View {
     }
 
     @ViewBuilder
-    private func cell(for provider: MetricProvider, binding: Binding<Bool>?, planless: Bool = false, label: String) -> some View {
+    private func cell(
+        for provider: MetricProvider,
+        binding: Binding<Bool>?,
+        generic: GenericSwitch? = nil,
+        planless: Bool = false,
+        label: String
+    ) -> some View {
         if let binding {
             bareToggle(binding, label: label + ", " + provider.displayName)
-                .disabled(!master(provider).wrappedValue)
-                .opacity(master(provider).wrappedValue ? 1 : 0.35)
+                .disabled(!isMasterOn(provider))
+                .opacity(isMasterOn(provider) ? 1 : 0.35)
+        } else if let generic {
+            ProviderAlertSwitch(
+                notification: settingsStore.notification,
+                provider: provider, path: generic.path, label: label + ", " + provider.displayName
+            )
+            .disabled(!isMasterOn(provider))
+            .opacity(isMasterOn(provider) ? 1 : 0.35)
         } else {
             Text(verbatim: "\u{2013}")
                 .font(.system(size: 12, weight: .medium))
@@ -418,11 +528,16 @@ struct NotificationsSectionView: View {
                          sessionBindings(
                             claude: $settingsStore.notification.trackFiveHour,
                             codex: $settingsStore.notification.codexTrackSession
-                         ))
+                         ),
+                         generic: generic(.session, \.trackSession))
+                eventRow(String(localized: "settings.notifications.row.daily"), [:],
+                         generic: generic(.daily, \.trackDaily))
                 eventRow(String(localized: "settings.notifications.row.weekly"), [
                     .claude: $settingsStore.notification.trackWeekly,
                     .codex: $settingsStore.notification.codexTrackWeekly,
-                ])
+                ], generic: generic(.weekly, \.trackWeekly))
+                eventRow(String(localized: "settings.notifications.row.monthly"), [:],
+                         generic: generic(.monthly, \.trackMonthly))
                 if anyAccountHasSonnet {
                     eventRow(String(localized: "settings.notifications.row.sonnet"), [
                         .claude: $settingsStore.notification.trackSonnet,
@@ -431,6 +546,9 @@ struct NotificationsSectionView: View {
                 eventRow(String(localized: "settings.notifications.row.fable"), [
                     .claude: $settingsStore.notification.trackFable,
                 ])
+                eventRow(String(localized: "settings.notifications.row.models"),
+                         hint: String(localized: "settings.notifications.row.models.hint"), [:],
+                         generic: GenericSwitch(path: \.trackModels, applies: { alertShape($0).models }))
                 Divider().padding(.vertical, 2)
                 // Two mechanisms, one meaning. Claude fires its recovery alert
                 // only once the window has genuinely rolled over, which is the
@@ -440,7 +558,7 @@ struct NotificationsSectionView: View {
                          hint: String(localized: "settings.notifications.row.recovery.hint"), [
                     .claude: $settingsStore.notification.sendRecovery,
                     .codex: $settingsStore.notification.codexWindowReset,
-                ])
+                ], generic: .always(\.windowReset))
             }
         }
     }
@@ -472,26 +590,36 @@ struct NotificationsSectionView: View {
                          sessionBindings(
                             claude: $settingsStore.notification.resetReminderSession,
                             codex: $settingsStore.notification.codexResetReminderSession
-                         ))
-                // Its picker goes with the row: with Codex off and no session
-                // window on any Claude account, neither is drawn.
-                if anyAccountHasSessionWindow || providers.contains(.codex) {
+                         ),
+                         generic: generic(.session, \.resetReminderSession))
+                // A daily reset is hours away too: it shares the session offset.
+                eventRow(String(localized: "settings.notifications.reset.daily"), [:],
+                         generic: generic(.daily, \.resetReminderDaily))
+                // Its picker goes with the rows: with Codex off, no session
+                // window on any Claude account and no other provider's short
+                // window, none is drawn.
+                if anyAccountHasSessionWindow || providers.contains(.codex) || anyGenericHas([.session, .daily]) {
                     reminderOffsetPicker(
                         selection: $settingsStore.notification.resetReminderSessionOffset,
                         options: [5, 10, 15, 30, 60],
                         enabled: (anyAccountHasSessionWindow && settingsStore.notification.resetReminderSession)
                             || settingsStore.notification.codexResetReminderSession
+                            || anyGenericReminds([\.resetReminderSession, \.resetReminderDaily])
                     )
                 }
                 eventRow(String(localized: "settings.notifications.reset.weekly"), [
                     .claude: $settingsStore.notification.resetReminderWeekly,
                     .codex: $settingsStore.notification.codexResetReminderWeekly,
-                ])
+                ], generic: generic(.weekly, \.resetReminderWeekly))
+                // A monthly reset shares the weekly offset.
+                eventRow(String(localized: "settings.notifications.reset.monthly"), [:],
+                         generic: generic(.monthly, \.resetReminderMonthly))
                 reminderOffsetPicker(
                     selection: $settingsStore.notification.resetReminderWeeklyOffset,
                     options: [30, 60, 120, 180, 360],
                     enabled: settingsStore.notification.resetReminderWeekly
                         || settingsStore.notification.codexResetReminderWeekly
+                        || anyGenericReminds([\.resetReminderWeekly, \.resetReminderMonthly])
                 )
             }
         }
@@ -550,7 +678,7 @@ struct NotificationsSectionView: View {
                 eventRow(String(localized: "settings.notifications.row.credentials"), [
                     .claude: $settingsStore.notification.tokenExpired,
                     .codex: $settingsStore.notification.codexTokenExpired,
-                ])
+                ], generic: .always(\.tokenExpired))
                 eventRow(String(localized: "settings.notifications.status.degraded"), [
                     .claude: $settingsStore.notification.vendorDegraded,
                 ])
@@ -610,5 +738,55 @@ private struct AccountNotificationToggle: View {
                 guard enabled != record.notificationsEnabled else { return }
                 accountsStore.update(record.id) { $0.notificationsEnabled = enabled }
             }
+    }
+}
+
+/// One switch of a provider added after Codex. It keeps a local copy of the
+/// stored value and writes it back through `NotificationSettingsStore`,
+/// rather than binding to the store, so no hand-rolled `Binding` is needed.
+private struct ProviderAlertSwitch: View {
+    @ObservedObject var notification: NotificationSettingsStore
+    let provider: ProviderID
+    let path: WritableKeyPath<ProviderNotificationToggles, Bool>
+    let label: String
+
+    @State private var isOn = true
+
+    private var stored: Bool { notification.toggles(for: provider)[keyPath: path] }
+
+    var body: some View {
+        Toggle(label, isOn: $isOn)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .onAppear { isOn = stored }
+            .onChange(of: notification.providerTogglesRevision) { _, _ in isOn = stored }
+            .onChange(of: isOn) { _, value in
+                guard value != stored else { return }
+                notification.setToggle(path, to: value, for: provider)
+            }
+    }
+}
+
+/// Lets the page follow the other providers' stores, which `ProvidersStore`
+/// does not relay, so a provider's rows appear as soon as it reports the
+/// windows they are about.
+@MainActor
+private final class ProviderStoresFollower: ObservableObject {
+    private var tracked: [ObjectIdentifier] = []
+    private var subscriptions: [AnyCancellable] = []
+
+    func track(_ stores: [ProviderUsageStore]) {
+        let ids = stores.map(ObjectIdentifier.init)
+        guard ids != tracked else { return }
+        tracked = ids
+        subscriptions = stores.map { store in
+            // The shape of a provider's windows, not every refresh.
+            store.$lastReading
+                .map { $0?.payload.windows.map(\.id) ?? [] }
+                .removeDuplicates()
+                .dropFirst()
+                .sink { [weak self] _ in self?.objectWillChange.send() }
+        }
     }
 }
