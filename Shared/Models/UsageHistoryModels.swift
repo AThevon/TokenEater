@@ -59,10 +59,35 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         .fable, .opus55, .opus5, .opus48, .opus47, .opus46, .sonnet55, .sonnet5, .sonnet, .haiku, .other,
     ]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    /// The provider whose model this is. Claude's kinds are bare names
+    /// (`opus55`); every other provider's are `<id>:<model>`, the way Codex's
+    /// have always been written (`codex:gpt-6`), so a bucket's models say
+    /// whose they are without a field of their own.
+    var provider: ProviderID { ModelKind.provider(ofRawValue: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
+
+    /// A model of a provider other than Claude, as its history parser records it.
+    static func model(_ model: String, of provider: ProviderID) -> Self {
+        Self(rawValue: provider.rawValue + ":" + model)
+    }
 
     static func codex(model: String) -> Self {
-        Self(rawValue: "codex:" + model)
+        .model(model, of: .codex)
+    }
+
+    /// The `<id>` of an `<id>:<model>` raw value, Claude for anything else
+    /// (a bare name, or a prefix that is not a provider id).
+    static func provider(ofRawValue rawValue: String) -> ProviderID {
+        guard let colon = rawValue.firstIndex(of: ":"),
+              let id = ProviderID(rawValue: String(rawValue[..<colon])) else { return .claude }
+        return id
+    }
+
+    /// The model name after the provider prefix (`gpt-6` of `codex:gpt-6`).
+    static func modelName(ofRawValue rawValue: String) -> String {
+        guard let colon = rawValue.firstIndex(of: ":") else { return rawValue }
+        return String(rawValue[rawValue.index(after: colon)...])
     }
 
     init(rawValue: String) { self.rawValue = rawValue }
@@ -131,7 +156,7 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .sonnet5:  return "Sonnet 5"
         case .sonnet:   return "Sonnet"
         case .haiku:    return "Haiku"
-        default:        return isCodex ? family.displayName : "Other"
+        default:        return provider != .claude ? family.displayName : "Other"
         }
     }
 
@@ -145,7 +170,9 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .opus55, .opus5, .opus48, .opus47, .opus46: return .opus
         case .sonnet55, .sonnet5, .sonnet:               return .sonnet
         case .haiku:                                     return .haiku
-        default:                                         return isCodex ? ModelFamily(rawValue: rawValue) : .other
+        // Another provider's models are each their own family: the chips
+        // name the model, the way Codex's always have.
+        default:                                         return provider != .claude ? ModelFamily(rawValue: rawValue) : .other
         }
     }
 
@@ -168,7 +195,11 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
     static let other = Self(rawValue: "other")
     static let allCases: [Self] = [.fable, .opus, .sonnet, .haiku, .other]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    /// Claude for the five families above, the prefix's provider for a model
+    /// of another one (see `ModelKind.provider`).
+    var provider: ProviderID { ModelKind.provider(ofRawValue: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
 
     init(rawValue: String) { self.rawValue = rawValue }
 
@@ -188,10 +219,11 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
         case .sonnet: return "Sonnet"
         case .haiku:  return "Haiku"
         default:
-            guard isCodex else { return "Other" }
-            let model = String(rawValue.dropFirst("codex:".count))
-            return model.isEmpty ? "Codex" : model.replacingOccurrences(of: "gpt-", with: "GPT-")
-
+            guard provider != .claude else { return "Other" }
+            let model = ModelKind.modelName(ofRawValue: rawValue)
+            guard !model.isEmpty else { return provider.displayName }
+            // OpenAI writes its models "gpt-6"; the product says "GPT-6".
+            return isCodex ? model.replacingOccurrences(of: "gpt-", with: "GPT-") : model
         }
     }
 }

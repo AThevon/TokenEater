@@ -7,7 +7,7 @@ final class MockNotificationStateStore: NotificationStateStore {
     var tokenAlertSentFlag = false
     var loginExpiredEpisode: Date?
     var utilizations: [String: Double] = [:]
-    var codexTokenExpiredAt: Date?
+    var tokenAlertFiredAts: [String: Date] = [:]
 
     func hasBaseline(forKey key: String) -> Bool {
         levels[key] != nil || pacings[key] != nil
@@ -24,6 +24,6 @@ final class MockNotificationStateStore: NotificationStateStore {
     func setLoginExpiredAlertedFor(_ expiresAt: Date) { loginExpiredEpisode = expiresAt }
     func lastUtilization(forKey key: String) -> Double? { utilizations[key] }
     func setLastUtilization(_ value: Double, forKey key: String) { utilizations[key] = value }
-    func codexTokenExpiredFiredAt() -> Date? { codexTokenExpiredAt }
-    func setCodexTokenExpiredFiredAt(_ date: Date) { codexTokenExpiredAt = date }
+    func tokenAlertFiredAt(forKey key: String) -> Date? { tokenAlertFiredAts[key] }
+    func setTokenAlertFiredAt(_ date: Date, forKey key: String) { tokenAlertFiredAts[key] = date }
 }

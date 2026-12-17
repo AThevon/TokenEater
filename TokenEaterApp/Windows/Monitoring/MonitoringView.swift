@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Stats space -> tile-based dashboard.
@@ -9,7 +10,7 @@ import SwiftUI
 /// gauge/pacing colors continue to flow from `ThemeStore` so user themes
 /// (default / neon / pastel / monochrome) stay in control of the data hue.
 struct MonitoringView: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var usageStore: UsageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
@@ -48,6 +49,10 @@ struct MonitoringView: View {
     /// only when the width crosses `MonitoringColumns.twoAbreastMinimumWidth`,
     /// so a resize changes it once, not on every frame.
     @State private var pageFitsTwoAbreast = true
+    /// Repaints the page when any provider's store changes: the page reads
+    /// their windows, plans and dates, and `ProvidersStore` does not relay
+    /// its children.
+    @StateObject private var providerStores = ProviderStoresFollower()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glowIntensity) private var glowIntensity
 
@@ -82,7 +87,7 @@ struct MonitoringView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.glanceCard)
                 }
-                CodexInvitationRow()
+                ProviderInvitationRows()
             }
             // The whole block changes shape on a mode switch, not just the
             // band it used to live on, so the animation moved up with it. One
@@ -91,7 +96,13 @@ struct MonitoringView: View {
             .animation(reduceMotion ? nil : DS.Motion.glide, value: columns)
             .padding(DS.Spacing.md)
         }
-        .onAppear { insightsStore.warmIfStale() }
+        .onAppear {
+            insightsStore.warmIfStale()
+            providerStores.track(providersStore.orderedStores)
+        }
+        .onChange(of: providersStore.orderedStores.map(\.descriptor.id)) { _, _ in
+            providerStores.track(providersStore.orderedStores)
+        }
         // Claude mode moving to another account hands this page that
         // account's insights; the view stays, so appear does not fire again.
         .onChange(of: ObjectIdentifier(insightsStore)) { _, _ in insightsStore.warmIfStale() }
@@ -209,10 +220,19 @@ struct MonitoringView: View {
 
     var showsClaude: Bool { visibleProviders.contains(.claude) }
 
-    var showsCodex: Bool { visibleProviders.contains(.codex) }
+    /// The plan of each provider on the page but Claude, in display order,
+    /// for the header's badges. A provider that names no plan has no badge.
+    private var providerPlans: [DashboardProviderPlan] {
+        visibleProviders.compactMap { provider in
+            guard provider != .claude,
+                  let plan = providersStore.store(for: provider)?.dashboardPlanLabel else { return nil }
+            return DashboardProviderPlan(provider: provider, plan: plan)
+        }
+    }
 
-    /// The page's sections: in All, every running Claude account and Codex
-    /// in the section order of Studio; in a provider mode, the one it shows.
+    /// The page's sections: in All, every running Claude account and every
+    /// other running provider in the section order of Studio; in a provider
+    /// mode, the one it shows.
     private var columns: [HomeSection] {
         MonitoringColumns.columns(
             mode: settingsStore.activeProviderMode,
@@ -339,16 +359,15 @@ struct MonitoringView: View {
             if let store = account.isMain ? usageStore : accountsStore.usageStore(for: account) {
                 ClaudeSectionRow(store: store, expanded: open, header: { columnHeader(section) }, onToggle: toggle)
             }
-        case .provider(.codex):
-            CodexSectionRow(expanded: open, header: { columnHeader(section) }, onToggle: toggle)
-        // No row exists for another provider yet.
-        case .provider:
-            EmptyView()
+        case .provider(let id):
+            if let store = providersStore.store(for: id) {
+                ProviderSectionRow(store: store, expanded: open, header: { columnHeader(section) }, onToggle: toggle)
+            }
         }
     }
 
     /// One section, top to bottom: its header, its notice, then its blocks.
-    /// The main account and Codex draw here as they always have; an added
+    /// The main account and every other provider draw here; an added
     /// account draws through an embedded copy of this view over its own
     /// `UsageStore`.
     private func sectionView(_ section: HomeSection, pacingAbreast: Bool, headed: Bool) -> some View {
@@ -395,14 +414,10 @@ struct MonitoringView: View {
                         .foregroundStyle(DS.Palette.textTertiary)
                 }
             }
-        case .provider(.codex):
-            DashboardColumnHeader(title: ProviderMode.codex.localizedLabel) {
-                ProviderGlyph(provider: .codex, size: 11)
-                    .foregroundStyle(DS.Palette.textTertiary)
-            }
         case .provider(let id):
             DashboardColumnHeader(title: ProviderMode.provider(id).localizedLabel) {
-                EmptyView()
+                ProviderGlyph(provider: id, size: 11)
+                    .foregroundStyle(DS.Palette.textTertiary)
             }
         }
     }
@@ -418,10 +433,22 @@ struct MonitoringView: View {
         }
     }
 
+    /// Two paths, like every screen: Claude's blocks over `UsageStore`, and
+    /// every other provider's over its own store. A provider with no store
+    /// (not registered yet) draws nothing.
     @ViewBuilder
     private func blockContent(_ block: DashboardBlock, for provider: MetricProvider, pacingAbreast: Bool) -> some View {
-        switch (block, provider) {
-        case (.hero, .claude):
+        if provider == .claude {
+            claudeBlockContent(block, pacingAbreast: pacingAbreast)
+        } else if let store = providersStore.store(for: provider) {
+            providerBlockContent(block, store: store, pacingAbreast: pacingAbreast)
+        }
+    }
+
+    @ViewBuilder
+    private func claudeBlockContent(_ block: DashboardBlock, pacingAbreast: Bool) -> some View {
+        switch block {
+        case .hero:
             heroTile
                 .contextMenu {
                     heroWindowMenu(
@@ -434,15 +461,8 @@ struct MonitoringView: View {
                         ]
                     )
                 }
-        case (.hero, .codex):
-            CodexHeroCard()
-                .contextMenu {
-                    heroWindowMenu(for: .codex, options: codexStore.windows
-                        .sorted { $0.windowDuration < $1.windowDuration }
-                        .map { (id: $0.kind.rawValue, label: $0.kind.heroLabel(for: $0.windowDuration)) })
-                }
 
-        case (.windows, .claude):
+        case .windows:
             // The hero already shows one window, so the grid never repeats it.
             // On a plan with only the week and no per-model limit that leaves
             // nothing, and an empty grid would only add a gap.
@@ -455,48 +475,53 @@ struct MonitoringView: View {
                         return copy
                     })
             }
-        case (.windows, .codex):
-            grid(of: codexGridWindows
-                .map { window in
-                    var tile = labelled(TileDescriptor(
-                        id: "codex-" + window.id,
-                        label: window.kind.heroLabel(for: window.windowDuration),
-                        icon: window.kind == .session ? "timer" : "calendar",
-                        pct: window.pct,
-                        resetText: window.relativeReset,
-                        resetDate: window.resetDate,
-                        windowDuration: window.windowDuration
-                    ), for: .codex)
-                    tile.lastNumbersDate = codexStore.lastNumbersDate
-                    return tile
-                })
 
-        case (.pacing, .claude):
+        case .pacing:
             // A pace measures frozen numbers against a clock that kept
             // running: meaningless once the login stopped answering.
             if usageStore.lastNumbersDate == nil, !usageStore.hasNoNumbers {
                 claudePacing(abreast: pacingAbreast)
             }
-        case (.pacing, .codex):
-            if codexStore.lastNumbersDate == nil {
-                codexPacing(abreast: pacingAbreast)
-            }
 
-        case (.extraCredits, .claude):
+        case .extraCredits:
             if let extra = usageStore.extraUsage, extra.isEnabled {
                 extraUsageTile(extra)
             }
-        case (.extraCredits, .codex):
+
+        case .footer:
+            footerPills
+        }
+    }
+
+    /// Any provider but Claude, Codex included. Which blocks it reaches is
+    /// already decided by its capabilities (`DashboardBlock.providers`).
+    @ViewBuilder
+    private func providerBlockContent(_ block: DashboardBlock, store: ProviderUsageStore, pacingAbreast: Bool) -> some View {
+        let provider = store.descriptor.id
+        switch block {
+        case .hero:
+            ProviderHeroCard(store: store)
+                .contextMenu {
+                    heroWindowMenu(for: provider, options: heroCandidates(of: store)
+                        .sorted { $0.windowDuration < $1.windowDuration }
+                        .map { (id: ProviderHeroWindow.optionID($0, provider: provider),
+                                label: $0.dashboardName(for: provider)) })
+                }
+
+        case .windows:
+            grid(of: providerGridTiles(of: store))
+
+        case .pacing:
+            if store.lastNumbersDate == nil {
+                providerPacing(of: store, abreast: pacingAbreast)
+            }
+
+        // Claude's paid pool; no other provider declares one.
+        case .extraCredits:
             EmptyView()
 
-        case (.footer, .claude):
-            footerPills
-        case (.footer, .codex):
-            CodexFooterPills()
-        // No block draws another provider yet: `blocks(for:)` only runs for
-        // a section, and the home has none for it.
-        default:
-            EmptyView()
+        case .footer:
+            ProviderFooterPills(store: store)
         }
     }
 
@@ -539,19 +564,23 @@ struct MonitoringView: View {
         }
     }
 
+    /// One card per window that has a pace, shortest first, abreast or
+    /// stacked like Claude's. Only the provider's own windows: a model's
+    /// window has a small card, not a pace, as Claude's per-model limits.
     @ViewBuilder
-    private func codexPacing(abreast: Bool) -> some View {
-        let windows = codexStore.windows
+    private func providerPacing(of store: ProviderUsageStore, abreast: Bool) -> some View {
+        let provider = store.descriptor.id
+        let windows = store.windowSnapshots
             .sorted { $0.windowDuration < $1.windowDuration }
             .filter { $0.pacing != nil }
         if abreast {
             HStack(spacing: DS.Spacing.sm) {
                 ForEach(windows) { window in
-                    CodexPacingCard(
+                    ProviderPacingCard(
                         pacing: window.pacing!,
-                        windowLabel: codexPacingLabel(window),
-                        isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: .codex)
+                        windowLabel: window.dashboardPacingLabel(for: provider),
+                        isSession: window.cadence == .session,
+                        labelPrefix: labelPrefix(for: provider)
                     )
                     .frame(maxWidth: .infinity)
                 }
@@ -559,26 +588,14 @@ struct MonitoringView: View {
         } else {
             VStack(spacing: DS.Spacing.sm) {
                 ForEach(windows) { window in
-                    CodexPacingCard(
+                    ProviderPacingCard(
                         pacing: window.pacing!,
-                        windowLabel: codexPacingLabel(window),
-                        isSession: window.kind == .session,
-                        labelPrefix: labelPrefix(for: .codex)
+                        windowLabel: window.dashboardPacingLabel(for: provider),
+                        isSession: window.cadence == .session,
+                        labelPrefix: labelPrefix(for: provider)
                     )
                 }
             }
-        }
-    }
-
-    /// "Session pacing", "Weekly pacing", like Claude's cards. The bare
-    /// window name read exactly like the window's own tile once no provider
-    /// prefix stood in front of it (a headed column, Codex mode).
-    private func codexPacingLabel(_ window: CodexWindowSnapshot) -> String {
-        switch window.kind {
-        case .session: return String(localized: "pacing.session.label")
-        case .weekly: return String(localized: "pacing.weekly.label")
-        case .other:
-            return window.kind.heroLabel(for: window.windowDuration) + " · " + String(localized: "pacing.label")
         }
     }
 
@@ -596,19 +613,54 @@ struct MonitoringView: View {
         secondaryTiles.filter { $0.id != claudeHeroTileID }
     }
 
-    /// Codex's small cards: every window but the hero's.
-    private var codexGridWindows: [CodexWindowSnapshot] {
-        codexStore.windows
-            .sorted { $0.windowDuration < $1.windowDuration }
-            .filter { $0.id != codexHeroWindow?.id }
+    /// The windows a provider's glance card can show (see
+    /// `ProviderHeroWindow.candidates`).
+    private func heroCandidates(of store: ProviderUsageStore) -> [ProviderWindowSnapshot] {
+        ProviderHeroWindow.candidates(windows: store.windowSnapshots, modelWindows: store.dashboardModelWindows)
     }
 
-    private var codexHeroWindow: CodexWindowSnapshot? {
-        if let pinned = settingsStore.heroWindow(for: .codex),
-           let match = codexStore.windows.first(where: { $0.kind.rawValue == pinned }) {
-            return match
-        }
-        return codexStore.windows.min { $0.windowDuration < $1.windowDuration }
+    /// The window a provider's glance card shows, by the card's own rule.
+    private func heroWindow(of store: ProviderUsageStore) -> ProviderWindowSnapshot? {
+        let provider = store.descriptor.id
+        return ProviderHeroWindow.resolve(
+            pinned: settingsStore.heroWindow(for: provider),
+            candidates: heroCandidates(of: store),
+            provider: provider
+        )
+    }
+
+    /// A provider's small cards: every window but the hero's, shortest
+    /// first, then each model's windows for a provider that declares them
+    /// (Claude's Sonnet and Fable cards, for any provider).
+    private func providerGridTiles(of store: ProviderUsageStore) -> [TileDescriptor] {
+        let provider = store.descriptor.id
+        let heroID = heroWindow(of: store)?.id
+        let accountWide = store.windowSnapshots.sorted { $0.windowDuration < $1.windowDuration }
+        let models = store.dashboardModelWindows
+        return (accountWide + models)
+            .filter { $0.id != heroID }
+            .map { window in
+                var tile = labelled(TileDescriptor(
+                    id: provider.rawValue + "-" + window.id,
+                    label: tileName(of: window, among: models, for: provider),
+                    icon: window.isAccountWide ? (window.cadence == .session ? "timer" : "calendar") : "cpu",
+                    pct: window.pct,
+                    resetText: window.relativeReset,
+                    resetDate: window.resetDate,
+                    windowDuration: window.windowDuration
+                ), for: provider)
+                tile.lastNumbersDate = store.lastNumbersDate
+                return tile
+            }
+    }
+
+    /// A window's name on its small card. A model with several windows
+    /// says which one ("Fake Pro · 5h").
+    private func tileName(of window: ProviderWindowSnapshot, among models: [ProviderWindowSnapshot], for provider: ProviderID) -> String {
+        let name = window.dashboardName(for: provider)
+        guard !window.isAccountWide else { return name }
+        let siblings = models.filter { $0.title == window.title }
+        return siblings.count > 1 ? name + " · " + window.label : name
     }
 
     /// The name a card label starts with while several sections share the
@@ -647,14 +699,17 @@ struct MonitoringView: View {
     @ViewBuilder
     private var providerBadges: some View {
         if settingsStore.showsAccountMarkers && showsClaude {
-            DashboardAccountPlanBadges(columns: columns)
+            DashboardAccountPlanBadges(
+                columns: columns,
+                providerPlans: Dictionary(providerPlans.map { ($0.provider, $0.plan) }, uniquingKeysWith: { first, _ in first })
+            )
         } else {
             HStack(spacing: 5) {
                 if showsClaude, usageStore.planType != .unknown {
                     DashboardPlanBadge(provider: .claude, plan: usageStore.planType.displayLabel, tint: DS.Palette.planBadge)
                 }
-                if showsCodex, codexStore.planType != .unknown {
-                    DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: DS.Palette.planBadge)
+                ForEach(providerPlans) { entry in
+                    DashboardPlanBadge(provider: entry.provider, plan: entry.plan, tint: DS.Palette.planBadge)
                 }
             }
         }
@@ -706,7 +761,7 @@ struct MonitoringView: View {
 
                 Button {
                     // Every column on the page: each Claude account's own
-                    // store, and Codex. In Claude mode the page's store is
+                    // store, and each other provider's. In Claude mode the page's store is
                     // the focused account's.
                     for column in columns {
                         switch column {
@@ -715,10 +770,10 @@ struct MonitoringView: View {
                                 ? usageStore
                                 : (accountsStore.usageStore(for: account) ?? usageStore)
                             Task { await store.refresh(force: true) }
-                        case .provider(.codex):
-                            Task { await codexStore.refresh(force: true) }
-                        case .provider:
-                            break
+                        case .provider(let id):
+                            if let store = providersStore.store(for: id) {
+                                Task { await store.refresh(force: true) }
+                            }
                         }
                     }
                 } label: {
@@ -764,10 +819,8 @@ struct MonitoringView: View {
                     ? usageStore
                     : (accountsStore.usageStore(for: account) ?? usageStore)
                 return store.lastUpdate
-            case .provider(.codex):
-                return codexStore.lastUpdate
-            case .provider:
-                return nil
+            case .provider(let id):
+                return providersStore.store(for: id)?.lastUpdate
             }
         }.min()
     }
@@ -1509,14 +1562,24 @@ private struct DashboardPlanBadge: View {
     }
 }
 
+/// A provider's plan, as the header's badge shows it.
+private struct DashboardProviderPlan: Identifiable {
+    let provider: ProviderID
+    let plan: String
+
+    var id: ProviderID { provider }
+}
+
 /// The header's badges once two Claude accounts run: one per Claude column,
-/// dot and name and plan, then Codex's. It follows the added accounts'
-/// stores itself, since their plans arrive with their profiles.
+/// dot and name and plan, and every other provider's in its column's place.
+/// It follows the added accounts' stores itself, since their plans arrive
+/// with their profiles; the other providers' plans come from the page, which
+/// observes their stores.
 private struct DashboardAccountPlanBadges: View {
     let columns: [HomeSection]
+    let providerPlans: [ProviderID: String]
 
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
@@ -1546,12 +1609,10 @@ private struct DashboardAccountPlanBadges: View {
                         DashboardPlanBadge(provider: .claude, plan: plan.displayLabel, tint: DS.Palette.planBadge,
                                            account: summary, detail: detail)
                     }
-                case .provider(.codex):
-                    if codexStore.planType != .unknown {
-                        DashboardPlanBadge(provider: .codex, plan: codexStore.planType.displayLabel, tint: DS.Palette.planBadge)
+                case .provider(let id):
+                    if let plan = providerPlans[id] {
+                        DashboardPlanBadge(provider: id, plan: plan, tint: DS.Palette.planBadge)
                     }
-                case .provider:
-                    EmptyView()
                 }
             }
         }
@@ -1610,4 +1671,27 @@ private struct DashboardUpdatedLabel: View {
 private struct TwoAbreastFitKey: PreferenceKey {
     static let defaultValue: Bool? = nil
     static func reduce(value: inout Bool?, nextValue: () -> Bool?) { value = value ?? nextValue() }
+}
+
+/// Lets the page follow every provider's store: `ProvidersStore` publishes
+/// the set of stores and never relays their changes, and the page reads
+/// several of them at once (windows, plans, when each was updated). The
+/// `ProviderUsageStore` counterpart of `UsageStoresObserver`.
+@MainActor
+private final class ProviderStoresFollower: ObservableObject {
+    private var tracked: [ObjectIdentifier] = []
+    private var subscriptions: [AnyCancellable] = []
+
+    /// Follows exactly these stores from now on; the same stores again
+    /// change nothing.
+    func track(_ stores: [ProviderUsageStore]) {
+        let ids = stores.map(ObjectIdentifier.init)
+        guard ids != tracked else { return }
+        tracked = ids
+        subscriptions = stores.map { store in
+            store.objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+        }
+    }
 }

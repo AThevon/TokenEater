@@ -67,6 +67,7 @@ final class StatusBarController: NSObject {
 
         setupStatusItem()
         setupPopover()
+        observeProviderSources()
         observeStoreChanges()
         observeDashboardRequest()
         observeAppActivation()
@@ -392,6 +393,29 @@ final class StatusBarController: NSObject {
         })
     }
 
+    /// Points the file watcher and History at what each provider's source
+    /// names: its login files and its transcript folders. Runs at launch,
+    /// before anything reads History, and again whenever a provider's store
+    /// comes or goes.
+    private func observeProviderSources() {
+        providersStore.$stores
+            .receive(on: RunLoop.main)
+            // `$stores` fires before the new set is stored; the hop to the
+            // run loop reads it once it is.
+            .sink { [weak self] _ in self?.applyProviderSources() }
+            .store(in: &cancellables)
+        applyProviderSources()
+    }
+
+    private func applyProviderSources() {
+        let stores = providersStore.orderedStores
+        tokenFileMonitor.setProviderFiles(Dictionary(
+            stores.map { ($0.descriptor.id, $0.watchedPaths) },
+            uniquingKeysWith: { first, _ in first }
+        ))
+        ProviderTranscriptSources.shared.update(stores.compactMap { $0.transcriptSource })
+    }
+
     /// The wake refresh of every other provider, one after the other.
     private func refreshProviderStoresIfStale() async {
         for store in providersStore.orderedStores {
@@ -449,12 +473,12 @@ final class StatusBarController: NSObject {
             }
             .store(in: &cancellables)
 
-        tokenFileMonitor.codexAuthChanged
+        tokenFileMonitor.providerAuthChanged
             .receive(on: RunLoop.main)
-            .sink { [weak self] in
-                guard let self else { return }
-                self.codexStore.handleAuthChange()
-                Task { await self.codexStore.refresh(force: true) }
+            .sink { [weak self] id in
+                guard let store = self?.providersStore.store(for: id) else { return }
+                store.handleAuthChange()
+                Task { await store.refresh(force: true) }
             }
             .store(in: &cancellables)
 
@@ -552,7 +576,8 @@ final class StatusBarController: NSObject {
             thresholds: themeStore.thresholds,
             vendorDegraded: settingsStore.notifVendorDegraded,
             vendorRestored: settingsStore.notifVendorRestored,
-            codex: settingsStore.notification.codexToggles
+            codex: settingsStore.notification.codexToggles,
+            providers: settingsStore.notification.otherProviderToggles()
         )
     }
 

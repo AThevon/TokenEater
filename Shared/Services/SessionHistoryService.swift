@@ -48,16 +48,13 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     /// queue or starving the rest of the app of cores.
     private static let concurrencyCap = 4
 
-    enum Source: Sendable {
-        case claude
-        case codex
+    /// Whose transcripts a service reads, and how they are written.
+    struct Source: Sendable, Equatable {
+        let provider: ProviderID
+        let format: TranscriptFormat
 
-        var provider: MetricProvider {
-            switch self {
-            case .claude: return .claude
-            case .codex:  return .codex
-            }
-        }
+        static let claude = Source(provider: .claude, format: .claudeCode)
+        static let codex = Source(provider: .codex, format: .codexRollout)
     }
 
     private let source: Source
@@ -68,8 +65,11 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     private let persistedCacheURL: URL
 
     /// - Parameters:
-    ///   - rootURL: a fixed root (tests, or a known folder). Without it, Claude
-    ///     follows the main account's config folder and Codex `CODEX_HOME`.
+    ///   - rootURL: a fixed root (tests, or a known folder): Claude's
+    ///     `projects` folder, or the home of a Codex-format provider (its
+    ///     `sessions` and `archived_sessions` are read). Without it, Claude
+    ///     follows the main account's config folder; any other provider
+    ///     reads the roots it is handed and nothing else.
     ///   - rootsProvider: roots computed at each load, for tests that move
     ///     the root between two loads. Wins over `rootURL`.
     init(
@@ -79,8 +79,8 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         rootsProvider: (@Sendable () -> [URL])? = nil
     ) {
         self.source = source
-        switch source {
-        case .claude:
+        switch source.format {
+        case .claudeCode:
             if let rootsProvider {
                 self.rootsProvider = rootsProvider
             } else if let rootURL {
@@ -89,13 +89,32 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                 self.rootsProvider = { [Self.mainProjectsURL()] }
             }
             persistedCacheURL = cacheURL ?? Self.cacheURL
-        case .codex:
-            let home = rootURL ?? CodexAuthReader().codexHomeURL
-            let roots = [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
+        case .codexRollout:
+            let roots = rootURL.map(TranscriptFormat.codexRoots(home:)) ?? []
             self.rootsProvider = rootsProvider ?? { roots }
-            persistedCacheURL = cacheURL ?? Self.cacheURL.deletingLastPathComponent()
-                .appendingPathComponent(ProviderRegistry.codex.storage.historyCache)
+            persistedCacheURL = cacheURL ?? Self.cacheURL(for: source.provider)
         }
+    }
+
+    /// One provider's leg, as its store describes it
+    /// (`ProviderUsageStore.transcriptSource`): its folders, its format and
+    /// its own cache file next to `shared.json`.
+    convenience init(provider transcripts: ProviderTranscriptSource, cacheURL: URL? = nil) {
+        let roots = transcripts.roots
+        self.init(
+            source: Source(provider: transcripts.provider, format: transcripts.format),
+            cacheURL: cacheURL,
+            rootsProvider: { roots }
+        )
+    }
+
+    /// The History cache of a provider other than Claude: its descriptor's
+    /// `historyCache` (`codex-history-cache.json` for Codex), next to
+    /// `shared.json`.
+    static func cacheURL(for provider: ProviderID) -> URL {
+        let name = ProviderRegistry.descriptor(for: provider)?.storage.historyCache
+            ?? ProviderStorageKeys.namespaced(provider).historyCache
+        return cacheURL.deletingLastPathComponent().appendingPathComponent(name)
     }
 
     // MARK: - Public
@@ -252,7 +271,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
             return cached
         }
 
-        if source == .codex {
+        if source.format == .codexRollout {
             guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
             return try CodexHistoryParser.parse(content, path: url.path, mtime: mtime)
         }
@@ -451,7 +470,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     }
 
     private func deduplicatedEntries(_ entries: [HistoryFileCacheEntry]) -> [HistoryFileCacheEntry] {
-        guard source == .codex else { return entries }
+        guard source.format == .codexRollout else { return entries }
         var sessions: [String: HistoryFileCacheEntry] = [:]
         for entry in entries.sorted(by: { $0.mtime < $1.mtime }) {
             sessions[entry.sessionIds.first ?? entry.path] = entry
@@ -524,4 +543,29 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         let withSlashes = "/" + String(dir.dropFirst()).replacingOccurrences(of: "-", with: "/")
         return withSlashes
     }
+}
+
+// MARK: - Provider transcripts
+
+/// How a provider's transcripts are written, which picks the parser. A new
+/// provider whose tool keeps transcripts adds a case and its parser; one that
+/// keeps none declares no format and adds no History leg.
+enum TranscriptFormat: String, Sendable, Equatable {
+    /// Claude Code's per-project JSONL transcripts (`JSONLParser`).
+    case claudeCode
+    /// Codex's rollout JSONL files (`CodexHistoryParser`).
+    case codexRollout
+
+    /// Where a Codex-format home keeps its rollouts.
+    static func codexRoots(home: URL) -> [URL] {
+        [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
+    }
+}
+
+/// What History reads of one provider other than Claude: the folders its
+/// store's source names, and their format.
+struct ProviderTranscriptSource: Sendable, Equatable {
+    let provider: ProviderID
+    let roots: [URL]
+    let format: TranscriptFormat
 }

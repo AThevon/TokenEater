@@ -360,6 +360,93 @@ struct PopoverCodexErrorBanner: View {
     }
 }
 
+/// The banner of any provider but Claude and Codex, built from its
+/// descriptor: the same card, words and actions as Codex's, with the
+/// provider's own name, mark and sign-in command. Codex keeps its own banner,
+/// whose wording reads Codex's login states.
+struct PopoverProviderErrorBanner: View {
+    @ObservedObject var store: ProviderUsageStore
+
+    private var name: String { store.descriptor.id.displayName }
+
+    /// The login stopped answering less than an hour ago, over numbers still
+    /// on screen: the ordinary wait for the provider's next run, not an alarm.
+    private var isCalm: Bool { store.isAwaitingRefresh && store.lastNumbersDate == nil }
+
+    private var message: String {
+        switch store.errorState {
+        case .tokenUnavailable:
+            if isCalm { return String(format: String(localized: "popover.provider.waiting"), name) }
+            return loginMessage
+        case .rateLimited: return String(format: String(localized: "popover.provider.rateLimited"), name)
+        case .networkError: return String(format: String(localized: "popover.provider.network"), name)
+        case .none: return ""
+        }
+    }
+
+    /// What is wrong with the login, and the command that fixes it.
+    private var loginMessage: String {
+        let command = store.descriptor.setup.loginCommand
+        switch store.auth {
+        case .notInstalled:
+            return String(format: String(localized: "popover.provider.notInstalled"), name)
+        case .untrackableLogin:
+            return String(format: String(localized: "popover.provider.untrackable"), name)
+        case .noCredentials:
+            return String(format: String(localized: "popover.provider.noLogin"), name, command)
+        case .signedIn:
+            return String(format: String(localized: "popover.provider.expired"), name, command)
+        }
+    }
+
+    var body: some View {
+        if store.hasError {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    ProviderGlyph(provider: store.descriptor.id, size: 10)
+                        .foregroundStyle(.white.opacity(0.75))
+                    Text(message)
+                        .font(.system(size: 11, weight: isCalm ? .medium : .semibold))
+                        .foregroundStyle(isCalm ? .white.opacity(0.7) : Color.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let last = store.lastUpdate {
+                    Text(String(format: String(localized: "error.banner.lastupdate"),
+                                last.formatted(.relative(presentation: .named))))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.55))
+                }
+                if !isCalm {
+                    HStack(spacing: 6) {
+                        Button {
+                            store.handleAuthChange()
+                            Task { await store.refresh(force: true) }
+                        } label: {
+                            Text(String(localized: "error.banner.retry.button"))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(.orange.opacity(0.3))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(store.isLoading)
+                        CopyDiagnosticButton()
+                    }
+                    .padding(.top, 2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(Color.white.opacity(0.04))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 8)
+        }
+    }
+}
+
 /// Secondary action that copies a Markdown diagnostic report to the clipboard.
 /// Appears next to the primary action in `PopoverErrorBanner` for every error
 /// state, so users can paste raw debug context into GitHub issues.
@@ -445,15 +532,19 @@ struct PopoverWatchersToggle: View {
 
 struct PopoverTimestamp: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var settingsStore: SettingsStore
+    /// Follows every other provider's last fetch.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
 
     /// When the numbers on screen were fetched: the mode's provider's, and
-    /// the older of the two while the popover shows both, so the line never
+    /// the oldest of them while the popover shows several, so the line never
     /// makes one look fresher than it is.
     private var lastUpdate: Date? {
         let shown = settingsStore.activeProviders.filter { settingsStore.activeProviderMode.shows($0) }
-        return shown.compactMap { $0 == .claude ? usageStore.lastUpdate : codexStore.lastUpdate }.min()
+        return shown.compactMap { provider in
+            provider == .claude ? usageStore.lastUpdate : providersStore.store(for: provider)?.lastUpdate
+        }.min()
     }
 
     @State private var lastUpdateText = ""
@@ -469,6 +560,7 @@ struct PopoverTimestamp: View {
             .onAppear { refreshText() }
             .onReceive(timer) { _ in refreshText() }
             .onChange(of: lastUpdate) { _, _ in refreshText() }
+            .followingProviderStores(providerStores, providers: providersStore)
     }
 
     private var displayText: String {

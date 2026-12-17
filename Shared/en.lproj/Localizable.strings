@@ -338,6 +338,40 @@
 "notif.title.codex.token" = "Login expired";
 "notif.body.codex.token" = "Open Codex or run codex login to refresh";
 
+/* Other providers - notifications. A provider is named in the subtitle, never here. */
+"notif.title.session.orange" = "%@ session filling up";
+"notif.title.session.red" = "%@ session almost capped";
+"notif.title.daily.orange" = "Daily quota filling up";
+"notif.title.daily.red" = "Daily quota almost gone";
+"notif.title.monthly.orange" = "Monthly filling up";
+"notif.title.monthly.red" = "Monthly almost capped";
+"notif.title.monthly.pace" = "Ahead of monthly pace";
+"notif.body.monthly.orange" = "Resets %@";
+"notif.body.monthly.orange.fallback" = "Past the monthly warning";
+"notif.body.monthly.red" = "Take it slow until %@";
+"notif.body.monthly.red.fallback" = "Monthly limit almost reached";
+"notif.body.monthly.pace" = "You're ahead of an even monthly burn rate, not near the cap. Fine if intentional.";
+"notif.title.model.orange" = "%@ pool heavy";
+"notif.title.model.red" = "%@ almost gone";
+"notif.title.model.pace" = "Ahead of %@ pace";
+"notif.body.model.orange" = "Resets %@";
+"notif.body.model.orange.fallback" = "Past the warning on this model";
+"notif.body.model.red" = "Ease off until %@";
+"notif.body.model.red.fallback" = "This model's pool is almost out";
+"notif.body.model.pace" = "You're ahead of an even burn rate on this model, not near the cap. Fine if intentional.";
+"notif.title.reset.daily" = "Daily quota reset";
+"notif.body.reset.daily" = "Quota is back, fresh until %@";
+"notif.title.reset.monthly" = "Monthly quota reset";
+"notif.body.reset.monthly" = "Back to zero, new cycle until %@";
+"notif.title.reset.model" = "%@ quota reset";
+"notif.body.reset.model" = "Back to zero, fresh until %@";
+"notif.title.reminder.daily" = "Daily quota resets in %@";
+"notif.body.reminder.daily" = "Last stretch of the day";
+"notif.title.reminder.monthly" = "Monthly resets in %@";
+"notif.body.reminder.monthly" = "Last lap on the month";
+"notif.title.provider.token" = "Login expired";
+"notif.body.provider.token.nocommand" = "TokenEater only reads it. Sign in again with the tool that made it";
+
 "settings.notifications.title" = "Notifications";
 "settings.notifications.status" = "Status";
 "settings.notifications.on" = "Enabled";
@@ -385,6 +419,13 @@
 "settings.notifications.group.health.hint" = "Connection issues that might block tracking.";
 "settings.notifications.status.degraded" = "Service degraded";
 "settings.notifications.status.restored" = "Service restored";
+"settings.notifications.row.daily" = "Daily window";
+"settings.notifications.row.monthly" = "Monthly window";
+"settings.notifications.row.models" = "Per-model limits";
+"settings.notifications.row.models.hint" = "Limits that only count one model's usage.";
+"settings.notifications.reset.daily" = "Before daily reset";
+"settings.notifications.reset.monthly" = "Before monthly reset";
+"settings.notifications.group.providers.hint.many" = "Silence one provider without touching the others. The master switch above still wins over all of them.";
 
 /* Service Status */
 "sidebar.serviceStatus" = "Service Status";
@@ -668,6 +709,8 @@
 "history.empty.title" = "No sessions yet";
 "history.empty.subtitle" = "Use Claude Code or Codex to populate your history. TokenEater combines token usage from your local sessions.";
 "history.empty.filter.all" = "Nothing logged in the last %@";
+"history.empty.unsupported.title" = "No history for %@";
+"history.empty.unsupported.subtitle" = "%@ keeps no local sessions TokenEater can read. Its usage still shows on the dashboard and in the menu bar.";
 "history.empty.filter.model" = "No %@ usage in the last %@";
 "history.hero.perSession" = "per session";
 "history.chip.avgPerDay" = "Avg / day";
@@ -800,6 +843,22 @@
 "popover.account.folderMissing" = "Folder missing";
 "popover.account.rateLimited" = "Rate-limited";
 "popover.account.offline" = "Offline";
+"popover.window.session" = "Session";
+"popover.window.daily" = "Daily";
+"popover.window.weekly" = "Weekly";
+"popover.window.monthly" = "Monthly";
+"popover.window.pacing.session" = "Session pacing";
+"popover.window.pacing.daily" = "Daily pacing";
+"popover.window.pacing.weekly" = "Weekly pacing";
+"popover.window.pacing.monthly" = "Monthly pacing";
+"popover.window.pacing.named" = "%@ pacing";
+"popover.provider.waiting" = "Waiting for %@ to refresh its login";
+"popover.provider.expired" = "Your %1$@ login expired. Run “%2$@” to sign in again.";
+"popover.provider.noLogin" = "No %1$@ login found. Run “%2$@” to sign in.";
+"popover.provider.notInstalled" = "%@ isn't set up on this Mac yet.";
+"popover.provider.untrackable" = "This %@ login has no usage limits to track.";
+"popover.provider.rateLimited" = "%@ is limiting requests for now. Retrying on its own.";
+"popover.provider.network" = "Couldn't reach %@. Check your connection.";
 
 "popoverElement.session" = "Session (5h)";
 "popoverElement.weekly" = "Weekly";
@@ -864,9 +923,21 @@
 "popoverTemplate.complete" = "Complete";
 "settings.providers.claude.connecting" = "Connecting";
 "codex.status.notInstalled.claude" = "No credentials found";
-"monitoring.codex.invitation" = "A Codex login is available on this Mac. Track its usage alongside Claude?";
-"monitoring.codex.invitation.enable" = "Track Codex";
+"monitoring.provider.invitation" = "A %@ login is available on this Mac. Track its usage alongside Claude?";
+"monitoring.provider.invitation.enable" = "Track %@";
 "monitoring.codex.invitation.dismiss" = "Dismiss";
+"dashboard.window.daily" = "Daily";
+"dashboard.window.monthly" = "Monthly";
+"dashboard.pacing.daily" = "Daily pacing";
+"dashboard.pacing.monthly" = "Monthly pacing";
+"provider.notice.expired" = "Your %1$@ login expired. Run %2$@ to sign in again.";
+"provider.notice.expired.noCommand" = "Your %@ login expired. Sign in again to keep tracking it.";
+"provider.notice.notInstalled" = "%1$@ isn't set up on this Mac yet. Install it, then run %2$@ to sign in.";
+"provider.notice.notInstalled.noCommand" = "%@ isn't set up on this Mac yet.";
+"provider.notice.noLogin" = "No %1$@ login found. Run %2$@ to sign in.";
+"provider.notice.noLogin.noCommand" = "No %@ login found. Sign in to start tracking it.";
+"provider.notice.untrackable" = "This %@ login has no usage limits to track.";
+"provider.notice.rateLimited" = "%@ is temporarily rate limited. Retrying automatically.";
 "providerMode.all" = "All";
 
 /* Provider names (ProviderRegistry). Product names, the same in every language. */

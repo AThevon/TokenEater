@@ -338,6 +338,40 @@
 "notif.title.codex.token" = "Connexion expirée";
 "notif.body.codex.token" = "Ouvre Codex ou lance codex login pour rafraîchir";
 
+/* Autres fournisseurs - notifications. Le fournisseur est nommé dans le sous-titre, jamais ici. */
+"notif.title.session.orange" = "Session %@ qui se remplit";
+"notif.title.session.red" = "Session %@ presque pleine";
+"notif.title.daily.orange" = "Quota du jour qui se remplit";
+"notif.title.daily.red" = "Quota du jour presque épuisé";
+"notif.title.monthly.orange" = "Mois qui se remplit";
+"notif.title.monthly.red" = "Mois presque plein";
+"notif.title.monthly.pace" = "En avance sur le rythme mensuel";
+"notif.body.monthly.orange" = "Reset %@";
+"notif.body.monthly.orange.fallback" = "Au-delà du seuil mensuel";
+"notif.body.monthly.red" = "Tranquille jusqu'au %@";
+"notif.body.monthly.red.fallback" = "Limite mensuelle presque atteinte";
+"notif.body.monthly.pace" = "Tu es au-dessus d'un rythme mensuel régulier, pas proche du plafond. Rien d'alarmant si c'est voulu.";
+"notif.title.model.orange" = "Pool %@ bien entamé";
+"notif.title.model.red" = "%@ presque épuisé";
+"notif.title.model.pace" = "En avance sur le rythme %@";
+"notif.body.model.orange" = "Reset %@";
+"notif.body.model.orange.fallback" = "Au-delà du seuil de ce modèle";
+"notif.body.model.red" = "Mollo jusqu'au %@";
+"notif.body.model.red.fallback" = "Pool de ce modèle presque vide";
+"notif.body.model.pace" = "Tu es au-dessus d'un rythme régulier sur ce modèle, pas proche du plafond. Rien d'alarmant si c'est voulu.";
+"notif.title.reset.daily" = "Quota du jour réinitialisé";
+"notif.body.reset.daily" = "Quota de retour, au propre jusqu'à %@";
+"notif.title.reset.monthly" = "Quota mensuel réinitialisé";
+"notif.body.reset.monthly" = "Retour à zéro, nouveau cycle jusqu'à %@";
+"notif.title.reset.model" = "Quota %@ réinitialisé";
+"notif.body.reset.model" = "Retour à zéro, au propre jusqu'à %@";
+"notif.title.reminder.daily" = "Reset du jour dans %@";
+"notif.body.reminder.daily" = "Dernière ligne droite de la journée";
+"notif.title.reminder.monthly" = "Reset mensuel dans %@";
+"notif.body.reminder.monthly" = "Dernier tour sur le mois";
+"notif.title.provider.token" = "Connexion expirée";
+"notif.body.provider.token.nocommand" = "TokenEater ne fait que la lire. Reconnecte-toi avec l'outil qui l'a créée";
+
 "settings.notifications.title" = "Notifications";
 "settings.notifications.status" = "Statut";
 "settings.notifications.on" = "Activées";
@@ -385,6 +419,13 @@
 "settings.notifications.group.health.hint" = "Soucis de connexion qui peuvent bloquer le suivi.";
 "settings.notifications.status.degraded" = "Service dégradé";
 "settings.notifications.status.restored" = "Service rétabli";
+"settings.notifications.row.daily" = "Fenêtre quotidienne";
+"settings.notifications.row.monthly" = "Fenêtre mensuelle";
+"settings.notifications.row.models" = "Limites par modèle";
+"settings.notifications.row.models.hint" = "Des limites qui ne comptent que la conso d'un modèle.";
+"settings.notifications.reset.daily" = "Avant reset du jour";
+"settings.notifications.reset.monthly" = "Avant reset mensuel";
+"settings.notifications.group.providers.hint.many" = "Coupe un fournisseur sans toucher aux autres. L'interrupteur principal ci-dessus reste prioritaire.";
 
 /* Service Status */
 "sidebar.serviceStatus" = "État du service";
@@ -668,6 +709,8 @@
 "history.empty.title" = "Aucune session pour l'instant";
 "history.empty.subtitle" = "Utilise Claude Code ou Codex pour remplir ton historique. TokenEater additionne les tokens de tes sessions locales.";
 "history.empty.filter.all" = "Rien sur les %@ derniers";
+"history.empty.unsupported.title" = "Pas d'historique pour %@";
+"history.empty.unsupported.subtitle" = "%@ ne garde pas de sessions locales que TokenEater sait lire. Son usage reste visible sur le tableau de bord et dans la barre des menus.";
 "history.empty.filter.model" = "Pas d'usage %@ sur les %@ derniers";
 "history.hero.perSession" = "par session";
 "history.chip.avgPerDay" = "Moy / jour";
@@ -800,6 +843,22 @@
 "popover.account.folderMissing" = "Dossier introuvable";
 "popover.account.rateLimited" = "Requêtes limitées";
 "popover.account.offline" = "Hors ligne";
+"popover.window.session" = "Session";
+"popover.window.daily" = "Quotidien";
+"popover.window.weekly" = "Hebdo";
+"popover.window.monthly" = "Mensuel";
+"popover.window.pacing.session" = "Rythme session";
+"popover.window.pacing.daily" = "Rythme quotidien";
+"popover.window.pacing.weekly" = "Rythme hebdo";
+"popover.window.pacing.monthly" = "Rythme mensuel";
+"popover.window.pacing.named" = "Rythme %@";
+"popover.provider.waiting" = "En attente : %@ doit renouveler sa connexion";
+"popover.provider.expired" = "Ta connexion %1$@ a expiré. Lance « %2$@ » pour te reconnecter.";
+"popover.provider.noLogin" = "Aucune connexion %1$@ trouvée. Lance « %2$@ » pour te connecter.";
+"popover.provider.notInstalled" = "%@ n'est pas encore installé sur ce Mac.";
+"popover.provider.untrackable" = "Cette connexion %@ n'a pas de limites à suivre.";
+"popover.provider.rateLimited" = "%@ limite les requêtes pour le moment. Nouvel essai automatique.";
+"popover.provider.network" = "%@ est injoignable. Vérifie ta connexion.";
 
 "popoverElement.session" = "Session (5h)";
 "popoverElement.weekly" = "Hebdomadaire";
@@ -864,9 +923,21 @@
 "popoverTemplate.complete" = "Complet";
 "settings.providers.claude.connecting" = "Connexion en cours";
 "codex.status.notInstalled.claude" = "Aucun identifiant trouvé";
-"monitoring.codex.invitation" = "Une connexion Codex est disponible sur ce Mac. Suivre sa consommation à côté de Claude ?";
-"monitoring.codex.invitation.enable" = "Suivre Codex";
+"monitoring.provider.invitation" = "Une connexion %@ est disponible sur ce Mac. Suivre sa consommation à côté de Claude ?";
+"monitoring.provider.invitation.enable" = "Suivre %@";
 "monitoring.codex.invitation.dismiss" = "Ignorer";
+"dashboard.window.daily" = "Quotidien";
+"dashboard.window.monthly" = "Mensuel";
+"dashboard.pacing.daily" = "Rythme quotidien";
+"dashboard.pacing.monthly" = "Rythme mensuel";
+"provider.notice.expired" = "Ta connexion %1$@ a expiré. Lance %2$@ pour te reconnecter.";
+"provider.notice.expired.noCommand" = "Ta connexion %@ a expiré. Reconnecte-toi pour continuer à la suivre.";
+"provider.notice.notInstalled" = "%1$@ n'est pas encore installé sur ce Mac. Installe-le, puis lance %2$@ pour te connecter.";
+"provider.notice.notInstalled.noCommand" = "%@ n'est pas encore installé sur ce Mac.";
+"provider.notice.noLogin" = "Aucune connexion %1$@ trouvée. Lance %2$@ pour te connecter.";
+"provider.notice.noLogin.noCommand" = "Aucune connexion %@ trouvée. Connecte-toi pour commencer à la suivre.";
+"provider.notice.untrackable" = "Cette connexion %@ n'a aucune limite d'usage à suivre.";
+"provider.notice.rateLimited" = "%@ limite temporairement les requêtes. Nouvelle tentative automatique.";
 "providerMode.all" = "Tout";
 
 /* Provider names (ProviderRegistry). Product names, the same in every language. */

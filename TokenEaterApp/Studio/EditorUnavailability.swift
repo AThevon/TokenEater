@@ -119,21 +119,22 @@ extension EditorUnavailability {
         )
     }
 
-    /// Same contract for an element of the popover being edited.
+    /// Same contract for an element of the popover being edited. Elements
+    /// of every provider but Claude are asked of their own provider's store.
     static func reason(
         for element: PopoverElement,
         settings: SettingsStore,
         accounts: AccountsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard let store = store(
-            declared: element.account, provider: element.kind.provider,
+            declared: element.account, provider: element.provider,
             settings: settings, accounts: accounts, fallback: usage
         ) else {
-            return pausedReason(provider: element.kind.provider, declared: element.account, settings: settings)
+            return pausedReason(provider: element.provider, declared: element.account, settings: settings)
         }
-        return reason(for: element.kind, settings: settings, usage: store, codex: codex)
+        return reason(for: element, settings: settings, usage: store, providers: providers)
     }
 
     /// A Claude row whose account is not running: Claude itself switched
@@ -155,38 +156,25 @@ extension EditorUnavailability {
 
     /// Same contract for the popover, asking `PopoverMetricResolver`.
     static func reason(
-        for kind: PopoverElementKind,
+        for element: PopoverElement,
         settings: SettingsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard !PopoverMetricResolver.isVisible(
-            kind, usage: usage, codex: codex, settings: settings
+            element, usage: usage, providers: providers, settings: settings
         ) else { return nil }
+        let kind = element.kind
         // Pinned chrome since 5.13, never drawn from the composition. A copy
         // left in a layout by an older build is not a gap the user has to fix,
         // so it gets no warning.
         if kind == .providerSwitch { return nil }
         return reason(
-            provider: kind.provider,
+            provider: element.provider,
             isPlanFact: isPlanFact(kind),
             isSessionKind: SessionWindowFallback.role(of: kind).isSession,
-            settings: settings, usage: usage, codex: codex
-        )
-    }
-
-    private static func reason(
-        provider: MetricProvider?,
-        isPlanFact: Bool,
-        isSessionKind: Bool = false,
-        settings: SettingsStore,
-        usage: UsageStore,
-        codex: CodexUsageStore
-    ) -> EditorUnavailability {
-        reason(
-            provider: provider, isPlanFact: isPlanFact, isSessionKind: isSessionKind,
             settings: settings, usage: usage,
-            hasFetched: hasFetched(provider, usage: usage, codex: codex)
+            hasFetched: hasFetched(element.provider, usage: usage, providers: providers)
         )
     }
 
@@ -222,22 +210,8 @@ extension EditorUnavailability {
         return .notOnPlan(provider)
     }
 
-    private static func hasFetched(
-        _ provider: MetricProvider?,
-        usage: UsageStore,
-        codex: CodexUsageStore
-    ) -> Bool {
-        switch provider {
-        case .claude: return usage.lastUpdate != nil
-        case .codex: return codex.lastUpdate != nil
-        case nil: return usage.lastUpdate != nil || codex.lastUpdate != nil
-        // No store fetches for another provider yet: nothing has landed.
-        default: return false
-        }
-    }
-
-    /// Whether a menu bar row's provider has answered at all: Claude's
-    /// account, the provider's own store, or anyone for a neutral row.
+    /// Whether the store a row reads has had an answer: Claude's account,
+    /// the row's own provider's store, or any store for chrome.
     private static func hasFetched(
         _ provider: MetricProvider?,
         usage: UsageStore,
@@ -271,7 +245,9 @@ extension EditorUnavailability {
         switch kind {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
-             .codexWeekly, .codexWeeklyPacing:
+             .codexWeekly, .codexWeeklyPacing,
+             // A window a provider does not report, once it has answered.
+             .providerUsage, .providerPacing:
             return true
         default:
             return false

@@ -94,9 +94,10 @@ final class CodexUsageSource: UsageSource, @unchecked Sendable {
     }
 
     var transcriptRoots: [URL] {
-        let home = tokenProvider.codexHomeURL
-        return [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
+        TranscriptFormat.codexRoots(home: tokenProvider.codexHomeURL)
     }
+
+    var transcriptFormat: TranscriptFormat? { .codexRollout }
 
     // MARK: - Private Methods
 

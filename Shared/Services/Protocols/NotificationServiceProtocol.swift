@@ -19,11 +19,16 @@ struct MetricSnapshot {
     }
 }
 
-/// Codex-specific notification switches. Grouped in their own struct (with a
-/// default) so adding one never breaks the memberwise initialiser every call
-/// site of `NotificationToggles` uses.
-struct CodexNotificationToggles: Equatable {
-    /// Codex sub-master. The global `masterEnabled` still wins over it.
+/// One provider's notification switches, for every provider but Claude
+/// (whose switches are the flat fields of `NotificationToggles`). Grouped in
+/// their own struct, with defaults, so adding one never breaks the
+/// memberwise initialiser every call site uses.
+///
+/// The first seven are Codex's, in the order 6.x declared them. The rest only
+/// matter to a provider that reports such windows: Codex has no daily,
+/// monthly or per-model alert, so they never reach its section in Settings.
+struct ProviderNotificationToggles: Equatable {
+    /// The provider's sub-master. The global `masterEnabled` still wins over it.
     var enabled: Bool = true
     var trackSession: Bool = true
     var trackWeekly: Bool = true
@@ -33,9 +38,42 @@ struct CodexNotificationToggles: Equatable {
     var resetReminderSession: Bool = false
     var resetReminderWeekly: Bool = false
     var tokenExpired: Bool = true
+    var trackDaily: Bool = true
+    var trackMonthly: Bool = true
+    /// The limits that meter one model rather than the whole account.
+    var trackModels: Bool = true
+    var resetReminderDaily: Bool = false
+    var resetReminderMonthly: Bool = false
 
-    static let `default` = CodexNotificationToggles()
+    static let `default` = ProviderNotificationToggles()
+
+    /// Whether a usage window of this cadence alerts. A window of an
+    /// unfamiliar length (`other`) has no copy written for it and never does.
+    func tracks(_ cadence: WindowCadence) -> Bool {
+        switch cadence {
+        case .session: return trackSession
+        case .daily: return trackDaily
+        case .weekly: return trackWeekly
+        case .monthly: return trackMonthly
+        case .other: return false
+        }
+    }
+
+    /// Whether the reminder before a window of this cadence resets is on.
+    func remindsBefore(_ cadence: WindowCadence) -> Bool {
+        switch cadence {
+        case .session: return resetReminderSession
+        case .daily: return resetReminderDaily
+        case .weekly: return resetReminderWeekly
+        case .monthly: return resetReminderMonthly
+        case .other: return false
+        }
+    }
 }
+
+/// Codex's switches are one provider's switches; the name stays for the
+/// call sites and tests written against it.
+typealias CodexNotificationToggles = ProviderNotificationToggles
 
 /// Bundle of every per-event toggle and the global behaviour flags the service
 /// needs to decide whether (and how) to fire a notification. Built from
@@ -76,6 +114,15 @@ struct NotificationToggles {
     /// Codex switches. A `var` with a default so existing call sites keep
     /// compiling unchanged.
     var codex: CodexNotificationToggles = .default
+    /// The switches of every other provider but Claude, by id. A provider
+    /// missing here alerts with the defaults.
+    var providers: [ProviderID: ProviderNotificationToggles] = [:]
+
+    /// One provider's switches: Codex's own field, or its entry in
+    /// `providers`. Claude's are the flat fields above, never read here.
+    func toggles(for provider: ProviderID) -> ProviderNotificationToggles {
+        provider == .codex ? codex : (providers[provider] ?? .default)
+    }
 }
 
 extension NotificationToggles {
@@ -138,12 +185,16 @@ protocol NotificationServiceProtocol {
         toggles: NotificationToggles
     )
     func checkVendorHealth(_ status: VendorStatus, toggles: NotificationToggles)
-    /// One call per successful Codex refresh: threshold escalations, pacing
-    /// transitions, the window-reset alert and the reset reminders.
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles)
-    func notifyCodexTokenExpired(toggles: NotificationToggles)
-    /// Drops any pending Codex reminder, for when the provider is switched off.
-    func cancelCodexReminders()
+    /// One call per successful refresh of a provider other than Claude:
+    /// threshold escalations, pacing transitions, the window-reset alert and
+    /// the reset reminders, for the windows it reports. Per-model windows are
+    /// included only for a provider that declares `.perModel`. Does nothing
+    /// for a provider that does not declare `.notifications`.
+    func evaluate(provider: ProviderID, windows: [ProviderWindowSnapshot], toggles: NotificationToggles)
+    /// The provider's login stopped working. At most once an hour.
+    func notifyTokenExpired(provider: ProviderID, toggles: NotificationToggles)
+    /// Drops the provider's pending reminders, for when it is switched off.
+    func cancelReminders(provider: ProviderID)
     /// Drops an account's Claude alerts: its pending reminders, and with
     /// `includingDelivered` the banners already in Notification Center. For
     /// an account paused (pending only) or removed (both).
@@ -153,4 +204,46 @@ protocol NotificationServiceProtocol {
 extension NotificationServiceProtocol {
     /// An app-level test, with no provider to name.
     func sendTest() { sendTest(for: nil) }
+
+    // Codex's names for the provider calls, kept for the code and the tests
+    // that speak Codex's window type.
+
+    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles) {
+        evaluate(provider: .codex, windows: windows.map(ProviderWindowSnapshot.init(codex:)), toggles: toggles)
+    }
+
+    func notifyCodexTokenExpired(toggles: NotificationToggles) {
+        notifyTokenExpired(provider: .codex, toggles: toggles)
+    }
+
+    func cancelCodexReminders() {
+        cancelReminders(provider: .codex)
+    }
+}
+
+extension ProviderWindowSnapshot {
+    /// The generic snapshot of a Codex one: the same numbers and strings,
+    /// with the cadence Codex's kind names (its `other` windows keep the
+    /// cadence of their length, which is never session or weekly).
+    init(codex window: CodexWindowSnapshot) {
+        let cadence: WindowCadence
+        switch window.kind {
+        case .session: cadence = .session
+        case .weekly: cadence = .weekly
+        case .other: cadence = .classify(duration: window.windowDuration)
+        }
+        self.init(
+            id: cadence.rawValue,
+            title: nil,
+            cadence: cadence,
+            pct: window.pct,
+            utilization: window.utilization,
+            resetDate: window.resetDate,
+            windowDuration: window.windowDuration,
+            isIdle: window.isIdle,
+            relativeReset: window.relativeReset,
+            absoluteReset: window.absoluteReset,
+            pacing: window.pacing
+        )
+    }
 }
