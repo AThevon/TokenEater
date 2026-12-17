@@ -79,7 +79,7 @@
 "settings.group.chrome" = "Chrome";
 "settings.group.chrome.hint" = "Style and shape of the bar.";
 "settings.group.pin" = "What to pin";
-"settings.group.pin.hint" = "Tap a chip to pin or unpin a metric. Active chips reveal their format options inline.";
+"settings.group.pin.hint" = "Click a chip to pin or unpin a metric. Active chips reveal their format options inline.";
 "settings.group.colors" = "Colors";
 "settings.group.colors.hint" = "Theme the menu bar text. Smart Color (in Themes) takes over the reset countdown when enabled.";
 "settings.metric.format" = "Format";
@@ -215,9 +215,9 @@
 "pacing.reset" = "reset %@";
 
 /* Pacing Margin */
-"settings.pacing.margin" = "Pacing Sensitivity";
+"settings.pacing.margin" = "On-track margin";
 "settings.pacing.margin.value" = "Margin";
-"settings.pacing.margin.hint" = "Tolerance band around the ideal pace. On track stays within ±margin, warning fires once you drift further, hot kicks in beyond 2x the margin.";
+"settings.pacing.margin.hint" = "Tolerance band around the ideal pace. On track stays within ±margin, Watch out fires once you drift further, Hot kicks in beyond 2x the margin.";
 "settings.pacing.workweek" = "Workweek pacing";
 "settings.pacing.workweek.hint" = "Pace only counts your active days, so off-days don't make you look ahead of pace. Applies to the 7-day gauges, not the 5h session.";
 "settings.pacing.workweek.hours" = "Active hours";
@@ -434,7 +434,7 @@
 "settings.section.reset.action" = "Reset";
 "settings.display.reset.confirm" = "Reset all display settings?";
 "settings.popover.reset.confirm" = "Reset all popover settings?";
-"settings.watchers.reset.confirm" = "Reset all watcher settings?";
+"settings.watchers.reset.confirm" = "Reset all Agent Watchers settings?";
 "settings.notifications.reset.confirm" = "Reset all notification toggles?";
 "settings.performance.reset.confirm" = "Reset all performance settings?";
 "theme.default" = "Default";
@@ -489,7 +489,7 @@
 "settings.theme.menubar.hint" = "Customize the color of the reset countdown and period labels in the menu bar. Leave on system defaults if you want TokenEater to match your menu bar styling.";
 "settings.theme.menubar.resetColor" = "Revert to system default";
 "settings.theme.smartreset" = "Smart color for reset countdown";
-"settings.theme.smartreset.hint" = "Colour the reset countdown based on urgency (gauge colors): green when you have headroom, orange / red when usage is high relative to time remaining. Overrides the manual color above while on.";
+"settings.theme.smartreset.hint" = "Color the reset countdown based on urgency (gauge colors): green when you have headroom, orange / red when usage is high relative to time remaining. Overrides the manual color above while on.";
 
 /* Smart Color (global toggle in Themes) */
 "settings.smartcolor.title" = "Smart Color";
@@ -518,7 +518,7 @@
 "settings.smartcolor.popover.profile" = "Your profile (Patient / Balanced / Vigilant) shifts when each transition happens. Pick the temperament that matches your appetite for risk.";
 
 /* Smart Color profile picker - 3 temperaments tune how readily the system alerts */
-"settings.smartColor.profile.label" = "Sensitivity";
+"settings.smartColor.profile.label" = "Alert profile";
 "settings.smartColor.profile.patient" = "Patient";
 "settings.smartColor.profile.balanced" = "Balanced";
 "settings.smartColor.profile.vigilant" = "Vigilant";
@@ -560,8 +560,8 @@
 "update.brew.dismiss" = "Dismiss";
 
 /* Session Overlay */
-"settings.overlay.title" = "Session Overlay";
-"settings.overlay.toggle" = "Show session overlay";
+"settings.overlay.title" = "Agent Watchers";
+"settings.overlay.toggle" = "Show Agent Watchers";
 
 /* Agent Watchers */
 "settings.watchers.description" = "A floating overlay showing your active Claude Code sessions. Hover to expand, click to jump to a session.";
@@ -570,7 +570,7 @@
 "settings.watchers.trigger.narrow" = "Narrow";
 "settings.watchers.trigger.medium" = "Medium";
 "settings.watchers.trigger.wide" = "Wide";
-"settings.watchers.trigger.hint" = "How close to the screen edge the cursor must get to open the overlay. Minimal keeps the rest of the screen fully clickable; once the overlay pops open the grabable area grows so the cursor can drift without snapping shut.";
+"settings.watchers.trigger.hint" = "How close to the screen edge the cursor must get to open the overlay. Minimal keeps the rest of the screen fully clickable; once the overlay pops open the grabbable area grows so the cursor can drift without snapping shut.";
 "settings.watchers.legend" = "Status legend";
 "settings.watchers.legend.hint" = "Color cues that show on each session tile.";
 "settings.watchers.legend.simple" = "Simple";
@@ -636,7 +636,7 @@
 "settings.performance.dashboard" = "Dashboard";
 "settings.performance.gradient" = "Animated gradient";
 "settings.performance.watchers" = "Agent Watchers";
-"settings.performance.animations" = "Watcher animations";
+"settings.performance.animations" = "Agent Watchers animations";
 "settings.performance.monitor" = "Session Monitor";
 "settings.performance.monitor.toggle" = "Session detection";
 "settings.performance.monitor.warning" = "Disabling this turns off the Agent Watchers overlay entirely.";
@@ -699,9 +699,9 @@
 "sidebar.display" = "Menu bar";
 "sidebar.themes" = "Themes";
 "sidebar.pacing" = "Pacing";
-"sidebar.pacing.subtitle" = "Smart Color, sensitivity, and your workweek schedule.";
+"sidebar.pacing.subtitle" = "Smart Color, alert profile, margin, and your workweek schedule.";
 "sidebar.popover" = "Popover";
-"sidebar.agentWatchers" = "Watchers";
+"sidebar.agentWatchers" = "Agent Watchers";
 "sidebar.notifications" = "Notifications";
 "sidebar.notifications.subtitle" = "Pick which events should fire a notification. Toggles run independently.";
 "sidebar.settings" = "Settings";
@@ -713,7 +713,7 @@
 "studio.surface.menuBar" = "Menu bar";
 "studio.surface.menuBar.hint" = "Segments and styles";
 "studio.surface.themes" = "Themes";
-"studio.surface.themes.hint" = "Colours and glow";
+"studio.surface.themes.hint" = "Colors and glow";
 "theme.preview.title" = "Preview";
 "theme.preview.gauges" = "Gauges";
 "theme.preview.pacing" = "Pacing";
@@ -747,7 +747,7 @@
 
 /* Section subtitles */
 "sidebar.display.subtitle" = "Choose which metrics appear in the menu bar and how they look.";
-"sidebar.themes.subtitle" = "Colours and visual style.";
+"sidebar.themes.subtitle" = "Colors and visual style.";
 "sidebar.agentWatchers.subtitle" = "Floating overlay for your live Claude Code sessions.";
 "sidebar.performance.subtitle" = "Fine-tune CPU usage by disabling features you don't need.";
 "sidebar.settings.subtitle" = "Proxy, refresh interval, and other global preferences.";
@@ -814,7 +814,7 @@
 "popoverElement.sessionPacing" = "Session pacing";
 "popoverElement.weeklyPacing" = "Weekly pacing";
 "popoverElement.fablePacing" = "Fable pacing";
-"popoverElement.watchers" = "Agent watchers";
+"popoverElement.watchers" = "Agent Watchers";
 "popoverElement.providerSwitch" = "Provider switch";
 "popoverElement.timestamp" = "Updated timestamp";
 "popoverElement.openButton" = "Open TokenEater button";
@@ -950,7 +950,7 @@
 
 /* Card 2 - Notifications */
 "onboarding.card.notifications.title" = "Notifications";
-"onboarding.card.notifications.status.off" = "off - flick to allow";
+"onboarding.card.notifications.status.off" = "off - click to allow";
 "onboarding.card.notifications.status.on" = "on - heads-up enabled";
 "onboarding.card.notifications.status.denied" = "blocked at system level";
 "onboarding.card.notifications.authorized.scene" = "click to send a test";
@@ -964,7 +964,7 @@
 "onboarding.card.watchers.status.off" = "off - tiles paused";
 
 /* Card 4 - Connect */
-"onboarding.card.connect.status.idle" = "tap to authorize";
+"onboarding.card.connect.status.idle" = "click to authorize";
 "onboarding.card.connect.status.failed" = "access denied";
 "onboarding.card.connect.authorize" = "Authorize";
 "onboarding.card.connect.idle.scene" = "macOS will ask once.\nTap Always Allow when it does.";
@@ -1102,7 +1102,7 @@
 "whatsNew.more.title" = "Also in this release";
 "whatsNew.more.studio" = "Studio keeps the mode you last edited when you leave it, so the layout you just built stays on screen.";
 "whatsNew.more.history" = "History names Claude Opus 5.5 and Sonnet 5.5 instead of counting them as Opus 5 and Sonnet 5.";
-"whatsNew.more.codexPlans" = "Codex Pro Max and Go plans get their own badge, and monthly windows are no longer labelled weekly.";
+"whatsNew.more.codexPlans" = "Codex Pro Max and Go plans get their own badge, and monthly windows are no longer labeled weekly.";
 "whatsNew.more.extraCredits" = "Extra credits with no monthly limit show the amount spent this month instead of zero.";
 "whatsNew.more.decoding" = "Usage keeps loading when Anthropic's answer has a missing or malformed field.";
 "whatsNew.thanks" = "Thanks to @Mayukh-D, who laid the groundwork for several accounts and fixed uncapped extra credits, and to everyone who reported and tested these bugs.";
@@ -1205,14 +1205,14 @@
 "accounts.details.connected" = "Connected";
 "accounts.details.name" = "Name";
 "accounts.name.placeholder" = "Account name";
-"accounts.details.color" = "Colour";
-"accounts.details.color.hint" = "It marks the account next to its numbers. The numbers keep their risk colours.";
-"accounts.color.custom" = "Custom colour";
-"accounts.color.taken" = "Another account wears this colour";
-"accounts.color.alike" = "Another account wears this colour or one close to it: in the menu bar, their rings would look alike.";
-"accounts.color.nearRisk" = "This colour is close to one the gauges use for risk, so the mark could be read as a warning.";
+"accounts.details.color" = "Color";
+"accounts.details.color.hint" = "It marks the account next to its numbers. The numbers keep their risk colors.";
+"accounts.color.custom" = "Custom color";
+"accounts.color.taken" = "Another account wears this color";
+"accounts.color.alike" = "Another account wears this color or one close to it: in the menu bar, their rings would look alike.";
+"accounts.color.nearRisk" = "This color is close to one the gauges use for risk, so the mark could be read as a warning.";
 "accounts.details.mainName" = "Your main account";
-"accounts.details.mainName.hint" = "With two accounts, the popover, the dashboard and Settings name them, and the menu bar tells them apart by colour. You can rename both later in Settings.";
+"accounts.details.mainName.hint" = "With two accounts, the popover, the dashboard and Settings name them, and the menu bar tells them apart by color. You can rename both later in Settings.";
 "accounts.details.addToMenuBar" = "Add to the menu bar";
 "accounts.details.preview.now" = "Now";
 "accounts.details.preview.with" = "With %@";
@@ -1228,7 +1228,7 @@
 "accounts.row.main" = "Main";
 "accounts.row.tracking" = "Tracked. Turn off to pause this account: no read, no request, its last numbers stay.";
 "accounts.row.paused.help" = "Paused. Turn on to track this account again.";
-"accounts.row.edit" = "Name and colour…";
+"accounts.row.edit" = "Name and color…";
 "accounts.row.remove" = "Remove…";
 "accounts.row.more" = "More";
 "accounts.remove.title" = "Remove %@?";
