@@ -40,10 +40,11 @@ enum DS {
         static let glassBorderHi = Color.white.opacity(0.14)
         static let glassBorderLo = Color.white.opacity(0.04)
 
-        // Text -> exact site values
+        // Text -> the site's values, tertiary raised to read at 4.5:1 or
+        // more on every surface it sits on (#63636E reached 2.5 to 3.1).
         static let textPrimary   = Color(hex: "#F5F5F7")
         static let textSecondary = Color(hex: "#A1A1AA")
-        static let textTertiary  = Color(hex: "#63636E")
+        static let textTertiary  = Color(hex: "#92929C")
         static let textDisabled  = Color(hex: "#63636E").opacity(0.4)
 
         // Module accents -> hues native to the site plus the Studio violet.

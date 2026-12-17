@@ -41,7 +41,7 @@ func cardLabel(_ text: String) -> some View {
 
 func darkToggle(_ label: String, isOn: Binding<Bool>) -> some View {
     HStack {
-        Toggle("", isOn: isOn)
+        Toggle(label, isOn: isOn)
             .toggleStyle(.switch)
             .tint(DS.Palette.accentSettings)
             .labelsHidden()

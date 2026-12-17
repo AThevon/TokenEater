@@ -954,6 +954,10 @@ final class StatusBarController: NSObject {
         )
         window.isOpaque = false
         window.backgroundColor = .clear
+        // The window is drawn for a dark appearance only: on a Mac in light
+        // mode, its materials, menus and system greys turned light behind
+        // white text.
+        window.appearance = NSAppearance(named: .darkAqua)
         window.hasShadow = true
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden

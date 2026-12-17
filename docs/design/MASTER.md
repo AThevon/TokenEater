@@ -55,7 +55,7 @@ static let glassBorderLo  = Color.white.opacity(0.03)  // inactive border
 ```swift
 static let textPrimary    = Color(hex: "#F5F5F7")  // titles, critical values
 static let textSecondary  = Color(hex: "#A1A1AA")  // body, descriptions
-static let textTertiary   = Color(hex: "#63636E")  // labels, meta, hints
+static let textTertiary   = Color(hex: "#92929C")  // labels, meta, hints (4.5:1 or more on every surface)
 static let textDisabled   = Color(hex: "#63636E").opacity(0.4)
 ```
 

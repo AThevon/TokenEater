@@ -909,6 +909,8 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: element.isHidden ? "editor.show" : "editor.hide"))
+                .accessibilityLabel(Text(element.isHidden ? "editor.show" : "editor.hide"))
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
 
@@ -920,6 +922,8 @@ private struct ElementRow: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "editor.remove"))
+                .accessibilityLabel(Text("editor.remove"))
                 .disabled(!canDisable)
                 .opacity(canDisable ? 1 : 0.35)
             }

@@ -54,7 +54,7 @@ struct PacingSectionView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
-                        Toggle("", isOn: $settingsStore.display.smartColorEnabled)
+                        Toggle(String(localized: "settings.smartcolor.title"), isOn: $settingsStore.display.smartColorEnabled)
                             .toggleStyle(.switch)
                             .tint(DS.Palette.accentSettings)
                             .labelsHidden()
@@ -160,7 +160,7 @@ struct PacingSectionView: View {
                         }
                     }
                     Spacer()
-                    Toggle("", isOn: $settingsStore.pacing.workweekEnabled)
+                    Toggle(String(localized: "settings.pacing.workweek"), isOn: $settingsStore.pacing.workweekEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
@@ -176,7 +176,7 @@ struct PacingSectionView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.65))
                         Spacer()
-                        Toggle("", isOn: $settingsStore.pacing.hoursEnabled)
+                        Toggle(String(localized: "settings.pacing.workweek.hours"), isOn: $settingsStore.pacing.hoursEnabled)
                             .labelsHidden()
                             .toggleStyle(.switch)
                     }
