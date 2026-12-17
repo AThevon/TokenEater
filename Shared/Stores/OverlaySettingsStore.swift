@@ -43,6 +43,11 @@ final class OverlaySettingsStore: ObservableObject {
         didSet { UserDefaults.standard.set(watcherVisibility.rawValue, forKey: "watcherVisibility") }
     }
 
+    /// Keep the Mac awake while a watched session is working (#262).
+    @Published var watchersKeepAwake: Bool {
+        didSet { UserDefaults.standard.set(watchersKeepAwake, forKey: "watchersKeepAwake") }
+    }
+
     // Performance
     @Published var watcherAnimationsEnabled: Bool {
         didSet { UserDefaults.standard.set(watcherAnimationsEnabled, forKey: "watcherAnimationsEnabled") }
@@ -69,6 +74,7 @@ final class OverlaySettingsStore: ObservableObject {
             .flatMap(WatcherScanInterval.init(rawValue:)) ?? .twoSeconds
         self.watcherVisibility = (UserDefaults.standard.object(forKey: "watcherVisibility") as? Int)
             .flatMap(WatcherVisibility.init(rawValue:)) ?? .thirtyMinutes
+        self.watchersKeepAwake = UserDefaults.standard.bool(forKey: "watchersKeepAwake")
         self.watcherAnimationsEnabled = UserDefaults.standard.object(forKey: "watcherAnimationsEnabled") as? Bool ?? true
     }
 }

@@ -619,8 +619,14 @@
 "settings.watchers.display" = "Mode d'affichage";
 "settings.watchers.display.branchPriority" = "Branche prioritaire";
 "settings.watchers.display.projectAndBranch" = "Projet + Branche";
+"settings.watchers.display.sessionTitle" = "Titre de session";
 "settings.watchers.scanrate" = "Fréquence de scan";
 "settings.watchers.visibility" = "Visibilité";
+"settings.watchers.keepAwake" = "Rester éveillé";
+"settings.watchers.keepAwake.hint" = "Ton Mac ne se met pas en veille tout seul tant qu'une session réfléchit ou exécute quelque chose. L'écran peut quand même s'éteindre, et fermer le capot le met toujours en veille.";
+"settings.watchers.keepAwake.toggle" = "Garder le Mac éveillé tant qu'un agent travaille";
+"settings.watchers.keepAwake.idle" = "Aucune session ne travaille : ton Mac se met en veille comme d'habitude.";
+"settings.watchers.keepAwake.active" = "Une session travaille : ton Mac reste éveillé.";
 "settings.watchers.display.branchPriority.hint" = "Affiche la branche git en titre quand elle n'est pas par défaut, sinon le nom du projet.";
 "settings.watchers.display.projectAndBranch.hint" = "Affiche toujours le nom du projet en titre, avec la branche à côté du statut.";
 

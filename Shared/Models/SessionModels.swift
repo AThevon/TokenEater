@@ -7,6 +7,14 @@ enum SessionState: String, Sendable {
     case waiting
     case subagent
     case compacting
+
+    /// Whether the agent is busy, as opposed to done or waiting for the user.
+    var isWorking: Bool {
+        switch self {
+        case .thinking, .toolExec, .subagent, .compacting: return true
+        case .idle, .waiting: return false
+        }
+    }
 }
 
 enum SessionSourceKind: Sendable {
@@ -38,6 +46,16 @@ struct ClaudeSession: Identifiable, Sendable {
     /// (`nameSource == "user"`, i.e. renamed via `/rename`). Nil when the
     /// session only has an auto-derived name or no registry entry exists.
     var userSessionName: String?
+
+    /// The title Claude Code wrote for the conversation, as its session list
+    /// shows it. Nil until it has written one.
+    var sessionTitle: String? = nil
+
+    /// Title for session-title mode: the user's own name first, then Claude
+    /// Code's title, then the project while there is neither.
+    var titledName: String {
+        userSessionName ?? sessionTitle ?? projectName
+    }
 
     var model: String?
     var state: SessionState

@@ -635,6 +635,9 @@ final class SettingsStore: ObservableObject {
     var watcherVisibility: WatcherVisibility {
         get { overlay.watcherVisibility } set { overlay.watcherVisibility = newValue }
     }
+    var watchersKeepAwake: Bool {
+        get { overlay.watchersKeepAwake } set { overlay.watchersKeepAwake = newValue }
+    }
     var watcherAnimationsEnabled: Bool {
         get { overlay.watcherAnimationsEnabled } set { overlay.watcherAnimationsEnabled = newValue }
     }

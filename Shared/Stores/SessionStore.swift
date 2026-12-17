@@ -59,10 +59,36 @@ final class SessionStore: ObservableObject {
     }
 
     private let monitorService: SessionMonitorServiceProtocol
+    private let sleepPrevention: SleepPreventionServiceProtocol
     private var cancellable: AnyCancellable?
 
-    init(monitorService: SessionMonitorServiceProtocol = SessionMonitorService()) {
+    init(
+        monitorService: SessionMonitorServiceProtocol = SessionMonitorService(),
+        sleepPrevention: SleepPreventionServiceProtocol = SleepPreventionService()
+    ) {
         self.monitorService = monitorService
+        self.sleepPrevention = sleepPrevention
+    }
+
+    // MARK: - Keeping the Mac awake (#262)
+
+    /// Whether working sessions keep the Mac awake. Off until the user asks.
+    var keepsMacAwake = false {
+        didSet { updateSleepPrevention() }
+    }
+
+    /// How long a busy session may go without writing a line before it stops
+    /// counting. Long enough for a slow build, short enough that a permission
+    /// prompt nobody answers does not keep the Mac up all night.
+    nonisolated static let silenceLimit: TimeInterval = 60 * 60
+
+    /// The sessions that count as an agent at work right now.
+    func workingSessions(now: Date = Date()) -> [ClaudeSession] {
+        activeSessions.filter { $0.state.isWorking && now.timeIntervalSince($0.lastUpdate) < Self.silenceLimit }
+    }
+
+    private func updateSleepPrevention() {
+        sleepPrevention.setPreventsSleep(keepsMacAwake && !workingSessions().isEmpty)
     }
 
     func bind() {
@@ -71,6 +97,7 @@ final class SessionStore: ObservableObject {
             .sink { [weak self] sessions in
                 guard let self else { return }
                 self.sessions = sessions
+                self.updateSleepPrevention()
                 // Session-scoped hide: once a hidden session leaves the scan,
                 // forget it so the next session in the same project shows up.
                 if !self.hiddenSessionIds.isEmpty {
@@ -91,6 +118,8 @@ final class SessionStore: ObservableObject {
     func stopMonitoring() {
         monitorService.stopMonitoring()
         cancellable = nil
+        // Nothing will say when these sessions end any more.
+        sleepPrevention.setPreventsSleep(false)
     }
 
     /// Push the user's watcher scan cadence to the monitor service.

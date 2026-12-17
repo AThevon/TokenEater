@@ -619,8 +619,14 @@
 "settings.watchers.display" = "Display mode";
 "settings.watchers.display.branchPriority" = "Branch priority";
 "settings.watchers.display.projectAndBranch" = "Project + Branch";
+"settings.watchers.display.sessionTitle" = "Session title";
 "settings.watchers.scanrate" = "Scan rate";
 "settings.watchers.visibility" = "Visibility";
+"settings.watchers.keepAwake" = "Keep awake";
+"settings.watchers.keepAwake.hint" = "Your Mac does not go to sleep on its own while a session is thinking or running something. The display can still turn off, and closing the lid still puts it to sleep.";
+"settings.watchers.keepAwake.toggle" = "Keep the Mac awake while an agent works";
+"settings.watchers.keepAwake.idle" = "No session is working: your Mac sleeps as usual.";
+"settings.watchers.keepAwake.active" = "A session is working: your Mac stays awake.";
 "settings.watchers.display.branchPriority.hint" = "Shows the git branch as the title when on a non-default branch, otherwise the project name.";
 "settings.watchers.display.projectAndBranch.hint" = "Always shows the project name as the title, with the branch displayed next to the status.";
 

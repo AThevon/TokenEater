@@ -34,6 +34,7 @@ struct AgentWatchersSectionView: View {
 
                 styleGroup
                 behaviorGroup
+                keepAwakeGroup
                 legendGroup
                 terminalSetupRow
 
@@ -71,6 +72,14 @@ struct AgentWatchersSectionView: View {
         }
     }
 
+    private func displayModeIcon(_ mode: WatcherDisplayMode) -> String {
+        switch mode {
+        case .branchPriority: return "arrow.triangle.branch"
+        case .projectAndBranch: return "folder.fill"
+        case .sessionTitle: return "text.quote"
+        }
+    }
+
     // MARK: - Behavior group
 
     private var behaviorGroup: some View {
@@ -82,7 +91,7 @@ struct AgentWatchersSectionView: View {
                     ForEach(WatcherDisplayMode.allCases, id: \.self) { mode in
                         BinaryChoiceChip(
                             label: mode.label,
-                            icon: mode == .branchPriority ? "arrow.triangle.branch" : "folder.fill",
+                            icon: displayModeIcon(mode),
                             isActive: settingsStore.watcherDisplayMode == mode
                         ) {
                             settingsStore.watcherDisplayMode = mode
@@ -211,6 +220,27 @@ struct AgentWatchersSectionView: View {
         }
     }
 
+    // MARK: - Keep awake group
+
+    private var keepAwakeGroup: some View {
+        groupSection(title: "settings.watchers.keepAwake", subtitle: "settings.watchers.keepAwake.hint") {
+            VStack(alignment: .leading, spacing: 8) {
+                darkToggle(String(localized: "settings.watchers.keepAwake.toggle"), isOn: $settingsStore.overlay.watchersKeepAwake)
+                if settingsStore.watchersKeepAwake {
+                    let working = sessionStore.workingSessions().count
+                    Label(
+                        working == 0
+                            ? String(localized: "settings.watchers.keepAwake.idle")
+                            : String(localized: "settings.watchers.keepAwake.active"),
+                        systemImage: working == 0 ? "moon.zzz" : "cup.and.saucer.fill"
+                    )
+                    .font(.system(size: 11))
+                    .foregroundStyle(working == 0 ? .white.opacity(0.5) : DS.Palette.brandPrimary)
+                }
+            }
+        }
+    }
+
     // MARK: - Legend group
 
     private var legendGroup: some View {
@@ -336,6 +366,7 @@ struct AgentWatchersSectionView: View {
         settingsStore.watcherScanInterval = .twoSeconds
         settingsStore.watcherVisibility = .thirtyMinutes
         settingsStore.watcherAnimationsEnabled = true
+        settingsStore.watchersKeepAwake = false
     }
 
     // MARK: - Style preview cards
