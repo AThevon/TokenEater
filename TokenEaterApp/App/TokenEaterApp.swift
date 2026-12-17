@@ -4,7 +4,7 @@ import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var historyWidgetStore: HistoryWidgetStore!
-    var codexStore: CodexUsageStore!
+    var providersStore: ProvidersStore!
     var usageStore: UsageStore!
     var themeStore: ThemeStore!
     var settingsStore: SettingsStore!
@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(
             usageStore: usageStore,
-            codexStore: codexStore,
+            providersStore: providersStore,
             themeStore: themeStore,
             settingsStore: settingsStore,
             updateStore: updateStore,
@@ -120,7 +120,7 @@ struct TokenEaterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     private let historyWidgetStore: HistoryWidgetStore
-    private let codexStore: CodexUsageStore
+    private let providersStore: ProvidersStore
     private let usageStore: UsageStore
     private let themeStore: ThemeStore
     private let settingsStore: SettingsStore
@@ -152,7 +152,8 @@ struct TokenEaterApp: App {
         PrototypeAccountMigration.run()
 
         self.historyWidgetStore = HistoryWidgetStore()
-        self.codexStore = CodexUsageStore()
+        // Every provider other than Claude: Codex, read through its source.
+        self.providersStore = ProvidersStore(codex: ProviderUsageStore(source: CodexUsageSource()))
         // The main account's store reads the folder the user chose for it,
         // `~/.claude` unless they chose another one (#294).
         let mainNotifications = NotificationService()
@@ -181,7 +182,7 @@ struct TokenEaterApp: App {
 
         NotificationService().setupDelegate()
         appDelegate.historyWidgetStore = historyWidgetStore
-        appDelegate.codexStore = codexStore
+        appDelegate.providersStore = providersStore
         appDelegate.usageStore = usageStore
         appDelegate.themeStore = themeStore
         appDelegate.settingsStore = settingsStore
