@@ -44,6 +44,10 @@ struct MonitoringView: View {
     /// The rows of All that show their cards (from three sections, see
     /// `MonitoringColumns.usesRows`). Not stored: every visit starts folded.
     @State private var openRows: Set<HomeSection> = []
+    /// Whether the page is wide enough for two sections abreast. Written
+    /// only when the width crosses `MonitoringColumns.twoAbreastMinimumWidth`,
+    /// so a resize changes it once, not on every frame.
+    @State private var pageFitsTwoAbreast = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.glowIntensity) private var glowIntensity
 
@@ -239,9 +243,11 @@ struct MonitoringView: View {
     /// Two per row only where two fit side by side; a narrower page stacks
     /// them in every layout.
     ///
-    /// The width decides through `ViewThatFits`, not a measured `@State`:
-    /// nothing to store on every frame of a resize, nothing stale after a
-    /// mode switch, and the first frame is already the right layout.
+    /// The width decides through a yes or no that changes only when the
+    /// page crosses the threshold, not through `ViewThatFits`: that one
+    /// measured every card of both sections at the threshold width before
+    /// laying them out at the real one, on every frame of a resize, and
+    /// the two-per-row page dropped a frame in three.
     @ViewBuilder
     private var comparison: some View {
         let shown = comparisonColumns
@@ -249,11 +255,15 @@ struct MonitoringView: View {
             sectionRowsFolded(shown)
         } else if MonitoringColumns.perRow(layout: settingsStore.homeLayout, sections: shown.count) > 1 {
             let minimum = MonitoringColumns.twoAbreastMinimumWidth(spacing: DS.Spacing.md)
-            ViewThatFits(in: .horizontal) {
-                sectionRows(shown, perRow: 2)
-                    .frame(minWidth: minimum, idealWidth: minimum, maxWidth: .infinity)
-                sectionRows(shown, perRow: 1)
-            }
+            sectionRows(shown, perRow: pageFitsTwoAbreast ? 2 : 1)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: TwoAbreastFitKey.self, value: proxy.size.width >= minimum)
+                    }
+                )
+                .onPreferenceChange(TwoAbreastFitKey.self) { fits in
+                    if let fits, fits != pageFitsTwoAbreast { pageFitsTwoAbreast = fits }
+                }
         } else {
             sectionRows(shown, perRow: 1)
         }
@@ -1575,4 +1585,12 @@ private struct DashboardUpdatedLabel: View {
     private func refresh() {
         relative = date?.formatted(.relative(presentation: .named)) ?? ""
     }
+}
+
+/// Whether the All page is wide enough for two sections side by side, as
+/// the page's own width says. Optional so that the views around it, which
+/// carry the default, can never stand in for that measure.
+private struct TwoAbreastFitKey: PreferenceKey {
+    static let defaultValue: Bool? = nil
+    static func reduce(value: inout Bool?, nextValue: () -> Bool?) { value = value ?? nextValue() }
 }
