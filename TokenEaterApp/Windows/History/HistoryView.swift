@@ -264,18 +264,15 @@ struct HistoryView: View {
     private var accounts: [ClaudeAccountSummary] { settingsStore.claudeAccounts }
 
     /// Points History at the right Claude folders: the account Claude mode
-    /// shows, and every account in All and in Codex mode (whose Claude half
-    /// is gated off anyway). The window bar's mode is the only picker.
+    /// shows, and every account in All and in another provider's mode (whose
+    /// Claude half is gated off anyway). The window bar's mode is the only picker.
     private func syncAccountFilter(modeChanged: Bool) {
         let target: AccountID?
         switch settingsStore.activeProviderMode {
         case .claude:
             target = accounts.count >= 2 ? settingsStore.focusedClaudeAccount : nil
-        case .codex:
-            target = nil
-        case .all:
-            target = nil
-        // Another provider's mode has no Claude half to narrow, like Codex's.
+        // All reads every account; any other provider's mode has no Claude
+        // half to narrow.
         default:
             target = nil
         }
@@ -793,15 +790,30 @@ struct HistoryView: View {
         }
     }
 
+    /// The provider whose mode is on screen when its tool keeps no
+    /// transcripts History can read: its page can only ever be empty, and
+    /// says why rather than inviting the user to go and use it.
+    private var providerWithoutHistory: ProviderID? {
+        guard let provider = settingsStore.activeProviderMode.provider, provider != .claude,
+              let descriptor = ProviderRegistry.descriptor(for: provider),
+              !descriptor.supports(.history) else { return nil }
+        return provider
+    }
+
     private var emptyState: some View {
-        VStack(spacing: DS.Spacing.sm) {
+        let unsupported = providerWithoutHistory
+        return VStack(spacing: DS.Spacing.sm) {
             Image(systemName: "tray")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
-            Text(String(localized: "history.empty.title"))
+            Text(unsupported.map {
+                String(format: String(localized: "history.empty.unsupported.title"), $0.displayName)
+            } ?? String(localized: "history.empty.title"))
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.textSecondary)
-            Text(String(localized: "history.empty.subtitle"))
+            Text(unsupported.map {
+                String(format: String(localized: "history.empty.unsupported.subtitle"), $0.displayName)
+            } ?? String(localized: "history.empty.subtitle"))
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.textTertiary)
                 .multilineTextAlignment(.center)
@@ -1393,7 +1405,7 @@ struct HistoryView: View {
         case .sonnet: return Color(hex: "#5BC489")
         case .haiku:  return Color(hex: "#4FB7B0")
         default:
-            guard family.isCodex else { return Color(hex: "#9B8BD9") }
+            guard family.provider != .claude else { return Color(hex: "#9B8BD9") }
             let palette = ["#6AAEF5", "#B695F5", "#55C8D9", "#E58FAD", "#80A8E8"]
             let hash = family.rawValue.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }
             return Color(hex: palette[Int(hash % UInt64(palette.count))])

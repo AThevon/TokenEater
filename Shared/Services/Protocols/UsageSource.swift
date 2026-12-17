@@ -70,7 +70,15 @@ protocol UsageSource: AnyObject, Sendable {
 
     // MARK: History
 
-    /// The folders holding the provider's own transcripts, for History. Not
-    /// read through here yet: `SessionHistoryService` still resolves Codex's.
+    /// The folders holding the provider's own transcripts, for History
+    /// (`ProviderUsageStore.transcriptSource`). Empty for a provider that
+    /// keeps none.
     var transcriptRoots: [URL] { get }
+    /// How those transcripts are written, which picks the parser. Nil when
+    /// the app has no parser for them: the provider then adds no History leg.
+    var transcriptFormat: TranscriptFormat? { get }
+}
+
+extension UsageSource {
+    var transcriptFormat: TranscriptFormat? { nil }
 }

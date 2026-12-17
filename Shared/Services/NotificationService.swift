@@ -64,64 +64,168 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
 
 // MARK: - Surface
 
-/// Identifier for each metric the service tracks. Drives copy lookup, the
-/// last-level UserDefaults key, and the toggle gate.
-private enum Surface: String {
-    case fiveHour
-    case weekly
-    case sonnet
-    case fable
-    case codexSession
-    case codexWeekly
-
+/// One metric the service tracks: Claude's buckets, and each alerting window
+/// of the other providers. Its `name` keys the state machines
+/// (`lastLevel_<name>`, `lastPacing_<name>`, `lastResetsAt_<name>`) and ends
+/// the alert identifiers (`escalation_<name>`), so it never changes once
+/// shipped.
+private struct Surface {
+    let name: String
     /// Which provider the alert is about. It goes in the banner subtitle and
     /// in the thread identifier, so macOS groups each provider's alerts
     /// together and every banner says who it is about.
-    var provider: MetricProvider {
-        switch self {
-        case .codexSession, .codexWeekly: return .codex
-        case .fiveHour, .weekly, .sonnet, .fable: return .claude
-        }
+    let provider: ProviderID
+    let copy: AlertCopy
+
+    /// Only Claude surfaces belong to an account: their identifiers carry the
+    /// account the service speaks for. Every other provider keeps the
+    /// identifiers its surfaces were born with.
+    var isAccountScoped: Bool { provider == .claude }
+
+    static let fiveHour = Surface(name: "fiveHour", provider: .claude, copy: .fiveHour)
+    static let weekly = Surface(name: "weekly", provider: .claude, copy: .weekly)
+    static let sonnet = Surface(name: "sonnet", provider: .claude, copy: .named("sonnet"))
+    static let fable = Surface(name: "fable", provider: .claude, copy: .named("fable"))
+}
+
+/// Which strings an alert reads, and how its dates are written.
+///
+/// Deliberately shared between providers: a session window is a session
+/// window whoever serves it, and the provider is named in the subtitle rather
+/// than baked into every title. The Codex family used to duplicate all of
+/// this with a "Codex " prefix, which meant Claude's alerts were the
+/// anonymous ones and a third provider would have cost twenty more strings
+/// to translate.
+private struct AlertCopy {
+    /// `notif.title.<titleFamily>.<level>`.
+    let titleFamily: String
+    /// `notif.body.<bodyFamily>.<level>`.
+    let bodyFamily: String
+    /// The window's own name, for the titles written around one ("%@ almost
+    /// gone"): a model's name, or a short session's length.
+    let subject: String?
+    /// Windows shorter than a day render a countdown ("2h 15min left");
+    /// longer ones render a weekday and time.
+    let countdown: Bool
+    /// The 5-hour window's orange title names the pace ("Burning the 5h").
+    let pacingTitle: Bool
+    /// `notif.title.reset.<resetFamily>`, the "your quota is back" alert.
+    let resetFamily: String
+
+    static let fiveHour = AlertCopy(
+        titleFamily: "fivehour", bodyFamily: "fivehour", subject: nil,
+        countdown: true, pacingTitle: true, resetFamily: "session"
+    )
+    static let weekly = named("weekly")
+
+    /// A family whose every string is its own and whose dates are days.
+    static func named(_ family: String, subject: String? = nil) -> AlertCopy {
+        AlertCopy(
+            titleFamily: family, bodyFamily: family, subject: subject,
+            countdown: false, pacingTitle: false, resetFamily: family
+        )
     }
 
-    /// Which copy family the alert reads.
+    /// The copy a provider's window reads, nil for a window with none
+    /// written for it (an unfamiliar length), which is tracked on screen but
+    /// never alerted about.
     ///
-    /// Deliberately shared between providers: a session window is a session
-    /// window whoever serves it, and the provider is named in the subtitle
-    /// rather than baked into every title. The Codex family used to duplicate
-    /// all of this with a "Codex " prefix, which meant Claude's alerts were
-    /// the anonymous ones and a third provider would have cost twenty more
-    /// strings to translate.
-    var bodyFamily: String {
-        switch self {
-        case .fiveHour, .codexSession: return "fivehour"
-        case .weekly, .codexWeekly: return "weekly"
-        case .sonnet: return "sonnet"
-        case .fable: return "fable"
+    /// A short window that is not five hours keeps the 5-hour bodies (they
+    /// never name the length) under a title that names its own; a daily one
+    /// does the same with its own titles. Per-model windows name the model.
+    ///
+    /// - Parameter legacy: Codex, whose session window reads the 5-hour copy
+    ///   whatever length it declares, as it always has.
+    static func window(_ window: ProviderWindowSnapshot, legacy: Bool = false) -> AlertCopy? {
+        if let model = window.modelID {
+            return .named("model", subject: window.title ?? model)
         }
-    }
-
-    /// Copy family for the "your quota is back" alert. Provider-neutral on
-    /// purpose: only OpenAI fires it today, and Claude gaining the same
-    /// detector must not mean writing the strings again.
-    var resetFamily: String {
-        usesCountdownBody ? "session" : "weekly"
-    }
-
-    /// Windows shorter than a day render a countdown ("2h 15min left"); longer
-    /// ones render a weekday and time.
-    var usesCountdownBody: Bool {
-        self == .fiveHour || self == .codexSession
-    }
-
-    init?(codexKind: CodexWindowKind) {
-        switch codexKind {
-        case .session: self = .codexSession
-        case .weekly: self = .codexWeekly
-        // An unfamiliar window has no copy written for it, so it is tracked on
-        // the dashboard but never notified about.
+        switch window.cadence {
+        case .session:
+            guard !legacy, Int(window.windowDuration) != 5 * 3600 else { return .fiveHour }
+            return AlertCopy(
+                titleFamily: "session", bodyFamily: "fivehour", subject: window.label,
+                countdown: true, pacingTitle: false, resetFamily: "session"
+            )
+        case .daily:
+            return AlertCopy(
+                titleFamily: "daily", bodyFamily: "fivehour", subject: nil,
+                countdown: true, pacingTitle: false, resetFamily: "daily"
+            )
+        case .weekly: return .weekly
+        case .monthly: return .named("monthly")
         case .other: return nil
         }
+    }
+}
+
+/// Where a provider's alerts live: their identifiers and state keys.
+///
+/// Codex's names are the ones 6.x shipped, frozen by
+/// `CodexNotificationCharacterizationTests`: a renamed identifier doubles
+/// banners, a renamed state key forgets every baseline and fires again. Its
+/// two surfaces are named after the window (`codexSession`, `codexWeekly`),
+/// and only those two alert. A provider added later gets names built from
+/// its id and the window's (`<id>:<window id>`), which `ProviderID` and
+/// `ProviderWindow` keep stable and unique, so no name is invented per
+/// provider.
+struct ProviderAlertNaming: Equatable {
+    let provider: ProviderID
+    /// True for Codex: the table of names 6.x shipped.
+    let isLegacy: Bool
+
+    init(_ provider: ProviderID) {
+        self.provider = provider
+        self.isLegacy = provider == .codex
+    }
+
+    /// The surface a window alerts under; nil when it never alerts.
+    func surfaceName(for window: ProviderWindowSnapshot) -> String? {
+        guard isLegacy else { return "\(provider.rawValue):\(window.id)" }
+        guard window.isAccountWide else { return nil }
+        switch window.cadence {
+        case .session: return "codexSession"
+        case .weekly: return "codexWeekly"
+        case .daily, .monthly, .other: return nil
+        }
+    }
+
+    /// The cadences that have a reminder, in the order they are scheduled.
+    var reminderCadences: [WindowCadence] {
+        isLegacy ? [.session, .weekly] : [.session, .daily, .weekly, .monthly]
+    }
+
+    func reminderID(_ cadence: WindowCadence) -> String {
+        "reminder_\(provider.rawValue)_\(cadence.rawValue)"
+    }
+
+    func resetID(_ surface: String) -> String {
+        isLegacy ? "codex_reset_\(surface)" : "reset_\(surface)"
+    }
+
+    func resetAtKey(_ surface: String) -> String {
+        isLegacy ? "codexResetAt_\(surface)" : "resetAt_\(surface)"
+    }
+
+    func utilizationKey(_ surface: String) -> String {
+        isLegacy ? "codexUtilization_\(surface)" : "utilization_\(surface)"
+    }
+
+    var tokenExpiredID: String { "\(provider.rawValue)_token_expired" }
+
+    var tokenAlertFiredKey: String {
+        isLegacy ? "lastCodexTokenExpiredFiredAt" : "lastTokenExpiredFiredAt_\(provider.rawValue)"
+    }
+}
+
+private extension ProviderWindowSnapshot {
+    /// The model a `model:` window meters (see `ProviderWindow.modelID`).
+    var modelID: String? {
+        ProviderWindow(id: id, usedPercent: 0, resetsAt: nil, duration: 0).modelID
+    }
+
+    var isAccountWide: Bool {
+        ProviderWindow(id: id, usedPercent: 0, resetsAt: nil, duration: 0).isAccountWide
     }
 }
 
@@ -213,9 +317,9 @@ final class NotificationService: NotificationServiceProtocol {
     }
 
     /// The identifier of a surface's alert. Only Claude surfaces belong to an
-    /// account; Codex ones keep their historical identifiers.
+    /// account; every other provider's keep the identifiers they were born with.
     private func surfaceID(_ base: String, _ surface: Surface) -> String {
-        surface.provider == .claude ? claudeID(base) : base
+        surface.isAccountScoped ? claudeID(base) : base
     }
 
     /// Every identifier an account's Claude alerts can use, pending reminders
@@ -223,7 +327,7 @@ final class NotificationService: NotificationServiceProtocol {
     /// behind in Notification Center.
     static func claudeIdentifiers(for account: AccountID) -> [String] {
         let surfaces: [Surface] = [.fiveHour, .weekly, .sonnet, .fable]
-        let bases = surfaces.flatMap { ["escalation_\($0.rawValue)", "recovery_\($0.rawValue)"] }
+        let bases = surfaces.flatMap { ["escalation_\($0.name)", "recovery_\($0.name)"] }
             + [PacingZone.hot, .warning].map { "pacing_claude_\($0.rawValue)" }
             + ["escalation_extra", "recovery_extra", "reminder_session", "reminder_weekly", "token_expired"]
         return bases.map { $0 + account.storageSuffix }
@@ -298,9 +402,9 @@ final class NotificationService: NotificationServiceProtocol {
     // MARK: - Surface check
 
     /// - Parameter allowsRecovery: false for surfaces whose "you are back"
-    ///   signal is delivered by a dedicated alert instead. Codex windows use the
-    ///   explicit window-reset notification, so letting this fire too would
-    ///   announce the same rollover twice.
+    ///   signal is delivered by a dedicated alert instead. Every provider but
+    ///   Claude uses the explicit window-reset notification, so letting this
+    ///   fire too would announce the same rollover twice.
     private func checkSurface(
         _ surface: Surface,
         snapshot: MetricSnapshot,
@@ -308,7 +412,7 @@ final class NotificationService: NotificationServiceProtocol {
         toggles: NotificationToggles,
         allowsRecovery: Bool = true
     ) {
-        let key = "lastLevel_\(surface.rawValue)"
+        let key = "lastLevel_\(surface.name)"
         let previousRaw = state.lastLevel(forKey: key)
         let previous = UsageLevel(rawValue: previousRaw) ?? .green
         let absoluteLevel: UsageLevel = .from(pct: snapshot.pct, thresholds: toggles.thresholds)
@@ -328,7 +432,7 @@ final class NotificationService: NotificationServiceProtocol {
         // green mid-window (#244) - which produced a false "weekly reset"
         // notification on a random weekday. The baseline updates every call,
         // independent of the level-change guard below.
-        let resetKey = "lastResetsAt_\(surface.rawValue)"
+        let resetKey = "lastResetsAt_\(surface.name)"
         let previousReset = state.lastResetsAt(forKey: resetKey)
         let windowDidReset: Bool = {
             guard let now = snapshot.resetsAt, let previousReset else { return false }
@@ -375,20 +479,20 @@ final class NotificationService: NotificationServiceProtocol {
         let content = content(for: surface.provider)
         content.title = title(for: surface, level: level, pacing: pacing, paceDriven: paceDriven)
         content.body = body(for: surface, level: level, snapshot: snapshot, pacing: pacing, paceDriven: paceDriven)
-        send(id: surfaceID("escalation_\(surface.rawValue)", surface), content: content)
+        send(id: surfaceID("escalation_\(surface.name)", surface), content: content)
     }
 
     private func notifyRecovery(surface: Surface, snapshot: MetricSnapshot) {
         let content = content(for: surface.provider)
-        content.title = NSLocalizedString("notif.title.\(surface.bodyFamily).green", comment: "")
+        content.title = localized("notif.title.\(surface.copy.titleFamily).green", subject: surface.copy.subject)
         content.body = recoveryBody(surface: surface, resetsAt: snapshot.resetsAt)
-        send(id: surfaceID("recovery_\(surface.rawValue)", surface), content: content)
+        send(id: surfaceID("recovery_\(surface.name)", surface), content: content)
     }
 
     // MARK: - Pacing transitions
 
     private func checkPacingTransition(_ zone: PacingZone, surface: Surface, toggles: NotificationToggles) {
-        let key = "lastPacing_\(surface.rawValue)"
+        let key = "lastPacing_\(surface.name)"
         let previous = state.lastPacing(forKey: key) ?? PacingZone.onTrack.rawValue
 
         // Only fire on entry to a "loud" zone, and only if the toggle for that
@@ -454,72 +558,130 @@ final class NotificationService: NotificationServiceProtocol {
         }
     }
 
-    // MARK: - Codex
+    // MARK: - Other providers
 
-    private static let codexReminderIdentifiers = ["reminder_codex_session", "reminder_codex_weekly"]
-
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles) {
-        guard toggles.masterEnabled, toggles.codex.enabled else {
-            cancelCodexReminders()
+    /// Every provider but Claude, read from its windows. Codex runs through
+    /// here like any other: its two surfaces, identifiers and state keys come
+    /// from its naming table (`ProviderAlertNaming`), so nothing it leaves
+    /// behind changed when it stopped having a method of its own.
+    func evaluate(provider: ProviderID, windows: [ProviderWindowSnapshot], toggles: NotificationToggles) {
+        guard let naming = alertNaming(for: provider) else { return }
+        let switches = toggles.toggles(for: provider)
+        guard toggles.masterEnabled, switches.enabled else {
+            cancelReminders(provider: provider)
             return
         }
 
-        let session = windows.first { $0.kind == .session }
-        let weekly = windows.first { $0.kind == .weekly }
+        let surfaced: [(window: ProviderWindowSnapshot, surface: Surface)] = windows.compactMap { window in
+            guard let name = naming.surfaceName(for: window),
+                  let copy = AlertCopy.window(window, legacy: naming.isLegacy) else { return nil }
+            if window.modelID != nil, !switches.trackModels { return nil }
+            return (window, Surface(name: name, provider: provider, copy: copy))
+        }
 
         // The rollover alert runs before the level machine so a reset is
         // announced as "quota is back", not as a level dip. They keep separate
         // state keys, so the order is a readability choice, not a dependency.
-        if toggles.codex.windowReset {
-            for window in windows {
-                checkCodexWindowReset(window)
+        if switches.windowReset {
+            for entry in surfaced {
+                checkWindowReset(entry.window, surface: entry.surface, naming: naming)
             }
         }
 
-        if let session, toggles.codex.trackSession {
-            checkSurface(.codexSession, snapshot: session.metricSnapshot, pacing: session.pacing?.zone, toggles: toggles, allowsRecovery: false)
-        }
-        if let weekly, toggles.codex.trackWeekly {
-            checkSurface(.codexWeekly, snapshot: weekly.metricSnapshot, pacing: weekly.pacing?.zone, toggles: toggles, allowsRecovery: false)
+        // One state machine per surface, fed by its first window: the
+        // account-wide ones by cadence (session, daily, weekly, monthly),
+        // then the per-model ones in the order the provider listed them.
+        var seen = Set<String>()
+        let primary = surfaced
+            .filter { seen.insert($0.surface.name).inserted }
+            .enumerated()
+            .sorted { lhs, rhs in
+                let l = Self.alertOrder(lhs.element.window), r = Self.alertOrder(rhs.element.window)
+                return l != r ? l < r : lhs.offset < rhs.offset
+            }
+            .map(\.element)
+
+        for entry in primary {
+            let tracked = entry.window.modelID != nil || switches.tracks(entry.window.cadence)
+            guard tracked else { continue }
+            checkSurface(entry.surface, snapshot: entry.window.metricSnapshot, pacing: entry.window.pacing?.zone,
+                         toggles: toggles, allowsRecovery: false)
         }
 
-        if let zone = session?.pacing?.zone {
-            checkPacingTransition(zone, surface: .codexSession, toggles: toggles)
-        }
-        if let zone = weekly?.pacing?.zone {
-            checkPacingTransition(zone, surface: .codexWeekly, toggles: toggles)
+        // Pacing transitions read the account-wide windows only: a model's
+        // pool going hot is already its own escalation.
+        for entry in primary where entry.window.isAccountWide {
+            if let zone = entry.window.pacing?.zone {
+                checkPacingTransition(zone, surface: entry.surface, toggles: toggles)
+            }
         }
 
-        scheduleCodexResetReminders(session: session, weekly: weekly, toggles: toggles)
+        scheduleResetReminders(provider: provider, windows: windows, naming: naming, switches: switches, toggles: toggles)
     }
 
-    func notifyCodexTokenExpired(toggles: NotificationToggles) {
-        guard toggles.masterEnabled, toggles.codex.enabled, toggles.codex.tokenExpired else { return }
+    func notifyTokenExpired(provider: ProviderID, toggles: NotificationToggles) {
+        guard let naming = alertNaming(for: provider) else { return }
+        let switches = toggles.toggles(for: provider)
+        guard toggles.masterEnabled, switches.enabled, switches.tokenExpired else { return }
         let now = Date()
         // Same de-dupe budget as the Claude token alert: at most one per hour,
         // however many refreshes fail in between.
-        if let last = state.codexTokenExpiredFiredAt(), now.timeIntervalSince(last) < 3600 { return }
-        state.setCodexTokenExpiredFiredAt(now)
+        if let last = state.tokenAlertFiredAt(forKey: naming.tokenAlertFiredKey),
+           now.timeIntervalSince(last) < 3600 { return }
+        state.setTokenAlertFiredAt(now, forKey: naming.tokenAlertFiredKey)
 
-        let content = content(for: .codex)
-        content.title = String(localized: "notif.title.codex.token")
-        content.body = String(localized: "notif.body.codex.token")
-        send(id: "codex_token_expired", content: content)
+        let content = content(for: provider)
+        if naming.isLegacy {
+            content.title = String(localized: "notif.title.codex.token")
+            content.body = String(localized: "notif.body.codex.token")
+        } else {
+            // TokenEater never signs in for a provider: the alert hands over
+            // the command that does, the one its descriptor declares.
+            content.title = String(localized: "notif.title.provider.token")
+            let command = ProviderRegistry.descriptor(for: provider)?.setup.loginCommand ?? ""
+            content.body = command.isEmpty
+                ? String(localized: "notif.body.provider.token.nocommand")
+                : String(format: NSLocalizedString("notif.body.login.expired.dir", comment: ""), command)
+        }
+        send(id: naming.tokenExpiredID, content: content)
     }
 
-    func cancelCodexReminders() {
-        center.removePending(identifiers: Self.codexReminderIdentifiers)
+    func cancelReminders(provider: ProviderID) {
+        let naming = ProviderAlertNaming(provider)
+        center.removePending(identifiers: naming.reminderCadences.map(naming.reminderID))
+    }
+
+    /// The naming of a provider that alerts: not Claude (whose alerts are
+    /// `evaluate(fiveHour:...)`), registered, and declaring notifications.
+    private func alertNaming(for provider: ProviderID) -> ProviderAlertNaming? {
+        guard provider != .claude,
+              let descriptor = ProviderRegistry.descriptor(for: provider),
+              descriptor.supports(.notifications) else { return nil }
+        return ProviderAlertNaming(provider)
+    }
+
+    /// Session, daily, weekly, monthly, then per-model windows.
+    private static func alertOrder(_ window: ProviderWindowSnapshot) -> Int {
+        if window.modelID != nil { return 4 }
+        switch window.cadence {
+        case .session: return 0
+        case .daily: return 1
+        case .weekly: return 2
+        case .monthly: return 3
+        case .other: return 5
+        }
     }
 
     /// Fires once when a window genuinely rolls over. The decision itself lives
-    /// in `CodexResetDetector`; this only persists the two observations it
-    /// compares. Its state keys are separate from `checkSurface`'s so the two
-    /// state machines cannot consume each other's baseline.
-    private func checkCodexWindowReset(_ window: CodexWindowSnapshot) {
-        guard let surface = Surface(codexKind: window.kind), let resetDate = window.resetDate else { return }
+    /// in `CodexResetDetector`, which reads any provider's windows; this only
+    /// persists the two observations it compares. Its state keys are separate
+    /// from `checkSurface`'s so the two state machines cannot consume each
+    /// other's baseline.
+    private func checkWindowReset(_ window: ProviderWindowSnapshot, surface: Surface, naming: ProviderAlertNaming) {
+        guard let resetDate = window.resetDate else { return }
 
-        let resetKey = "codexResetAt_\(surface.rawValue)"
-        let utilizationKey = "codexUtilization_\(surface.rawValue)"
+        let resetKey = naming.resetAtKey(surface.name)
+        let utilizationKey = naming.utilizationKey(surface.name)
 
         let previous = state.lastResetsAt(forKey: resetKey).map {
             CodexResetDetector.Observation(usedPercent: state.lastUtilization(forKey: utilizationKey) ?? 0, resetAt: $0)
@@ -536,51 +698,48 @@ final class NotificationService: NotificationServiceProtocol {
 
         guard didReset else { return }
 
+        let family = surface.copy.resetFamily
         let content = content(for: surface.provider)
-        content.title = NSLocalizedString("notif.title.reset.\(surface.resetFamily)", comment: "")
-        let bodyKey = "notif.body.reset.\(surface.resetFamily)"
-        if surface.usesCountdownBody {
-            content.body = String(format: NSLocalizedString(bodyKey, comment: ""), NotificationBodyFormatter.formatTime(resetDate))
-        } else {
-            content.body = String(format: NSLocalizedString(bodyKey, comment: ""), NotificationBodyFormatter.formatDateTime(resetDate))
-        }
-        send(id: "codex_reset_\(surface.rawValue)", content: content)
+        content.title = localized("notif.title.reset.\(family)", subject: surface.copy.subject)
+        // A session's next reset is hours away: its time of day says it all.
+        // Anything longer needs the day.
+        let when = family == "session"
+            ? NotificationBodyFormatter.formatTime(resetDate)
+            : NotificationBodyFormatter.formatDateTime(resetDate)
+        content.body = String(format: NSLocalizedString("notif.body.reset.\(family)", comment: ""), when)
+        send(id: naming.resetID(surface.name), content: content)
     }
 
-    /// Reminders reuse the Claude offsets so one setting drives both providers.
-    /// Idle windows are skipped: their deadline is recomputed as `now + window`
-    /// on every poll, so a reminder against it would be rescheduled forever and
-    /// never describe a real deadline.
-    private func scheduleCodexResetReminders(
-        session: CodexWindowSnapshot?,
-        weekly: CodexWindowSnapshot?,
+    /// Reminders reuse the Claude offsets so one setting drives every
+    /// provider: the session one for windows shorter than a week (session,
+    /// daily), the weekly one for the rest. Only the account-wide windows get
+    /// one. Idle windows are skipped: their deadline is recomputed as
+    /// `now + window` on every poll, so a reminder against it would be
+    /// rescheduled forever and never describe a real deadline.
+    private func scheduleResetReminders(
+        provider: ProviderID,
+        windows: [ProviderWindowSnapshot],
+        naming: ProviderAlertNaming,
+        switches: ProviderNotificationToggles,
         toggles: NotificationToggles
     ) {
-        cancelCodexReminders()
+        cancelReminders(provider: provider)
 
-        if toggles.codex.resetReminderSession, let session, !session.isIdle,
-           let target = session.resetDate?.addingTimeInterval(-Double(toggles.resetReminderSessionOffsetMinutes) * 60),
-           target.timeIntervalSinceNow > 0 {
-            let duration = formatReminderDuration(minutes: toggles.resetReminderSessionOffsetMinutes)
+        for cadence in naming.reminderCadences where switches.remindsBefore(cadence) {
+            guard let window = windows.first(where: { $0.isAccountWide && $0.cadence == cadence }),
+                  !window.isIdle else { continue }
+            let offset = (cadence == .session || cadence == .daily)
+                ? toggles.resetReminderSessionOffsetMinutes
+                : toggles.resetReminderWeeklyOffsetMinutes
+            guard let target = window.resetDate?.addingTimeInterval(-Double(offset) * 60),
+                  target.timeIntervalSinceNow > 0 else { continue }
+            let duration = formatReminderDuration(minutes: offset)
             schedule(
-                id: "reminder_codex_session",
-                title: String(format: NSLocalizedString("notif.title.reminder.session", comment: ""), duration),
-                body: NSLocalizedString("notif.body.reminder.session", comment: ""),
+                id: naming.reminderID(cadence),
+                title: String(format: NSLocalizedString("notif.title.reminder.\(cadence.rawValue)", comment: ""), duration),
+                body: NSLocalizedString("notif.body.reminder.\(cadence.rawValue)", comment: ""),
                 fireDate: target,
-                provider: .codex
-            )
-        }
-
-        if toggles.codex.resetReminderWeekly, let weekly, !weekly.isIdle,
-           let target = weekly.resetDate?.addingTimeInterval(-Double(toggles.resetReminderWeeklyOffsetMinutes) * 60),
-           target.timeIntervalSinceNow > 0 {
-            let duration = formatReminderDuration(minutes: toggles.resetReminderWeeklyOffsetMinutes)
-            schedule(
-                id: "reminder_codex_weekly",
-                title: String(format: NSLocalizedString("notif.title.reminder.weekly", comment: ""), duration),
-                body: NSLocalizedString("notif.body.reminder.weekly", comment: ""),
-                fireDate: target,
-                provider: .codex
+                provider: provider
             )
         }
     }
@@ -742,75 +901,75 @@ final class NotificationService: NotificationServiceProtocol {
         // happily returns the literal "notif.title.fivehour.green" if used here.
         // PacingZone.onTrack has rawValue "onTrack" (camelCase) but the strings
         // use lowercase to keep keys stylistically aligned, so we normalise.
+        let copy = surface.copy
 
-        // 7-day buckets escalated by pace (not raw usage): rate-oriented title
-        // instead of the absolute "almost capped" wording.
-        if paceDriven, level != .green, !surface.usesCountdownBody {
-            return NSLocalizedString("notif.title.\(surface.bodyFamily).pace", comment: "")
+        // Day-long and longer buckets escalated by pace (not raw usage):
+        // rate-oriented title instead of the absolute "almost capped" wording.
+        if paceDriven, level != .green, !copy.countdown {
+            return localized("notif.title.\(copy.titleFamily).pace", subject: copy.subject)
         }
-        // Session windows get the pacing-qualified title on both providers:
-        // the nuance was written for the 5-hour window, and OpenAI's session
+        // The 5-hour window gets the pacing-qualified title on every provider:
+        // the nuance was written for Claude's window, and OpenAI's session
         // window is the same kind of window with the same pacing data.
-        if surface.usesCountdownBody, level == .orange, let pacing {
-            return NSLocalizedString("notif.title.\(surface.bodyFamily).orange.\(pacing.rawValue.lowercased())", comment: "")
+        if copy.pacingTitle, level == .orange, let pacing {
+            return localized("notif.title.\(copy.titleFamily).orange.\(pacing.rawValue.lowercased())", subject: copy.subject)
         }
         let levelKey = level == .red ? "red" : (level == .orange ? "orange" : "green")
-        return NSLocalizedString("notif.title.\(surface.bodyFamily).\(levelKey)", comment: "")
+        return localized("notif.title.\(copy.titleFamily).\(levelKey)", subject: copy.subject)
     }
 
     private func body(for surface: Surface, level: UsageLevel, snapshot: MetricSnapshot, pacing: PacingZone?, paceDriven: Bool) -> String {
-        // Pace-driven escalation on a 7-day bucket: a rate-oriented body that
-        // doesn't imply a hard ceiling. No date arg (format ignores extras).
-        // Must match the guard in `title(for:)` exactly. It was updated to
-        // `usesCountdownBody` and this one was left on `!= .fiveHour`, so a
-        // pace-driven `.codexSession` escalation took the pace branch here
-        // while the title took the normal one, and looked up
-        // `notif.body.codex.session.pace`, a key that exists in neither
-        // language. NSLocalizedString then returns the key, so the
+        let copy = surface.copy
+        let family = copy.bodyFamily
+        // Pace-driven escalation on a day-long or longer bucket: a
+        // rate-oriented body that doesn't imply a hard ceiling. No date arg
+        // (format ignores extras). Must match the guard in `title(for:)`
+        // exactly. It once read `!= .fiveHour` while the title read the
+        // countdown flag, so a pace-driven Codex session escalation looked up
+        // a `.pace` body that exists in neither language, and the
         // notification body read as the key itself.
-        if paceDriven, level != .green, !surface.usesCountdownBody {
-            return NSLocalizedString("notif.body.\(surface.bodyFamily).pace", comment: "")
+        if paceDriven, level != .green, !copy.countdown {
+            return NSLocalizedString("notif.body.\(family).pace", comment: "")
         }
         let resetsAt = snapshot.resetsAt
-        switch surface {
-        case .fiveHour, .codexSession:
+        if copy.countdown {
             if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                 let countdown = NotificationBodyFormatter.formatCountdown(from: Date(), to: resetsAt)
                 let pacingKey = (level == .orange) ? (pacing?.rawValue.lowercased() ?? "ontrack") : "red"
                 let key = level == .red
-                    ? "notif.body.\(surface.bodyFamily).red"
-                    : "notif.body.\(surface.bodyFamily).orange.\(pacingKey)"
+                    ? "notif.body.\(family).red"
+                    : "notif.body.\(family).orange.\(pacingKey)"
                 return String(format: NSLocalizedString(key, comment: ""), countdown)
             }
-            return level == .red
-                ? NSLocalizedString("notif.body.\(surface.bodyFamily).red.fallback", comment: "")
-                : NSLocalizedString("notif.body.\(surface.bodyFamily).orange.fallback", comment: "")
-        case .weekly, .sonnet, .fable, .codexWeekly:
-            if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
-                let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
-                let key = level == .red
-                    ? "notif.body.\(surface.bodyFamily).red"
-                    : "notif.body.\(surface.bodyFamily).orange"
-                return String(format: NSLocalizedString(key, comment: ""), dateTime)
-            }
-            return level == .red
-                ? NSLocalizedString("notif.body.\(surface.bodyFamily).red.fallback", comment: "")
-                : NSLocalizedString("notif.body.\(surface.bodyFamily).orange.fallback", comment: "")
+        } else if let resetsAt, resetsAt.timeIntervalSinceNow > 0 {
+            let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
+            let key = level == .red
+                ? "notif.body.\(family).red"
+                : "notif.body.\(family).orange"
+            return String(format: NSLocalizedString(key, comment: ""), dateTime)
         }
+        return level == .red
+            ? NSLocalizedString("notif.body.\(family).red.fallback", comment: "")
+            : NSLocalizedString("notif.body.\(family).orange.fallback", comment: "")
     }
 
     private func recoveryBody(surface: Surface, resetsAt: Date?) -> String {
+        let family = surface.copy.bodyFamily
         guard let resetsAt, resetsAt.timeIntervalSinceNow > 0 else {
-            return NSLocalizedString("notif.body.\(surface.bodyFamily).green.fallback", comment: "")
+            return NSLocalizedString("notif.body.\(family).green.fallback", comment: "")
         }
-        switch surface {
-        case .fiveHour, .codexSession:
-            let time = NotificationBodyFormatter.formatTime(resetsAt)
-            return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), time)
-        case .weekly, .sonnet, .fable, .codexWeekly:
-            let dateTime = NotificationBodyFormatter.formatDateTime(resetsAt)
-            return String(format: NSLocalizedString("notif.body.\(surface.bodyFamily).green", comment: ""), dateTime)
-        }
+        let when = surface.copy.countdown
+            ? NotificationBodyFormatter.formatTime(resetsAt)
+            : NotificationBodyFormatter.formatDateTime(resetsAt)
+        return String(format: NSLocalizedString("notif.body.\(family).green", comment: ""), when)
+    }
+
+    /// A title that may name its window: "%@ almost gone" reads the model's
+    /// name. A title with no placeholder is returned as it is.
+    private func localized(_ key: String, subject: String?) -> String {
+        let template = NSLocalizedString(key, comment: "")
+        guard let subject, template.contains("%@") else { return template }
+        return String(format: template, subject)
     }
 
     // MARK: - Send

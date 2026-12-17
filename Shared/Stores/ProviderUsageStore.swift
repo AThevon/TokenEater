@@ -418,26 +418,48 @@ final class ProviderUsageStore: ObservableObject {
 
     // MARK: - Alerts
 
-    // Codex's alerts keep their own identifiers, threads and state keys
-    // (frozen by `CodexNotificationCharacterizationTests`), so they are
-    // routed by provider until `NotificationService` evaluates any
-    // provider's windows. Another provider sends nothing yet.
+    // Every provider goes through the same calls; `NotificationService`
+    // decides what each one sends from its descriptor (nothing for a provider
+    // that declares no notifications) and keeps Codex's identifiers, threads
+    // and state keys exactly as 6.x shipped them.
 
     private func notifyTokenExpired() {
         guard let toggles = notifTogglesProvider?() else { return }
-        guard descriptor.id == .codex else { return }
-        notificationService.notifyCodexTokenExpired(toggles: toggles)
+        notificationService.notifyTokenExpired(provider: descriptor.id, toggles: toggles)
     }
 
     private func evaluateNotifications() {
         guard let toggles = notifTogglesProvider?() else { return }
-        guard descriptor.id == .codex else { return }
-        notificationService.evaluateCodex(windows: windows, toggles: toggles)
+        notificationService.evaluate(provider: descriptor.id, windows: alertWindows, toggles: toggles)
     }
 
     private func cancelReminders() {
-        guard descriptor.id == .codex else { return }
-        notificationService.cancelCodexReminders()
+        notificationService.cancelReminders(provider: descriptor.id)
+    }
+
+    /// The account-wide windows, plus, for a provider that declares per-model
+    /// limits, each model's windows, resolved with the same pacing settings.
+    private var alertWindows: [ProviderWindowSnapshot] {
+        guard descriptor.supports(.perModel), let payload else { return windowSnapshots }
+        let models = payload.windows
+            .filter { $0.modelID != nil }
+            .map { ProviderWindowResolver.snapshot(for: $0, margin: Double(pacingMargin), schedule: pacingSchedule) }
+        return windowSnapshots + models
+    }
+
+    // MARK: - Files
+
+    /// The login files the file watcher follows for this provider
+    /// (`TokenFileMonitor.setProviderFiles`).
+    var watchedPaths: [URL] { source.watchedPaths }
+
+    /// What History reads of this provider: its transcript folders and their
+    /// format. Nil for a provider with no transcripts, which adds no leg.
+    var transcriptSource: ProviderTranscriptSource? {
+        guard let format = source.transcriptFormat else { return nil }
+        let roots = source.transcriptRoots
+        guard !roots.isEmpty else { return nil }
+        return ProviderTranscriptSource(provider: descriptor.id, roots: roots, format: format)
     }
 }
 

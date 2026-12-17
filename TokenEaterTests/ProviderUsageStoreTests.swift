@@ -146,7 +146,7 @@ struct ProviderUsageStoreTests {
         #expect(sut.source.cachePacingMargin == 25)
     }
 
-    @Test("a provider other than Codex fires none of Codex's alerts")
+    @Test("a provider other than Codex alerts under its own id, never Codex's")
     func noCodexAlertsForAnotherProvider() async {
         let sut = makeSUT()
         await sut.store.refresh(force: true)
@@ -158,6 +158,12 @@ struct ProviderUsageStoreTests {
         #expect(sut.notif.codexEvaluations.isEmpty)
         #expect(sut.notif.codexTokenExpiredFires == 0)
         #expect(sut.notif.codexRemindersCancelled == 0)
+        // The store asks for every provider; the service decides from the
+        // descriptor what, if anything, goes out.
+        #expect(!sut.notif.providerEvaluations.isEmpty)
+        #expect(sut.notif.providerEvaluations.allSatisfy { $0.provider == MockUsageSource.testID })
+        #expect(sut.notif.providerTokenExpiredFires == [MockUsageSource.testID])
+        #expect(sut.notif.providerRemindersCancelled == [MockUsageSource.testID])
     }
 
     @Test("Codex's typed accessors read empty on another provider's store")
