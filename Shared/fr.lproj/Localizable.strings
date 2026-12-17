@@ -800,6 +800,22 @@
 "popover.account.folderMissing" = "Dossier introuvable";
 "popover.account.rateLimited" = "Requêtes limitées";
 "popover.account.offline" = "Hors ligne";
+"popover.window.session" = "Session";
+"popover.window.daily" = "Quotidien";
+"popover.window.weekly" = "Hebdo";
+"popover.window.monthly" = "Mensuel";
+"popover.window.pacing.session" = "Rythme session";
+"popover.window.pacing.daily" = "Rythme quotidien";
+"popover.window.pacing.weekly" = "Rythme hebdo";
+"popover.window.pacing.monthly" = "Rythme mensuel";
+"popover.window.pacing.named" = "Rythme %@";
+"popover.provider.waiting" = "En attente : %@ doit renouveler sa connexion";
+"popover.provider.expired" = "Ta connexion %1$@ a expiré. Lance « %2$@ » pour te reconnecter.";
+"popover.provider.noLogin" = "Aucune connexion %1$@ trouvée. Lance « %2$@ » pour te connecter.";
+"popover.provider.notInstalled" = "%@ n'est pas encore installé sur ce Mac.";
+"popover.provider.untrackable" = "Cette connexion %@ n'a pas de limites à suivre.";
+"popover.provider.rateLimited" = "%@ limite les requêtes pour le moment. Nouvel essai automatique.";
+"popover.provider.network" = "%@ est injoignable. Vérifie ta connexion.";
 
 "popoverElement.session" = "Session (5h)";
 "popoverElement.weekly" = "Hebdomadaire";
