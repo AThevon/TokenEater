@@ -134,27 +134,26 @@ struct WhatsNewGateTests {
         #expect(!store.needsWhatsNew)
     }
 
-    @Test("Updating from any 6.0.x to a 6.1.x build shows the 6.1 screen")
-    func sixZeroToSixOneIsNew() {
+    @Test("Updating from any 6.0.x shows the 6.1 screen")
+    func sixZeroMissesTheScreen() {
         for lastSeen in ["6.0.0", "6.0.1", "6.0.9"] {
-            for current in ["6.1.0", "6.1.1", "6.1.12"] {
-                #expect(SettingsStore.isNewRelease(lastSeen: lastSeen, current: current))
-            }
+            #expect(SettingsStore.missesWhatsNew(lastSeen: lastSeen, screen: "6.1"))
         }
     }
 
-    @Test("Within the 6.1 line, patches and downgrades announce nothing")
-    func sameLineIsSilent() {
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.0", current: "6.1.0"))
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.0", current: "6.1.3"))
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.4", current: "6.1.0"))
+    @Test("Anyone who already saw 6.1 is not shown it again, 6.2 included")
+    func seenScreenIsSilent() {
+        for lastSeen in ["6.1.0", "6.1.4", "6.1.12", "6.2.0", "6.2.3"] {
+            #expect(!SettingsStore.missesWhatsNew(lastSeen: lastSeen, screen: "6.1"))
+        }
     }
 
-    @Test("A major bump and a pre-key install both count as new")
-    func majorAndMissingKeyAreNew() {
-        #expect(SettingsStore.isNewRelease(lastSeen: "6.1.2", current: "7.0.0"))
-        #expect(SettingsStore.isNewRelease(lastSeen: "", current: "6.1.0"))
-        #expect(SettingsStore.isNewRelease(lastSeen: "5.13.0", current: "6.1.0"))
+    @Test("A pre-key install and a 5.x upgrade both get the screen")
+    func missingKeyAndOldLineGetIt() {
+        #expect(SettingsStore.missesWhatsNew(lastSeen: "", screen: "6.1"))
+        #expect(SettingsStore.missesWhatsNew(lastSeen: "5.13.0", screen: "6.1"))
+        #expect(SettingsStore.missesWhatsNew(lastSeen: "6.1.2", screen: "7.0"))
+        #expect(!SettingsStore.missesWhatsNew(lastSeen: "6.10.0", screen: "6.2"))
     }
 
     @Test("Only an upgrade from before 6.0 is told about Codex")
