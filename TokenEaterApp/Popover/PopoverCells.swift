@@ -726,6 +726,9 @@ private struct PlanBadgeCell: View {
                                 badge(provider, codexStore.planType.displayLabel,
                                       DS.Palette.planBadge)
                             }
+                        // No plan to show for a provider with no store yet.
+                        default:
+                            EmptyView()
                         }
                     }
                 }

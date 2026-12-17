@@ -275,6 +275,9 @@ struct HistoryView: View {
             target = nil
         case .all:
             target = nil
+        // Another provider's mode has no Claude half to narrow, like Codex's.
+        default:
+            target = nil
         }
         if store.accountFilter != target { store.accountFilter = target }
     }

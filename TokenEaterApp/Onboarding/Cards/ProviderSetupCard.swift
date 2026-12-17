@@ -194,14 +194,18 @@ struct ProviderSetupCard: View {
         case .needsAction:
             switch provider {
             case .claude: keyScene
-            case .codex:  commandScene(command: "codex login",
+            case .codex:  commandScene(command: ProviderRegistry.codex.setup.loginCommand,
                                        caption: "onboarding.provider.codex.signin.scene")
+            // The card only runs for Claude and Codex (`setupState` never
+            // asks another provider for an action); nothing to show.
+            default:      EmptyView()
             }
 
         case .ready:
             switch provider {
             case .claude: terminalPreview.padding(10)
             case .codex:  loginScene.padding(10)
+            default:      EmptyView()
             }
 
         case .failed(let message):
@@ -398,6 +402,9 @@ struct ProviderSetupCard: View {
             return ["onboarding.provider.codex.notfound.step1",
                     "onboarding.provider.codex.notfound.step2",
                     "onboarding.provider.codex.notfound.step3"]
+        // No install guide written for another provider yet.
+        default:
+            return []
         }
     }
 
@@ -442,6 +449,8 @@ struct ProviderSetupCard: View {
                 ) { viewModel.connect() }
             case .codex:
                 OnboardingActionButton(label: String(localized: "settings.redetect")) { refresh() }
+            default:
+                EmptyView()
             }
 
         case .failed:
@@ -471,6 +480,8 @@ struct ProviderSetupCard: View {
                 return viewModel.codexStatus == .apiKeyOnly
                     ? String(localized: "codex.status.apiKey")
                     : String(localized: "codex.status.noCredentials")
+            default:
+                return ""
             }
         case .ready:
             return provider == .claude
@@ -500,6 +511,7 @@ struct ProviderSetupCard: View {
         switch provider {
         case .claude: viewModel.checkClaudeCode()
         case .codex:  viewModel.checkCodex()
+        default:      break
         }
         viewModel.syncTracking(from: settingsStore)
     }

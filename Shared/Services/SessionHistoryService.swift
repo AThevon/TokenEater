@@ -94,7 +94,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
             let roots = [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
             self.rootsProvider = rootsProvider ?? { roots }
             persistedCacheURL = cacheURL ?? Self.cacheURL.deletingLastPathComponent()
-                .appendingPathComponent("codex-history-cache.json")
+                .appendingPathComponent(ProviderRegistry.codex.storage.historyCache)
         }
     }
 

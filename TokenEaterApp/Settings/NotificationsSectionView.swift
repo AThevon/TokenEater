@@ -161,6 +161,9 @@ struct NotificationsSectionView: View {
         switch provider {
         case .claude: return $settingsStore.notification.claudeEnabled
         case .codex:  return $settingsStore.notification.codexEnabled
+        // Only Claude and Codex have a notification sub-master; another
+        // provider's column shows a switch that stays off.
+        default:      return .constant(false)
         }
     }
 

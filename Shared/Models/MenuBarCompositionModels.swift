@@ -12,69 +12,10 @@ import Foundation
 // concept like the popover: a segment sizes to its content. Shares the tolerant
 // Codable helper and the `UserTemplate` container with the popover.
 
+// `MetricProvider` (now `ProviderID`) and `ProviderMode` live in
+// ProviderModels.swift, the provider vocabulary every surface shares.
+
 /// What a menu bar segment shows.
-/// Which provider a metric reads from. Groups the Studio add menus and drives
-/// the display mode filter. Chrome, utilities and actions have no provider:
-/// they belong to every mode.
-enum MetricProvider: String, CaseIterable, Identifiable {
-    case claude
-    case codex
-
-    var id: String { rawValue }
-
-    /// The name the app puts in front of a user: the product tracked, the
-    /// same on every surface. "Codex" faces "Claude"; "OpenAI" never shows,
-    /// since mixing the company and the product read as two things.
-    var displayName: String {
-        switch self {
-        case .claude: return "Claude"
-        case .codex: return "Codex"
-        }
-    }
-}
-
-/// Which slice of the app is on screen. `all` shows every provider; a provider
-/// mode hides the others' metrics while keeping chrome, utilities and actions,
-/// which belong to no provider.
-///
-/// Only meaningful with two or more active providers; below that the selector
-/// is hidden and `all` is indistinguishable from the single provider's mode.
-enum ProviderMode: String, Codable, CaseIterable, Identifiable {
-    case all
-    case claude
-    case codex
-
-    var id: String { rawValue }
-
-    var provider: MetricProvider? {
-        switch self {
-        case .all: return nil
-        case .claude: return .claude
-        case .codex: return .codex
-        }
-    }
-
-    var localizedLabel: String {
-        switch self {
-        case .all: return String(localized: "providerMode.all")
-        case .claude: return "Claude"
-        case .codex: return "Codex"
-        }
-    }
-
-    /// Suffix appended to a composition's UserDefaults key. `all` deliberately
-    /// has none: it keeps the pre-modes key, so an existing user's layout is
-    /// already the All layout with no migration and a downgrade still reads it.
-    var storageSuffix: String {
-        self == .all ? "" : ".\(rawValue)"
-    }
-
-    func shows(_ provider: MetricProvider?) -> Bool {
-        guard let wanted = self.provider, let provider else { return true }
-        return provider == wanted
-    }
-}
-
 enum MenuBarSegmentKind: String, Codable, CaseIterable, Identifiable {
     // Usage metrics (percentage)
     case session, weekly, sonnet, fable, extraCredits

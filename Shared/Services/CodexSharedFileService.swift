@@ -25,7 +25,7 @@ final class CodexSharedFileService: CodexSharedFileServiceProtocol, @unchecked S
     // MARK: - Type Properties
 
     private static let directoryName = "com.tokeneater.shared"
-    private static let fileName = "codex.json"
+    private static let fileName = ProviderRegistry.codex.storage.sharedFile
     private static let currentSchemaVersion = 1
 
     // MARK: - Private Properties

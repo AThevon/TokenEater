@@ -63,6 +63,11 @@ enum PopoverSectionGrouping {
                 key = .codex
             case nil:
                 key = .neutral
+            default:
+                // No section exists for another provider yet. Left out
+                // rather than filed under a header that is not its own, or
+                // among the chrome as if it belonged to no provider.
+                continue
             }
             add(element, key: key, to: &runs)
         }

@@ -75,6 +75,9 @@ struct ProviderStatusNotice: View {
         case .codex:
             codexStore.handleAuthChange()
             Task { await codexStore.refresh(force: true) }
+        // Nothing to retry for a provider with no store yet.
+        default:
+            break
         }
     }
 
@@ -131,6 +134,9 @@ struct ProviderStatusNotice: View {
             case .networkError:     return String(localized: "error.network.generic")
             case .none:             return nil
             }
+        // No store reports errors for another provider yet.
+        default:
+            return nil
         }
     }
 

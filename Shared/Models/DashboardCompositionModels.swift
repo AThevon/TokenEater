@@ -60,7 +60,7 @@ enum DashboardBlock: String, Codable, CaseIterable, Identifiable, Sendable {
     var providers: Set<MetricProvider> {
         switch self {
         case .extraCredits: return [.claude]
-        default:            return Set(MetricProvider.allCases)
+        default:            return Set(ProviderRegistry.ids)
         }
     }
 }

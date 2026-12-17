@@ -28,13 +28,20 @@ struct ProviderGlyph: View {
 
     var body: some View {
         Group {
-            switch provider {
-            case .claude:
+            // The shape is declared by the provider's descriptor. An id no
+            // descriptor knows draws a plain ring on the same grid: a mark
+            // that belongs to nobody rather than another provider's.
+            switch ProviderRegistry.descriptor(for: provider)?.glyph {
+            case .asterisk:
                 AsteriskGlyph()
                     .stroke(style: StrokeStyle(lineWidth: lineWidth(2.1, floor: 1.0), lineCap: .round))
-            case .codex:
+            case .rosette:
                 RosetteGlyph()
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
+            case nil:
+                Circle()
+                    .inset(by: size * 2.4 / 24)
+                    .stroke(lineWidth: lineWidth(2.0, floor: 1.0))
             }
         }
         .frame(width: size, height: size)

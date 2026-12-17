@@ -248,6 +248,8 @@ private struct PopoverGrid: View {
         case .claude: return store.lastNumbersDate != nil
         case .codex: return codexStore.lastNumbersDate != nil
         case nil: return false
+        // No store keeps another provider's numbers yet.
+        default: return false
         }
     }
 

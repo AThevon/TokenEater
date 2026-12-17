@@ -486,6 +486,10 @@ struct MonitoringView: View {
             footerPills
         case (.footer, .codex):
             CodexFooterPills()
+        // No block draws another provider yet: `blocks(for:)` only runs for
+        // a section, and the home has none for it.
+        default:
+            EmptyView()
         }
     }
 

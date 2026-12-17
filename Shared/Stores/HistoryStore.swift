@@ -82,6 +82,9 @@ final class HistoryStore: ObservableObject {
         case .claude: return ModelFamily.allCases
         case .codex:  return codex
         case nil:     return ModelFamily.allCases + codex
+        // History reads Claude and Codex transcripts only: another
+        // provider's mode has no family of its own to offer yet.
+        default:      return []
         }
     }
 
