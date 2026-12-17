@@ -116,6 +116,11 @@ enum MenuBarRenderer {
         /// draws the week instead or steps aside (`SessionWindowFallback`).
         /// Stored, so the render cache tells the two apart.
         var hasSessionWindow: Bool = true
+        /// Whether the account markers are drawn. Off, only the ring (and its
+        /// monochrome initial) goes: each account's run keeps its place and
+        /// the wider gap before it, the tooltip still names the accounts, and
+        /// everything else `accountMarkers` decides stays as it is.
+        var showsAccountRings: Bool = true
     }
 
     /// How an account's run of segments is marked: a ring in its colour,
@@ -563,14 +568,21 @@ enum MenuBarRenderer {
         let segments = Dictionary(plannedSegments(data).map { ($0.segment.id, $0) }, uniquingKeysWith: { first, _ in first })
         let plan = layoutPlan(data)
         let initials = data.menuBarMonochrome ? monochromeInitials(plan: plan, data: data) : [:]
-        let visuals: [SegmentVisual] = plan.compactMap { step in
+        var visuals: [SegmentVisual] = []
+        /// The visuals a run of an account starts at: its ring, or its first
+        /// segment when the rings are hidden.
+        var runStarts: Set<Int> = []
+        for step in plan {
             switch step {
             case .marker(let account):
-                guard let marker = data.accountMarkers[account] else { return nil }
-                return markerVisual(marker, initial: initials[account], data: data)
+                guard let marker = data.accountMarkers[account] else { continue }
+                runStarts.insert(visuals.count)
+                guard data.showsAccountRings else { continue }
+                visuals.append(markerVisual(marker, initial: initials[account], data: data))
             case .segment(let id):
-                guard let planned = segments[id] else { return nil }
-                return visual(for: planned.segment, data: planned.source)
+                guard let planned = segments[id],
+                      let visual = visual(for: planned.segment, data: planned.source) else { continue }
+                visuals.append(visual)
             }
         }
         guard visuals.contains(where: { !$0.isMarker }) else {
@@ -580,7 +592,7 @@ enum MenuBarRenderer {
         let widths = visuals.map { visualWidth($0) }
         var gaps: [CGFloat] = []
         for (i, v) in visuals.enumerated() where i < visuals.count - 1 {
-            gaps.append(v.isMarker ? markerGap : visuals[i + 1].isMarker ? accountGap : segmentGap)
+            gaps.append(v.isMarker ? markerGap : runStarts.contains(i + 1) ? accountGap : segmentGap)
         }
         let total = widths.reduce(0, +) + gaps.reduce(0, +)
         let imgSize = NSSize(width: ceil(total) + 2, height: imageHeight)

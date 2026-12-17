@@ -577,8 +577,8 @@ private struct MenuBarLivePreview: View {
 
             // Accounts are told apart by their ring's colour alone, which a
             // monochrome bar does not have: it adds each account's initial,
-            // and says so here.
-            if settingsStore.showsAccountMarkers && themeStore.menuBarMonochrome {
+            // and says so here, unless the rings are hidden.
+            if settingsStore.showsAccountMarkers && settingsStore.showMenuBarAccountRings && themeStore.menuBarMonochrome {
                 Text("menuBar.editor.accounts.monochrome")
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.3))

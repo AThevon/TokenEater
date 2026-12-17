@@ -814,6 +814,43 @@ struct MenuBarAccountMarkerTests {
         #expect(MenuBarRenderer.renderWithHitRects(alone).hitRects.isEmpty)
     }
 
+    @Test("Hiding the rings drops only the rings: runs, hit rects and names stay", arguments: [false, true])
+    func hiddenRings(monochrome: Bool) {
+        let segments = [
+            MenuBarSegment(kind: .session, style: .labelValue),
+            MenuBarSegment(kind: .session, style: .labelValue, account: work),
+        ]
+        let shown = twoAccounts(segments, monochrome: monochrome)
+        var hidden = shown
+        hidden.showsAccountRings = false
+        #expect(shown != hidden)
+        #expect(MenuBarRenderer.layoutPlan(hidden) == MenuBarRenderer.layoutPlan(shown))
+        #expect(MenuBarRenderer.accountsToolTip(hidden) == "Perso · Work")
+
+        let rects = MenuBarRenderer.renderWithHitRects(hidden).hitRects
+        #expect(rects.map(\.id) == segments.map(\.id))
+        #expect(MenuBarRenderer.renderUncached(hidden).size.width < MenuBarRenderer.renderUncached(shown).size.width)
+
+        // The two accounts' runs stay further apart than two segments of one.
+        let oneAccount = MenuBarRenderer.renderWithHitRects(twoAccounts([
+            MenuBarSegment(kind: .session, style: .labelValue),
+            MenuBarSegment(kind: .session, style: .labelValue),
+        ], monochrome: monochrome)).hitRects
+        #expect(rects[1].rect.minX - rects[0].rect.maxX > oneAccount[1].rect.minX - oneAccount[0].rect.maxX)
+    }
+
+    @Test("Hiding the ring of a lone account in Claude mode draws a single account's bar")
+    func hiddenLoneRing() {
+        let segments = [MenuBarSegment(kind: .session, style: .labelValue), MenuBarSegment(kind: .weekly, style: .pill)]
+        var bar = twoAccounts(segments)
+        bar.marksLoneAccount = true
+        bar.showsAccountRings = false
+        let single = MenuBarOutageBadgeTests.sampleRenderData(segments: segments)
+        #expect(MenuBarRenderer.renderUncached(bar).size == MenuBarRenderer.renderUncached(single).size)
+        #expect(MenuBarRenderer.renderWithHitRects(bar).hitRects.map(\.rect) == MenuBarRenderer.renderWithHitRects(single).hitRects.map(\.rect))
+        #expect(MenuBarRenderer.accountsToolTip(bar) == "Perso")
+    }
+
     @Test("The render cache tells two bars apart by their accounts' numbers")
     func cacheSeesAccountData() {
         let segments = [MenuBarSegment(kind: .session, style: .valueOnly, account: work)]

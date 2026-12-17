@@ -864,6 +864,9 @@
 "menuBar.editor.deleteTemplate" = "Delete template";
 "menuBar.editor.preview" = "Preview";
 "menuBar.editor.preview.hint" = "Click a segment to select it in the list";
+"menuBar.editor.accounts" = "Accounts";
+"menuBar.editor.accounts.ring" = "Show account ring";
+"menuBar.editor.accounts.hint" = "The ring says which Claude account the numbers belong to. Without it, hover the menu bar to see the names.";
 "menuBar.editor.accounts.monochrome" = "A monochrome menu bar draws every account's ring alike, so each ring is followed by its account's initial.";
 "menuBar.editor.empty" = "Empty - the menu bar shows the app icon";
 "menuBar.editor.emptyList" = "No segments. Add one, or the menu bar shows just the app icon.";
