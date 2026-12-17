@@ -1182,7 +1182,7 @@ struct MonitoringView: View {
                     .animation(DS.Motion.springLiquid, value: pacing.delta)
             }
 
-            pacingTrack(actual: pacing.actualUsage, expected: pacing.expectedUsage, tint: tint, offDayRanges: offRanges, nowInOffDay: nowInOffDay, markerFraction: markerFraction)
+            DashboardPacingTrack(actual: pacing.actualUsage, expected: pacing.expectedUsage, tint: tint, offDayRanges: offRanges, nowInOffDay: nowInOffDay, markerFraction: markerFraction)
 
             if let cooldownText {
                 Text(cooldownText)
@@ -1217,34 +1217,6 @@ struct MonitoringView: View {
             RoundedRectangle(cornerRadius: DS.Radius.card)
                 .stroke(tint.opacity(0.2), lineWidth: 1)
         )
-    }
-
-    private func pacingTrack(actual: Double, expected: Double, tint: Color, offDayRanges: [ClosedRange<Double>] = [], nowInOffDay: Bool = false, markerFraction: Double? = nil) -> some View {
-        let clampedActual = min(max(actual, 0), 100)
-        let clampedExpected = min(max(expected, 0), 100)
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(DS.Palette.glassFillHi)
-                    .frame(height: 6)
-                if !offDayRanges.isEmpty {
-                    OffDayHatch(ranges: offDayRanges, cornerRadius: 3)
-                        .frame(height: 6)
-                }
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [tint.opacity(0.7), tint], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: geo.size.width * CGFloat(clampedActual) / 100, height: 6)
-                    .dsGlow(tint, radius: 4, opacity: 0.4)
-                Rectangle()
-                    .fill(Color.white.opacity(nowInOffDay ? 0.4 : 0.85))
-                    .frame(width: 2, height: 12)
-                    .offset(x: (markerFraction.map { geo.size.width * CGFloat(min(max($0, 0), 1)) } ?? (geo.size.width * CGFloat(clampedExpected) / 100)) - 1, y: -3)
-                    .dsGlow(.white, radius: 2, opacity: nowInOffDay ? 0.15 : 0.4)
-            }
-        }
-        .frame(height: 12)
-        .animation(DS.Motion.springLiquid, value: actual)
-        .animation(DS.Motion.springLiquid, value: expected)
     }
 
     // MARK: - Service status
