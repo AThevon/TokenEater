@@ -1,50 +1,55 @@
 import SwiftUI
 
-/// Codex counterpart of `UsageStore`: owns the Codex usage state, drives its own
-/// refresh loop and fires Codex notifications.
+/// The usage state of one provider that is not Claude, read through a
+/// `UsageSource`: it drives the refresh loop and fires the provider's
+/// notifications. Codex runs on it today (`CodexUsageStore` names it while
+/// the screens migrate).
 ///
-/// Kept as a separate store rather than a generalisation of `UsageStore` because
-/// the two payloads have genuinely different shapes (Anthropic returns a fixed
-/// set of named buckets, Codex one or two windows whose meaning depends on the
-/// plan). The refresh, backoff and 401 semantics are deliberately mirrored
-/// step for step so the two can never drift in behaviour.
+/// Claude keeps `UsageStore`: its payload is a fixed set of named buckets,
+/// with accounts, Extra Credits and outages around them. The refresh, backoff
+/// and 401 semantics here are deliberately mirrored step for step on
+/// `UsageStore` so the two can never drift in behaviour.
 @MainActor
-final class CodexUsageStore: ObservableObject {
+final class ProviderUsageStore: ObservableObject {
 
     // MARK: - Published Properties
 
-    /// Whether the user tracks Codex at all. Wired from `SettingsStore` by
-    /// `StatusBarController`; nothing polls or notifies while this is false.
+    /// Whether the user tracks the provider at all. Wired from
+    /// `SettingsStore` by `StatusBarController`; nothing polls or notifies
+    /// while this is false.
     @Published private(set) var isEnabled: Bool = false
-    @Published private(set) var authState: CodexAuthState = .notInstalled
+    @Published private(set) var auth: ProviderAuthState = .notInstalled
     @Published var hasConfig = false
     @Published var isLoading = false
     @Published var errorState: AppErrorState = .none
     @Published var lastUpdate: Date?
 
-    /// Session window first, then weekly, then anything unfamiliar.
-    @Published private(set) var windows: [CodexWindowSnapshot] = []
-    @Published private(set) var credits: CodexCredits?
-    @Published private(set) var planType: CodexPlanType = .unknown
+    /// Session window first, then weekly, then anything unfamiliar, by
+    /// duration. Account-wide windows only, as the provider's own gauges.
+    @Published private(set) var windowSnapshots: [ProviderWindowSnapshot] = []
+    /// The plan as the provider spells it: the payload's, or the login's
+    /// claim when the payload names none (an offline start).
+    @Published private(set) var plan: String?
     @Published private(set) var limitReached: Bool = false
-    @Published private(set) var additionalLimits: [CodexAdditionalRateLimit] = []
-    @Published private(set) var lastUsage: CodexUsageResponse?
+    /// The last reading shown, live or from the cache. Nil means no numbers.
+    @Published private(set) var lastReading: UsageReading?
     /// Snapshot of the most recent API failure, for the diagnostic report.
     @Published private(set) var lastAPIError: LastAPIError?
 
     // MARK: - Public Properties
 
-    var session: CodexWindowSnapshot? { windows.first { $0.kind == .session } }
-    var weekly: CodexWindowSnapshot? { windows.first { $0.kind == .weekly } }
+    var descriptor: ProviderDescriptor { source.descriptor }
+
+    var payload: ProviderPayload? { lastReading?.payload }
 
     var hasError: Bool { errorState != .none }
 
     var isDisconnected: Bool { errorState == .tokenUnavailable }
 
     /// The token is momentarily unusable but a previous snapshot is still worth
-    /// showing. Mirrors `UsageStore.isAwaitingRefresh`: the calm "Codex will
+    /// showing. Mirrors `UsageStore.isAwaitingRefresh`: the calm "the tool will
     /// refresh this itself" case rather than the alarming re-auth banner.
-    var isAwaitingRefresh: Bool { errorState == .tokenUnavailable && lastUsage != nil }
+    var isAwaitingRefresh: Bool { errorState == .tokenUnavailable && lastReading != nil }
 
     /// Same meaning as `UsageStore.lastNumbersDate`, by the same rule: set
     /// once the numbers on screen are the old ones of a login that stopped
@@ -53,7 +58,7 @@ final class CodexUsageStore: ObservableObject {
         UsageStore.lastNumbersDate(
             isAwaitingRefresh: isAwaitingRefresh,
             lastUpdate: lastUpdate,
-            loginExpiredSince: TokenExpiryPolicy.staleSince(expiresAt: authState.expiresAt),
+            loginExpiredSince: TokenExpiryPolicy.staleSince(expiresAt: auth.expiresAt),
             now: Date()
         )
     }
@@ -61,13 +66,13 @@ final class CodexUsageStore: ObservableObject {
     /// Same meaning as `UsageStore.hasNoNumbers`: the provider failed with
     /// nothing to show, so the surfaces draw "--", never a 0% that would
     /// read as a quota left whole.
-    var hasNoNumbers: Bool { hasError && lastUsage == nil }
+    var hasNoNumbers: Bool { hasError && lastReading == nil }
 
-    /// Settings-fed knobs, wired by `StatusBarController` exactly like the
-    /// Claude store's.
+    /// Settings-fed knobs, wired by `StatusBarController` through
+    /// `forEachProviderStore`, exactly like the Claude stores'.
     var pacingMargin: Int = 10 {
         didSet {
-            if isEnabled { sharedFileService.updatePacingMargin(Double(pacingMargin)) }
+            if isEnabled { source.setCachePacingMargin(Double(pacingMargin)) }
         }
     }
     var pacingSchedule: PacingSchedule = .rolling
@@ -75,32 +80,9 @@ final class CodexUsageStore: ObservableObject {
     var proxyConfig: ProxyConfig?
     var notifTogglesProvider: (() -> NotificationToggles?)?
 
-    var connectionStatus: String {
-        if authState.isExpired() || (isEnabled && errorState == .tokenUnavailable && authState.isTrackable) {
-            return String(localized: "codex.status.expired")
-        }
-        switch authState {
-        case .notInstalled: return String(localized: "codex.status.notInstalled")
-        case .noCredentials: return String(localized: "codex.status.noCredentials")
-        case .apiKeyOnly: return String(localized: "codex.status.apiKey")
-        case .chatgpt(_, _, let expiresAt):
-            var status = String(localized: "codex.status.connected")
-            let plan = planType == .unknown ? authState.planType : planType
-            if plan != .unknown { status += " · " + plan.displayLabel }
-            if let expiresAt {
-                status += " · " + String(format: String(localized: "codex.status.validUntil"), expiresAt.formatted(date: .abbreviated, time: .omitted))
-            }
-            return status
-        }
-    }
-
-    var cachedUsage: CachedCodexUsage? { sharedFileService.cachedUsage }
-
     // MARK: - Private Properties
 
-    private let repository: CodexUsageRepositoryProtocol
-    private let tokenProvider: CodexTokenProviderProtocol
-    private let sharedFileService: CodexSharedFileServiceProtocol
+    private let source: any UsageSource
     private let notificationService: NotificationServiceProtocol
 
     private var refreshGeneration = 0
@@ -119,48 +101,44 @@ final class CodexUsageStore: ObservableObject {
     // MARK: - Initializers
 
     init(
-        repository: CodexUsageRepositoryProtocol = CodexUsageRepository(apiClient: CodexAPIClient()),
-        tokenProvider: CodexTokenProviderProtocol = CodexTokenProvider(),
-        sharedFileService: CodexSharedFileServiceProtocol = CodexSharedFileService(),
+        source: any UsageSource,
         notificationService: NotificationServiceProtocol = NotificationService()
     ) {
-        self.repository = repository
-        self.tokenProvider = tokenProvider
-        self.sharedFileService = sharedFileService
+        self.source = source
         self.notificationService = notificationService
-        self.authState = tokenProvider.authState
+        self.auth = source.authState()
     }
 
     // MARK: - Public Methods
 
     /// Turns the provider on or off at runtime. Turning it off stops polling,
     /// clears the published state and drops both the widget payload and any
-    /// scheduled Codex reminder, so nothing Codex-shaped survives the toggle.
+    /// scheduled reminder, so nothing of the provider survives the toggle.
     func setEnabled(_ enabled: Bool, thresholds: UsageThresholds = .default) {
         guard enabled != isEnabled else { return }
         refreshGeneration += 1
         isEnabled = enabled
-        sharedFileService.updateEnabled(enabled)
+        source.setCacheEnabled(enabled)
 
         if enabled {
-            sharedFileService.updatePacingMargin(Double(pacingMargin))
+            source.setCachePacingMargin(Double(pacingMargin))
             reloadConfig(thresholds: thresholds)
             startAutoRefresh(thresholds: thresholds)
         } else {
             stopAutoRefresh()
             refreshTask?.cancel()
             resetState()
-            notificationService.cancelCodexReminders()
+            cancelReminders()
         }
         WidgetReloader.scheduleReload()
     }
 
     func reloadConfig(thresholds: UsageThresholds = .default) {
         guard isEnabled else { return }
-        authState = tokenProvider.authState
-        let credentials = tokenProvider.currentCredentials()
-        hasConfig = credentials != nil
-        errorState = credentials != nil ? .none : .tokenUnavailable
+        auth = source.authState()
+        let credential = source.currentCredential()
+        hasConfig = credential != nil
+        errorState = credential != nil ? .none : .tokenUnavailable
         loadCached()
         WidgetReloader.scheduleReload()
         refreshTask?.cancel()
@@ -173,25 +151,25 @@ final class CodexUsageStore: ObservableObject {
         guard isEnabled else { return }
         guard !isLoading else { return }
 
-        authState = tokenProvider.authState
-        guard let credentials = tokenProvider.currentCredentials() else {
+        auth = source.authState()
+        guard let credential = source.currentCredential() else {
             hasConfig = false
             errorState = .tokenUnavailable
             return
         }
         hasConfig = true
 
-        // The access token lives ~10 days and only Codex can refresh it. When it
-        // has already expired there is nothing to gain from a request that is
+        // Only the provider's own tool can refresh its token. When it has
+        // already expired there is nothing to gain from a request that is
         // guaranteed to 401, so surface the state directly.
-        if credentials.isExpired() {
-            tokenProvider.invalidate()
-            guard let fresh = tokenProvider.currentCredentials(), !fresh.isExpired() else {
+        if credential.isExpired() {
+            source.invalidateCredentials()
+            guard let fresh = source.currentCredential(), !fresh.isExpired() else {
                 errorState = .tokenUnavailable
                 notifyTokenExpired()
                 return
             }
-            await performRefresh(credentials: fresh, thresholds: thresholds)
+            await performRefresh(credential: fresh, thresholds: thresholds)
             return
         }
 
@@ -208,7 +186,7 @@ final class CodexUsageStore: ObservableObject {
             return
         }
 
-        await performRefresh(credentials: credentials, thresholds: thresholds)
+        await performRefresh(credential: credential, thresholds: thresholds)
     }
 
     /// Wake-from-sleep hook, matching `UsageStore.refreshIfStale`.
@@ -226,8 +204,8 @@ final class CodexUsageStore: ObservableObject {
             try? await Task.sleep(for: .seconds(initialDelay))
             while !Task.isCancelled {
                 guard let self else { return }
-                // Catches a token Codex refreshed and an account swap, neither of
-                // which the file watcher can distinguish on its own.
+                // Catches a token the tool refreshed and an account swap,
+                // neither of which the file watcher can tell apart on its own.
                 let rotated = self.reconcileCredentialsIfChanged()
                 await self.refresh(thresholds: thresholds, force: rotated)
                 try? await Task.sleep(for: .seconds(self.effectiveInterval))
@@ -240,13 +218,13 @@ final class CodexUsageStore: ObservableObject {
         autoRefreshTask = nil
     }
 
-    /// Called when `auth.json` changes on disk or the user hits Retry.
+    /// Called when the login's file changes on disk or the user hits Retry.
     func handleAuthChange() {
         refreshGeneration += 1
-        tokenProvider.invalidate()
+        source.invalidateCredentials()
         retryAfterDate = nil
         consecutiveRateLimits = 0
-        authState = tokenProvider.authState
+        auth = source.authState()
         switchToFastMode()
     }
 
@@ -258,29 +236,29 @@ final class CodexUsageStore: ObservableObject {
     /// True when the caller should force a refresh because the credentials
     /// changed under us.
     func reconcileCredentialsIfChanged() -> Bool {
-        guard tokenProvider.refreshIfChanged() else { return false }
+        guard source.credentialsChanged() else { return false }
         retryAfterDate = nil
         consecutiveRateLimits = 0
-        authState = tokenProvider.authState
+        auth = source.authState()
         switchToFastMode()
         return true
     }
 
     func loadCached() {
-        sharedFileService.invalidateCache()
-        guard let cached = sharedFileService.cachedUsage else { return }
-        updateUI(from: cached.usage)
+        source.invalidateCache()
+        guard let cached = source.cachedReading() else { return }
+        updateUI(from: cached.reading)
         lastUpdate = cached.fetchDate
     }
 
-    /// The OpenAI half of the connection reset (#268). Same contract as the
-    /// Claude one: forget what the app cached about the connection, keep every
-    /// preference, read `auth.json` again and try.
+    /// The provider's half of the connection reset (#268). Same contract as
+    /// the Claude one: forget what the app cached about the connection, keep
+    /// every preference, read the login again and try.
     func resetConnection(thresholds: UsageThresholds = .default) async -> ConnectionTestResult {
         handleAuthChange()
         errorState = .none
         lastAPIError = nil
-        sharedFileService.invalidateCache()
+        source.invalidateCache()
 
         let result = await testConnection()
         if result.success {
@@ -290,17 +268,14 @@ final class CodexUsageStore: ObservableObject {
     }
 
     func testConnection() async -> ConnectionTestResult {
-        guard let credentials = tokenProvider.currentCredentials() else {
-            return ConnectionTestResult(success: false, message: String(localized: "codex.error.notLoggedIn"))
-        }
-        return await repository.testConnection(credentials: credentials, proxyConfig: proxyConfig)
+        await source.testConnection(proxy: proxyConfig)
     }
 
     /// Re-renders the countdown strings without refetching. Driven by the same
     /// one-minute timer the menu bar uses for the Claude reset segment.
     func refreshResetCountdown() {
-        guard let usage = lastUsage else { return }
-        applyWindows(from: usage)
+        guard lastReading != nil else { return }
+        applyWindows()
     }
 
     func refreshNotificationSettings() {
@@ -309,19 +284,19 @@ final class CodexUsageStore: ObservableObject {
     }
 
     func recalculatePacing() {
-        guard let usage = lastUsage else { return }
-        applyWindows(from: usage)
+        guard lastReading != nil else { return }
+        applyWindows()
     }
 
     // MARK: - Private Methods
 
-    private func performRefresh(credentials: CodexCredentials, thresholds: UsageThresholds) async {
+    private func performRefresh(credential: UsageCredential, thresholds: UsageThresholds) async {
         let generation = refreshGeneration
         isLoading = true
         defer {
             isLoading = false
             if generation != refreshGeneration {
-                sharedFileService.clear()
+                source.clearCache()
                 if isEnabled {
                     refreshTask = Task { [weak self] in
                         await self?.refresh(thresholds: thresholds, force: true)
@@ -331,29 +306,29 @@ final class CodexUsageStore: ObservableObject {
         }
 
         do {
-            let usage = try await repository.refreshUsage(credentials: credentials, proxyConfig: proxyConfig)
+            let reading = try await source.fetch(with: credential, proxy: proxyConfig)
             guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
-            applySuccess(usage: usage)
+            applySuccess(reading: reading)
         } catch let error as APIError {
             guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
             lastAPIError = error.diagnosticSnapshot
             switch error {
             case .tokenExpired, .noToken:
-                // Codex may have rotated the token between our cached read and
-                // this request; retry once with whatever is on disk now.
-                tokenProvider.invalidate()
-                if let fresh = tokenProvider.currentCredentials(), fresh.accessToken != credentials.accessToken {
+                // The tool may have rotated the token between our cached read
+                // and this request; retry once with whatever is on disk now.
+                source.invalidateCredentials()
+                if let fresh = source.currentCredential(), fresh.identity != credential.identity {
                     do {
-                        let usage = try await repository.refreshUsage(credentials: fresh, proxyConfig: proxyConfig)
+                        let reading = try await source.fetch(with: fresh, proxy: proxyConfig)
                         guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
-                        applySuccess(usage: usage)
+                        applySuccess(reading: reading)
                         return
                     } catch {
                         // Fall through to the error state below.
                     }
                 }
                 guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
-                authState = tokenProvider.authState
+                auth = source.authState()
                 errorState = .tokenUnavailable
                 notifyTokenExpired()
             case .rateLimited(let retryAfter, _, _):
@@ -373,7 +348,7 @@ final class CodexUsageStore: ObservableObject {
             lastAPIError = LastAPIError(
                 httpStatusCode: nil,
                 retryAfterHeader: nil,
-                endpoint: "/backend-api/wham/usage",
+                endpoint: source.usageEndpoint,
                 timestamp: Date(),
                 underlyingError: error.localizedDescription
             )
@@ -381,8 +356,8 @@ final class CodexUsageStore: ObservableObject {
         }
     }
 
-    private func applySuccess(usage: CodexUsageResponse) {
-        updateUI(from: usage)
+    private func applySuccess(reading: UsageReading) {
+        updateUI(from: reading)
         errorState = .none
         lastAPIError = nil
         lastUpdate = Date()
@@ -395,45 +370,138 @@ final class CodexUsageStore: ObservableObject {
         evaluateNotifications()
     }
 
-    private func updateUI(from usage: CodexUsageResponse) {
-        lastUsage = usage
-        credits = usage.credits
-        limitReached = usage.isLimitReached
-        additionalLimits = usage.additionalRateLimits
-        // The payload's plan wins; the JWT claim only covers an offline start.
-        let resolved = CodexPlanType(rawPlan: usage.planType)
-        planType = resolved == .unknown ? authState.planType : resolved
-        applyWindows(from: usage)
+    private func updateUI(from reading: UsageReading) {
+        lastReading = reading
+        limitReached = reading.payload.limitReached
+        // The payload's plan wins; the login's claim only covers an offline start.
+        let named = reading.plan?.trimmingCharacters(in: .whitespaces).isEmpty == false
+        plan = named ? reading.plan : auth.planType
+        applyWindows()
     }
 
-    private func applyWindows(from usage: CodexUsageResponse) {
-        windows = CodexWindowResolver.windows(
-            in: usage,
+    private func applyWindows() {
+        guard let payload = lastReading?.payload else { return }
+        windowSnapshots = ProviderWindowResolver.windows(
+            in: payload,
             margin: Double(pacingMargin),
             schedule: pacingSchedule
         )
     }
 
     private func resetState() {
-        windows = []
-        credits = nil
-        planType = .unknown
+        windowSnapshots = []
+        plan = nil
         limitReached = false
-        additionalLimits = []
-        lastUsage = nil
+        lastReading = nil
         lastUpdate = nil
         lastAPIError = nil
         errorState = .none
         hasConfig = false
     }
 
+    // MARK: - Alerts
+
+    // Codex's alerts keep their own identifiers, threads and state keys
+    // (frozen by `CodexNotificationCharacterizationTests`), so they are
+    // routed by provider until `NotificationService` evaluates any
+    // provider's windows. Another provider sends nothing yet.
+
     private func notifyTokenExpired() {
         guard let toggles = notifTogglesProvider?() else { return }
+        guard descriptor.id == .codex else { return }
         notificationService.notifyCodexTokenExpired(toggles: toggles)
     }
 
     private func evaluateNotifications() {
         guard let toggles = notifTogglesProvider?() else { return }
+        guard descriptor.id == .codex else { return }
         notificationService.evaluateCodex(windows: windows, toggles: toggles)
+    }
+
+    private func cancelReminders() {
+        guard descriptor.id == .codex else { return }
+        notificationService.cancelCodexReminders()
+    }
+}
+
+// MARK: - Codex
+
+/// The name every Codex screen still uses. The Codex store is a
+/// `ProviderUsageStore` over a `CodexUsageSource`; the alias goes once the
+/// screens read `ProvidersStore` and the neutral payload.
+typealias CodexUsageStore = ProviderUsageStore
+
+/// Codex's own types, read off the generic state, for the screens, the
+/// diagnostic and the alerts that still speak them. Each one is exact: the
+/// windows are the ones `CodexWindowResolver` gives (held by
+/// `ProviderWindowResolverTests`), the auth state maps back losslessly, and
+/// the response is the one the source returned. On a store of another
+/// provider they read empty.
+extension ProviderUsageStore {
+
+    /// The Codex store with its usual services, or the ones a test hands in.
+    convenience init(
+        repository: CodexUsageRepositoryProtocol = CodexUsageRepository(apiClient: CodexAPIClient()),
+        tokenProvider: CodexTokenProviderProtocol = CodexTokenProvider(),
+        sharedFileService: CodexSharedFileServiceProtocol = CodexSharedFileService(),
+        notificationService: NotificationServiceProtocol = NotificationService()
+    ) {
+        self.init(
+            source: CodexUsageSource(
+                repository: repository,
+                tokenProvider: tokenProvider,
+                sharedFileService: sharedFileService
+            ),
+            notificationService: notificationService
+        )
+    }
+
+    var authState: CodexAuthState { CodexAuthState(auth) }
+
+    var windows: [CodexWindowSnapshot] { windowSnapshots.map(CodexWindowSnapshot.init) }
+
+    var session: CodexWindowSnapshot? { windows.first { $0.kind == .session } }
+    var weekly: CodexWindowSnapshot? { windows.first { $0.kind == .weekly } }
+
+    var lastUsage: CodexUsageResponse? { lastReading?.raw as? CodexUsageResponse }
+    var credits: CodexCredits? { lastUsage?.credits }
+    var additionalLimits: [CodexAdditionalRateLimit] { lastUsage?.additionalRateLimits ?? [] }
+    var planType: CodexPlanType { CodexPlanType(rawPlan: plan) }
+
+    var connectionStatus: String {
+        if authState.isExpired() || (isEnabled && errorState == .tokenUnavailable && authState.isTrackable) {
+            return String(localized: "codex.status.expired")
+        }
+        switch authState {
+        case .notInstalled: return String(localized: "codex.status.notInstalled")
+        case .noCredentials: return String(localized: "codex.status.noCredentials")
+        case .apiKeyOnly: return String(localized: "codex.status.apiKey")
+        case .chatgpt(_, _, let expiresAt):
+            var status = String(localized: "codex.status.connected")
+            let plan = planType == .unknown ? authState.planType : planType
+            if plan != .unknown { status += " · " + plan.displayLabel }
+            if let expiresAt {
+                status += " · " + String(format: String(localized: "codex.status.validUntil"), expiresAt.formatted(date: .abbreviated, time: .omitted))
+            }
+            return status
+        }
+    }
+}
+
+extension CodexWindowSnapshot {
+    /// The Codex snapshot of a resolved window: the same numbers and strings,
+    /// with Codex's kind for the cadence.
+    init(_ snapshot: ProviderWindowSnapshot) {
+        self.init(
+            kind: CodexWindowKind(snapshot.cadence),
+            pct: snapshot.pct,
+            utilization: snapshot.utilization,
+            resetDate: snapshot.resetDate,
+            windowDuration: snapshot.windowDuration,
+            isIdle: snapshot.isIdle,
+            relativeReset: snapshot.relativeReset,
+            absoluteReset: snapshot.absoluteReset,
+            pacing: snapshot.pacing
+        )
     }
 }
