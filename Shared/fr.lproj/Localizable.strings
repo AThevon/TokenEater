@@ -605,7 +605,7 @@
 "settings.watchers.size" = "Taille des cartes";
 "settings.watchers.size.reset" = "Réinitialiser";
 "settings.watchers.tmux.title" = "Configuration tmux";
-"settings.watchers.tmux.hint" = "Si vous utilisez tmux, ajoutez cette ligne à votre ~/.tmux.conf pour que TokenEater puisse basculer vers le bon pane au clic :";
+"settings.watchers.tmux.hint" = "Si vous utilisez tmux, ajoutez cette ligne à votre ~/.tmux.conf pour que TokenEater puisse basculer vers le bon pane au clic, puis lancez tmux source ~/.tmux.conf :";
 "settings.watchers.tmux.copy" = "Copier";
 "settings.watchers.kitty.title" = "Configuration Kitty";
 "settings.watchers.kitty.hint" = "Si vous utilisez Kitty, ajoutez cette ligne à votre kitty.conf pour que TokenEater puisse basculer vers le bon onglet au clic :";
