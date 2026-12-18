@@ -1367,6 +1367,27 @@
 "accounts.mainFolder.reset" = "Back to ~/.claude";
 "accounts.mainFolder.choose.message" = "Choose the folder your CLAUDE_CONFIG_DIR points at.";
 "accounts.mainFolder.note" = "Changing it reads the new folder's login once, then clears the numbers of the previous one.";
+"accounts.historyFolders.line.none" = "History: this Mac";
+"accounts.historyFolders.line.some" = "History: this Mac + %d";
+"accounts.historyFolders.manage" = "History folders…";
+"accounts.historyFolders.manage.hint" = "Claude Code also runs on another machine? Add its synced transcripts to History.";
+"accounts.historyFolders.title" = "History folders";
+"accounts.historyFolders.subtitle" = "Claude Code also runs on another machine? Sync its ~/.claude/projects folder here and History counts it too.";
+"accounts.historyFolders.own" = "This Mac";
+"accounts.historyFolders.add" = "Add a folder…";
+"accounts.historyFolders.remove" = "Stop reading this folder (nothing is deleted)";
+"accounts.historyFolders.counting" = "Counting…";
+"accounts.historyFolders.missing" = "Folder not found. History skips it until it's back.";
+"accounts.historyFolders.empty" = "No sessions yet";
+"accounts.historyFolders.sessions.one" = "1 session";
+"accounts.historyFolders.sessions.many" = "%d sessions";
+"accounts.historyFolders.lastActivity" = "%1$@ · last active %2$@";
+"accounts.historyFolders.refused.own" = "That's this account's own folder: History already reads it.";
+"accounts.historyFolders.refused.already" = "This folder is already in the list.";
+"accounts.historyFolders.refused.other" = "%@ already reads this folder. Adding it here would count its sessions twice.";
+"accounts.historyFolders.choose.prompt" = "Add";
+"accounts.historyFolders.choose.message" = "Choose the synced copy of the other machine's ~/.claude/projects folder.";
+"accounts.historyFolders.note" = "TokenEater never syncs anything: keep the folder up to date with rsync -a, Syncthing or a shared drive. Usage numbers already include the other machine, only History needs this.";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
 

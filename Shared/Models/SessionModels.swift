@@ -150,10 +150,42 @@ struct ClaudeConfigRoot: Equatable, Sendable {
     }
 }
 
-/// One Claude account's transcripts as History reads them: the folder they
-/// sit in and the cache file kept for it.
+/// One Claude account's transcripts as History reads them: the folders they
+/// sit in, its own `<dir>/projects` first and then every extra History folder
+/// the user added for it, and the one cache file kept for all of them.
 struct ClaudeHistoryRoot: Equatable, Sendable {
     let account: AccountID
-    let projectsURL: URL
+    let projectsURLs: [URL]
     let cacheURL: URL
+
+    init(account: AccountID, projectsURL: URL, extraURLs: [URL] = [], cacheURL: URL) {
+        self.init(account: account, projectsURLs: [projectsURL] + extraURLs, cacheURL: cacheURL)
+    }
+
+    init(account: AccountID, projectsURLs: [URL], cacheURL: URL) {
+        self.account = account
+        self.projectsURLs = projectsURLs
+        self.cacheURL = cacheURL
+    }
+
+    /// The account's own folder.
+    var projectsURL: URL? { projectsURLs.first }
+
+    /// Everything History reads for a record: `historyProjectsURLs` and the
+    /// account's cache file.
+    init(record: ClaudeAccountRecord, home: String = ClaudeConfigDirResolver.realHome()) {
+        self.init(
+            account: record.id,
+            projectsURLs: record.historyProjectsURLs(home: home),
+            cacheURL: SessionHistoryService.cacheURL(for: record.id)
+        )
+    }
+}
+
+/// What one History folder holds, as Settings shows it next to the folder:
+/// nothing at all when it is missing (unmounted share, sync not set up yet),
+/// else how many sessions and when the latest one last moved.
+enum HistoryFolderSummary: Equatable, Sendable {
+    case missing
+    case sessions(count: Int, lastActivity: Date?)
 }

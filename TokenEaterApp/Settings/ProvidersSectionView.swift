@@ -200,6 +200,7 @@ struct ProvidersSectionView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 MainConfigDirRow()
+                HistoryFoldersLine(record: accountsStore.mainRecord)
                 addAccountLink
             }
             .padding(.top, 2)

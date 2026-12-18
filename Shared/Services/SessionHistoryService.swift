@@ -36,12 +36,13 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
     /// Where the main Claude account keeps its transcripts: `<dir>/projects`
     /// of the config folder the user chose for it, `~/.claude/projects` when
-    /// they never chose one (#294). Real home, not the sandbox container, via
-    /// `getpwuid` (same trick as `SharedFileService`). Read on every load,
-    /// so moving the main account to another folder takes effect on the next
-    /// History refresh without rebuilding anything.
-    private static func mainProjectsURL() -> URL {
-        ClaudeAccountsStorage.mainScope().projectsURL(home: ClaudeConfigDirResolver.realHome())
+    /// they never chose one (#294), then its extra History folders. Real
+    /// home, not the sandbox container, via `getpwuid` (same trick as
+    /// `SharedFileService`). Read on every load, so moving the main account
+    /// or editing its History folders takes effect on the next History
+    /// refresh without rebuilding anything.
+    private static func mainProjectsURLs() -> [URL] {
+        ClaudeAccountsStorage.mainHistoryURLs()
     }
 
     /// 4 files in parallel keeps the work tight without saturating the IO
@@ -86,7 +87,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
             } else if let rootURL {
                 self.rootsProvider = { [rootURL] }
             } else {
-                self.rootsProvider = { [Self.mainProjectsURL()] }
+                self.rootsProvider = { Self.mainProjectsURLs() }
             }
             persistedCacheURL = cacheURL ?? Self.cacheURL
         case .codexRollout:
@@ -228,14 +229,24 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
     private func candidateFiles(rangeStart: Date) throws -> [URL] {
         let fm = FileManager.default
+        let roots = rootsProvider()
+        // Several Claude folders (an account's own and the copies of another
+        // machine's transcripts) can hold the same session twice: one copy
+        // is kept, the most recently written.
+        let deduplicates = source.format == .claudeCode && roots.count > 1
         var results: [URL] = []
+        var keyed: [String: (root: Int, url: URL, mtime: Date)] = [:]
 
-        for root in rootsProvider() {
-            guard let enumerator = fm.enumerator(
-                at: root,
-                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
-                options: [.skipsHiddenFiles]
-            ) else {
+        for (rootIndex, root) in roots.enumerated() {
+            // A missing folder (a share not mounted, a sync not set up yet)
+            // reads as empty, every time, without an error.
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue,
+                  let enumerator = fm.enumerator(
+                    at: root,
+                    includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+                    options: [.skipsHiddenFiles]
+                  ) else {
                 continue
             }
 
@@ -245,13 +256,76 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                 guard attrs?.isRegularFile == true else { continue }
                 // mtime filter: a file with mtime older than rangeStart cannot
                 // possibly contain events relevant to the requested window. Skip.
-                if let mtime = attrs?.contentModificationDate, mtime < rangeStart {
+                // Synced copies keep this working as long as the sync keeps
+                // modification times (`rsync -a`, Syncthing).
+                let mtime = attrs?.contentModificationDate
+                if let mtime, mtime < rangeStart {
                     continue
                 }
-                results.append(url)
+                guard deduplicates,
+                      let key = Self.transcriptKey(of: url, depth: enumerator.level) else {
+                    results.append(url)
+                    continue
+                }
+                let candidate = (root: rootIndex, url: url, mtime: mtime ?? .distantPast)
+                guard let existing = keyed[key] else {
+                    keyed[key] = candidate
+                    continue
+                }
+                if existing.root == rootIndex {
+                    // Two files of one folder are two transcripts, whatever
+                    // their names: only copies across folders are merged.
+                    results.append(url)
+                } else if candidate.mtime > existing.mtime {
+                    keyed[key] = candidate
+                }
             }
         }
-        return results
+        return results + keyed.values.map(\.url)
+    }
+
+    /// What names one transcript across History folders: its path below the
+    /// project folder, `<session id>.jsonl` (or `<session id>/subagents/...`).
+    /// The project folder is left out because it spells the machine's path
+    /// (`-Users-me-repo` on a Mac, `-home-me-repo` on Linux). `depth` is the
+    /// file's depth below the folder read, as the enumerator counts it.
+    static func transcriptKey(of url: URL, depth: Int) -> String? {
+        guard depth >= 1 else { return nil }
+        let below = url.pathComponents.suffix(depth)
+        let key = depth > 1 ? below.dropFirst() : below[...]
+        return key.isEmpty ? nil : key.joined(separator: "/")
+    }
+
+    /// How many sessions a History folder holds and when the latest moved,
+    /// for Settings. Only top-level transcripts count (`<project>/<id>.jsonl`,
+    /// or `<id>.jsonl` straight inside the folder); subagent files and
+    /// anything deeper are not opened. Reads names and dates, never contents.
+    static func folderSummary(at root: URL) -> HistoryFolderSummary {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue,
+              let enumerator = fm.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey],
+                options: [.skipsHiddenFiles]
+              ) else {
+            return .missing
+        }
+        var count = 0
+        var latest: Date?
+        for case let url as URL in enumerator {
+            let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey])
+            if values?.isDirectory == true {
+                if enumerator.level >= 2 { enumerator.skipDescendants() }
+                continue
+            }
+            guard url.pathExtension == "jsonl", values?.isRegularFile == true else { continue }
+            count += 1
+            if let mtime = values?.contentModificationDate, latest.map({ mtime > $0 }) ?? true {
+                latest = mtime
+            }
+        }
+        return .sessions(count: count, lastActivity: latest)
     }
 
     // MARK: - Per-file parsing
