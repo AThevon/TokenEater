@@ -3,7 +3,7 @@ import SwiftUI
 /// One tracked Claude account inside the Claude card of Settings > Providers,
 /// shown once two or more accounts are tracked.
 ///
-/// Its mark, name, plan and folder; where it stands (`AccountHealth`), with
+/// Its mark, name, plan, folder and History folders; where it stands (`AccountHealth`), with
 /// the one action that fixes it when there is one; its own Check and Reset;
 /// and, for an added account, a Track switch (pause) and Remove. The main
 /// account stops only with Claude itself, so it has neither.
@@ -48,6 +48,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
+            HistoryFoldersLine(record: record)
             if let resultMessage {
                 Text(resultMessage)
                     .font(.system(size: 11))

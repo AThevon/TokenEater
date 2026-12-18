@@ -139,6 +139,12 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
     /// uuids themselves.
     var identityDigest: String?
     var addedAt: Date
+    /// Folders History reads for this account on top of its own
+    /// `<dir>/projects`: copies of another machine's transcripts that the
+    /// user keeps in sync (rsync, Syncthing, a shared drive). The app never
+    /// syncs anything. Absolute, normalized paths; encoded only when there
+    /// is one, so a record without any stays byte-identical.
+    var extraHistoryDirs: [String]
 
     init(
         id: AccountID,
@@ -149,7 +155,8 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
         isPaused: Bool = false,
         notificationsEnabled: Bool = true,
         identityDigest: String? = nil,
-        addedAt: Date = Date()
+        addedAt: Date = Date(),
+        extraHistoryDirs: [String] = []
     ) {
         self.id = id
         self.configDir = configDir
@@ -160,6 +167,7 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
         self.notificationsEnabled = notificationsEnabled
         self.identityDigest = identityDigest
         self.addedAt = addedAt
+        self.extraHistoryDirs = extraHistoryDirs
     }
 
     /// The main account as it exists before the user touches anything: the
@@ -180,12 +188,29 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
         return .configDir(path: configDir, service: service)
     }
 
+    /// Every folder History reads for this account: its own `<dir>/projects`
+    /// first, then each extra folder, minus any that is the account's own
+    /// folder again or a repeat. Purely textual, no I/O: a folder that is
+    /// missing on disk is still listed, and History reads nothing from it.
+    func historyProjectsURLs(home: String) -> [URL] {
+        let own = scope.projectsURL(home: home)
+        var seen: Set<String> = [ClaudeConfigDirResolver.normalize(own.path, home: home)]
+        var urls = [own]
+        for dir in extraHistoryDirs {
+            let path = ClaudeConfigDirResolver.normalize(dir, home: home)
+            guard !path.isEmpty, seen.insert(path).inserted else { continue }
+            urls.append(URL(fileURLWithPath: path, isDirectory: true))
+        }
+        return urls
+    }
+
     var summary: ClaudeAccountSummary {
         ClaudeAccountSummary(id: id, name: name, colorHex: colorHex, isPaused: isPaused)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, configDir, service, name, colorHex, isPaused, notificationsEnabled, identityDigest, addedAt
+        case extraHistoryDirs
     }
 
     /// Tolerant: only `id` is required. Anything else missing or of the wrong
@@ -209,6 +234,8 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
         let digest = (try? c.decodeIfPresent(String.self, forKey: .identityDigest)) ?? nil
         self.identityDigest = (digest?.isEmpty == false) ? digest : nil
         self.addedAt = ((try? c.decodeIfPresent(Date.self, forKey: .addedAt)) ?? nil) ?? Date(timeIntervalSince1970: 0)
+        let extras = ((try? c.decodeIfPresent([String].self, forKey: .extraHistoryDirs)) ?? nil) ?? []
+        self.extraHistoryDirs = extras.filter { !$0.isEmpty }
     }
 
     func encode(to encoder: Encoder) throws {
@@ -222,6 +249,11 @@ struct ClaudeAccountRecord: Codable, Identifiable, Equatable, Sendable {
         try c.encode(notificationsEnabled, forKey: .notificationsEnabled)
         try c.encodeIfPresent(identityDigest, forKey: .identityDigest)
         try c.encode(addedAt, forKey: .addedAt)
+        // Absent when empty, like a segment's `account`: a record that never
+        // had an extra folder encodes exactly as it did before they existed.
+        if !extraHistoryDirs.isEmpty {
+            try c.encode(extraHistoryDirs, forKey: .extraHistoryDirs)
+        }
     }
 }
 
@@ -284,6 +316,15 @@ enum ClaudeAccountsStorage {
     /// or the default chain (#294).
     static func mainScope(defaults: UserDefaults = .standard) -> CredentialScope {
         (load(from: defaults).first ?? .defaultMain()).scope
+    }
+
+    /// The folders History reads for the main account: its own projects
+    /// folder, then its extra History folders.
+    static func mainHistoryURLs(
+        defaults: UserDefaults = .standard,
+        home: String = ClaudeConfigDirResolver.realHome()
+    ) -> [URL] {
+        (load(from: defaults, home: home).first ?? .defaultMain()).historyProjectsURLs(home: home)
     }
 }
 

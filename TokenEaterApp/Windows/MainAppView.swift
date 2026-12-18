@@ -145,6 +145,15 @@ struct MainAppView: View {
             insightsStore.warmIfStale()
             historyStore.reload()
         }
+        .onReceive(accountsStore.historyFoldersChanged) { account in
+            // An extra History folder added or removed: the added accounts'
+            // insights follow on their own, the main account's live here.
+            if account.isMain {
+                insightsStore.invalidate()
+                insightsStore.warmIfStale()
+            }
+            historyStore.reload()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .navigateToSection)) { notification in
             guard let payload = notification.userInfo?["section"] as? String,
                   let target = NavigationTarget.parse(payload) else { return }

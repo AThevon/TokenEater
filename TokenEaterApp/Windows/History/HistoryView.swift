@@ -1345,7 +1345,7 @@ struct HistoryView: View {
         guard let project = store.summary.topProject else {
             return String(localized: "history.empty.dash")
         }
-        return URL(fileURLWithPath: project.path).lastPathComponent
+        return ProjectTotal.displayName(for: project.path)
     }
 
     private var topProjectSub: String {
