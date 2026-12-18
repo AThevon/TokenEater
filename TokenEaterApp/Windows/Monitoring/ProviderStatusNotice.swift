@@ -126,18 +126,22 @@ enum ProviderNoticeText {
         if store.descriptor.id == .codex { return store.connectionStatus }
         let descriptor = store.descriptor
         let auth = store.auth
+        // The source's own words for an expired login, when it has some
+        // (Gemini CLI's token lapses an hour after each run, routinely).
+        let expired = store.expiredLoginHint
+            ?? withCommand(descriptor, store.loginCommand, "provider.notice.expired", "provider.notice.expired.noCommand")
         if auth.isExpired() || (store.isEnabled && auth.isTrackable) {
-            return withCommand(descriptor, "provider.notice.expired", "provider.notice.expired.noCommand")
+            return expired
         }
         switch auth {
         case .notInstalled:
-            return withCommand(descriptor, "provider.notice.notInstalled", "provider.notice.notInstalled.noCommand")
+            return withCommand(descriptor, store.loginCommand, "provider.notice.notInstalled", "provider.notice.notInstalled.noCommand")
         case .noCredentials:
-            return withCommand(descriptor, "provider.notice.noLogin", "provider.notice.noLogin.noCommand")
+            return withCommand(descriptor, store.loginCommand, "provider.notice.noLogin", "provider.notice.noLogin.noCommand")
         case .untrackableLogin:
             return String(format: String(localized: "provider.notice.untrackable"), descriptor.displayName)
         case .signedIn:
-            return withCommand(descriptor, "provider.notice.expired", "provider.notice.expired.noCommand")
+            return expired
         }
     }
 
@@ -157,8 +161,8 @@ enum ProviderNoticeText {
 
     /// The sentence naming the provider and the command that signs in, or
     /// its shorter twin for a provider with no command to run.
-    private static func withCommand(_ descriptor: ProviderDescriptor, _ key: String, _ keyWithout: String) -> String {
-        let command = descriptor.setup.loginCommand.trimmingCharacters(in: .whitespaces)
+    private static func withCommand(_ descriptor: ProviderDescriptor, _ loginCommand: String, _ key: String, _ keyWithout: String) -> String {
+        let command = loginCommand.trimmingCharacters(in: .whitespaces)
         guard !command.isEmpty else {
             return String(format: Bundle.main.localizedString(forKey: keyWithout, value: nil, table: nil),
                           descriptor.displayName)

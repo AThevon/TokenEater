@@ -50,8 +50,10 @@ struct GenericProviderSetupTests {
     func listedInTheWizard() {
         clean()
         withFake {
-            #expect(ProviderRegistry.ids == [.claude, .codex, Self.fakeID])
-            #expect(OnboardingViewModel.setupRows(ProviderRegistry.ids) == [[.claude, .codex, Self.fakeID]])
+            #expect(ProviderRegistry.ids == [.claude, .codex, .gemini, Self.fakeID])
+            // Gemini is not on this Mac in the tests, so the wizard leaves it out
+            // (`OnboardingViewModel.offersCard`).
+            #expect(OnboardingViewModel.setupRows([.claude, .codex, Self.fakeID]) == [[.claude, .codex, Self.fakeID]])
         }
         // Today's two stay side by side, four go two by two.
         #expect(OnboardingViewModel.setupRows([.claude, .codex]) == [[.claude, .codex]])

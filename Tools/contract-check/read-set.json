@@ -131,6 +131,81 @@
         "rate_limit_reset_credits": { "types": ["object", "null", "absent"], "use": "Banked reset credits: footer pill and widget" },
         "rate_limit_reset_credits.available_count": { "types": ["number", "null", "absent"], "use": "Banked reset credits count" }
       }
+    },
+    "gemini-agy-usage": {
+      "endpoint": "agy usage --json (stdout of the Antigravity CLI, run locally)",
+      "decodedBy": ["Shared/Models/AntigravityUsageModels.swift"],
+      "valueFields": ["command.data.groups[].displayName", "command.data.groups[].buckets[].bucketId", "command.data.groups[].buckets[].window"],
+      "dynamicKeys": [],
+      "ignoredCodingKeys": {},
+      "paths": {
+        "status": { "types": ["string", "absent"], "use": "Must say SUCCESS when present (any case); anything else is a failed report, its error matched for a sign-in or API-key problem" },
+        "command": { "types": ["object", "absent"], "use": "The wrapper of the documented report; absent means the groups sit at the root" },
+        "command.name": { "types": ["string", "absent"], "use": "Must be 'usage' when present" },
+        "command.data": { "types": ["object"], "use": "Holds the groups" },
+        "command.data.groups": { "types": ["array"], "use": "One model family per entry: Gemini, Claude and GPT, a model with its own quota" },
+        "command.data.groups[]": { "types": ["object"], "use": "Decoded lossily: an entry that is not an object is dropped alone" },
+        "command.data.groups[].displayName": { "types": ["string", "absent"], "use": "The family's name: a Gemini name with no version number is the account's own windows, 'Claude'/'GPT' the shared third-party pool, anything else titles its windows" },
+        "command.data.groups[].display_name": { "types": ["string", "absent"], "use": "snake_case spelling of displayName" },
+        "command.data.groups[].name": { "types": ["string", "absent"], "use": "Older spelling of displayName" },
+        "command.data.groups[].buckets": { "types": ["array"], "use": "The family's limits" },
+        "command.data.groups[].buckets[]": { "types": ["object"], "use": "Decoded lossily" },
+        "command.data.groups[].buckets[].bucketId": { "types": ["string", "absent"], "use": "Names the window when 'window' is absent (gemini-5h, gemini-weekly)" },
+        "command.data.groups[].buckets[].bucket_id": { "types": ["string", "absent"], "use": "snake_case spelling of bucketId" },
+        "command.data.groups[].buckets[].id": { "types": ["string", "absent"], "use": "Older spelling of bucketId" },
+        "command.data.groups[].buckets[].displayName": { "types": ["string", "absent"], "use": "Names the window when neither 'window' nor an id does" },
+        "command.data.groups[].buckets[].display_name": { "types": ["string", "absent"], "use": "snake_case spelling of displayName" },
+        "command.data.groups[].buckets[].name": { "types": ["string", "absent"], "use": "Older spelling of displayName" },
+        "command.data.groups[].buckets[].window": { "types": ["string", "absent"], "use": "The window's length in words (5h, weekly, daily); an unknown one drops the limit" },
+        "command.data.groups[].buckets[].remainingFraction": { "types": ["number", "string", "absent"], "use": "Share left, 0 to 1: used percent is 100 minus it. Missing everywhere means unknown, never 0%" },
+        "command.data.groups[].buckets[].remaining_fraction": { "types": ["number", "string", "absent"], "use": "snake_case spelling of remainingFraction" },
+        "command.data.groups[].buckets[].remaining": { "types": ["object", "absent"], "use": "The share as a protobuf oneof ({case, value}) or an object holding remainingFraction" },
+        "command.data.groups[].buckets[].remaining.case": { "types": ["string", "absent"], "use": "Must be remainingFraction for value to count" },
+        "command.data.groups[].buckets[].remaining.value": { "types": ["number", "string", "absent"], "use": "The share when case is remainingFraction" },
+        "command.data.groups[].buckets[].remaining.remainingFraction": { "types": ["number", "string", "absent"], "use": "The share, unwrapped" },
+        "command.data.groups[].buckets[].remaining.remaining_fraction": { "types": ["number", "string", "absent"], "use": "snake_case spelling of the unwrapped share" },
+        "command.data.groups[].buckets[].resetTime": { "types": ["string", "number", "absent"], "use": "Countdown, pacing and reset alerts (ISO 8601, or Unix seconds or milliseconds)" },
+        "command.data.groups[].buckets[].reset_time": { "types": ["string", "number", "absent"], "use": "snake_case spelling of resetTime" },
+        "command.data.groups[].buckets[].disabled": { "types": ["bool", "absent"], "use": "true drops the limit (unknown, not 0%)" },
+        "groups": { "types": ["array", "absent"], "use": "The groups of a report with no command wrapper, read like command.data.groups" },
+        "error": { "types": ["string", "object", "absent"], "use": "Only matched against sign-in and API-key words, never shown", "displayed": false },
+        "error.message": { "types": ["string", "absent"], "use": "Same, as an object", "displayed": false }
+      }
+    },
+    "gemini-code-assist-load": {
+      "endpoint": "POST https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
+      "decodedBy": ["Shared/Models/CodeAssistLoadModels.swift"],
+      "valueFields": ["currentTier.id", "paidTier.id", "ineligibleTiers[].reasonCode"],
+      "dynamicKeys": [],
+      "ignoredCodingKeys": {},
+      "paths": {
+        "currentTier": { "types": ["object", "null", "absent"], "use": "Missing means Code Assist is not set up for the login: with an UNSUPPORTED_CLIENT entry below it is a personal account sent to Antigravity" },
+        "currentTier.id": { "types": ["string", "absent"], "use": "standard-tier keeps a 403 on the quota call generic; also the plan badge's fallback" },
+        "currentTier.name": { "types": ["string", "absent"], "use": "Plan badge ('Gemini Code Assist Standard' reads Standard)" },
+        "paidTier": { "types": ["object", "null", "absent"], "use": "Wins over currentTier for the plan badge" },
+        "paidTier.id": { "types": ["string", "absent"], "use": "Plan badge fallback" },
+        "paidTier.name": { "types": ["string", "absent"], "use": "Plan badge" },
+        "ineligibleTiers": { "types": ["array", "null", "absent"], "use": "Decoded lossily" },
+        "ineligibleTiers[].reasonCode": { "types": ["string", "absent"], "use": "UNSUPPORTED_CLIENT marks a personal account Gemini CLI no longer serves" },
+        "ineligibleTiers[].tierId": { "types": ["string", "absent"], "use": "Decoded, unused", "displayed": false },
+        "cloudaicompanionProject": { "types": ["string", "object", "null", "absent"], "use": "The project the quota call names, unless the user set one on the Gemini card" },
+        "cloudaicompanionProject.id": { "types": ["string", "absent"], "use": "The project, in the object form" }
+      }
+    },
+    "gemini-code-assist-quota": {
+      "endpoint": "POST https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota",
+      "decodedBy": ["Shared/Models/CodeAssistUsageModels.swift"],
+      "valueFields": ["buckets[].modelId", "buckets[].tokenType"],
+      "dynamicKeys": [],
+      "ignoredCodingKeys": {},
+      "paths": {
+        "buckets": { "types": ["array", "absent"], "use": "One daily window per model, decoded lossily" },
+        "buckets[].modelId": { "types": ["string"], "use": "The window's model (model:<id>/daily) and its title; missing drops the bucket" },
+        "buckets[].remainingFraction": { "types": ["number", "string"], "use": "Share left today, 0 to 1; missing drops the bucket (unknown, not 0%). The tightest bucket of a model wins" },
+        "buckets[].resetTime": { "types": ["string", "number", "absent"], "use": "Countdown, pacing and reset alerts (ISO 8601)" },
+        "buckets[].remainingAmount": { "types": ["string", "absent"], "use": "Decoded, not displayed (the share says the same)", "displayed": false },
+        "buckets[].tokenType": { "types": ["string", "absent"], "use": "Decoded, not displayed", "displayed": false }
+      }
     }
   }
 }

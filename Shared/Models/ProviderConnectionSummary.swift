@@ -88,8 +88,10 @@ struct ProviderConnectionSummary: Equatable {
 
     /// The sentence that explains an expired login and how to renew it, for
     /// the places with room for one (onboarding's failure scene).
-    static func expiredHint(for descriptor: ProviderDescriptor) -> String {
-        String(format: String(localized: "provider.status.expired.hint"), descriptor.setup.loginCommand)
+    /// `command` is the one the source names for the login it reads now,
+    /// nil for the descriptor's.
+    static func expiredHint(for descriptor: ProviderDescriptor, command: String? = nil) -> String {
+        String(format: String(localized: "provider.status.expired.hint"), command ?? descriptor.setup.loginCommand)
     }
 
     /// The plan as the provider spells it, with a first capital when it

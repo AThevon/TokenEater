@@ -221,8 +221,8 @@ struct ProviderSettingsCharacterizationTests {
         UserDefaults.standard.set(raw, forKey: "sectionOrder")
 
         let store = makeStore()
-        #expect(store.orderedSections == [.claude(Self.work), .codex, .claude(.main)])
-        #expect(store.orderedSections.map(\.storageID) == ["acct-work", "codex", "main"])
+        #expect(store.orderedSections == [.claude(Self.work), .codex, .claude(.main), .provider(.gemini)])
+        #expect(store.orderedSections.map(\.storageID) == ["acct-work", "codex", "main", "gemini"])
         // Reading never rewrites the stored list.
         #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == raw)
     }
@@ -235,7 +235,7 @@ struct ProviderSettingsCharacterizationTests {
             ClaudeAccountRecord(id: Self.work, configDir: "/tmp/te-characterization-work", name: "Work", colorHex: "#6366F1"),
         ]), forKey: "claudeAccounts.v1")
         let store = makeStore()
-        #expect(store.orderedSections == [.claude(.main), .codex, .claude(Self.work)])
+        #expect(store.orderedSections == [.claude(.main), .codex, .claude(Self.work), .provider(.gemini)])
         #expect(UserDefaults.standard.object(forKey: "sectionOrder") == nil)
     }
 
@@ -251,9 +251,9 @@ struct ProviderSettingsCharacterizationTests {
         #expect(HomeSection.codex.provider == .codex)
         #expect(HomeSection.claude(Self.work).provider == .claude)
         #expect(HomeSectionOrder.reconciled(["codex"], accounts: [.main, Self.work])
-                == [.codex, .claude(.main), .claude(Self.work)])
+                == [.codex, .claude(.main), .claude(Self.work), .provider(.gemini)])
         #expect(HomeSectionOrder.reconciled([], accounts: [.main])
-                == [.claude(.main), .codex])
+                == [.claude(.main), .codex, .provider(.gemini)])
     }
 
     // MARK: - seedCodexInAllMode

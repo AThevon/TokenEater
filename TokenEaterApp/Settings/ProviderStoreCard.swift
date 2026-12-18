@@ -12,13 +12,30 @@ import SwiftUI
 /// login command ready to copy when that is the way forward, and lists what
 /// it supports, since a provider the user just turned on is exactly when
 /// "so what do I get" is asked.
-struct ProviderStoreCard: View {
+struct ProviderStoreCard<Extra: View>: View {
     @ObservedObject var store: ProviderUsageStore
     /// Non-empty when this is the last provider on (see `ProviderCard`).
     let lockedReason: String
     /// The supported-features line. Off where the host shows no coverage
     /// matrix context to go with it.
     var showsSupport: Bool = true
+    /// What belongs to this provider alone, at the top of the footer
+    /// (Gemini's source and Google Cloud project). Empty for the others.
+    private let extra: () -> Extra
+    private let hasExtra: Bool
+
+    init(
+        store: ProviderUsageStore,
+        lockedReason: String,
+        showsSupport: Bool = true,
+        @ViewBuilder extra: @escaping () -> Extra
+    ) {
+        self.store = store
+        self.lockedReason = lockedReason
+        self.showsSupport = showsSupport
+        self.extra = extra
+        self.hasExtra = true
+    }
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var themeStore: ThemeStore
@@ -83,8 +100,9 @@ struct ProviderStoreCard: View {
         default:
             let summary = summary
             let supported = supportedFeatures
-            if summary.needsLogin || summary.state == .notInstalled || (showsSupport && !supported.isEmpty) {
+            if hasExtra || summary.needsLogin || summary.state == .notInstalled || (showsSupport && !supported.isEmpty) {
                 VStack(alignment: .leading, spacing: 6) {
+                    extra()
                     if summary.needsLogin {
                         loginRow
                     } else if summary.state == .notInstalled, let url = descriptor.setup.helpURL {
@@ -119,7 +137,7 @@ struct ProviderStoreCard: View {
                 .font(.system(size: 11))
                 .foregroundStyle(DS.Palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CommandBox(command: descriptor.setup.loginCommand)
+            CommandBox(command: store.loginCommand)
                 .frame(maxWidth: 320, alignment: .leading)
         }
     }
@@ -158,6 +176,16 @@ struct ProviderStoreCard: View {
                 )
                 : outcome
         }
+    }
+}
+
+extension ProviderStoreCard where Extra == EmptyView {
+    init(store: ProviderUsageStore, lockedReason: String, showsSupport: Bool = true) {
+        self.store = store
+        self.lockedReason = lockedReason
+        self.showsSupport = showsSupport
+        self.extra = { EmptyView() }
+        self.hasExtra = false
     }
 }
 

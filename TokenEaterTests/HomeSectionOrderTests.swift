@@ -24,8 +24,8 @@ struct HomeSectionOrderTests {
     @Test("Nothing stored: main and Codex as in 6.0, then the added accounts as tracked")
     func defaultOrder() {
         #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts)
-                == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side)])
-        #expect(HomeSectionOrder.reconciled([], accounts: [.main]) == [.claude(.main), .codex])
+                == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side), .provider(.gemini)])
+        #expect(HomeSectionOrder.reconciled([], accounts: [.main]) == [.claude(.main), .codex, .provider(.gemini)])
     }
 
     @Test("A new account lands at the end, whether the order was rearranged or not")
@@ -33,7 +33,7 @@ struct HomeSectionOrderTests {
         let untouched = HomeSectionOrder.reconciled([], accounts: [.main, Self.work])
         let touched = HomeSectionOrder.reconciled(untouched.map(\.storageID), accounts: [.main, Self.work])
         #expect(untouched == touched)
-        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts).last == .claude(Self.side))
+        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts).last { $0.provider == .claude } == .claude(Self.side))
         #expect(HomeSectionOrder.reconciled(touched.map(\.storageID), accounts: Self.accounts).last == .claude(Self.side))
     }
 
@@ -41,14 +41,14 @@ struct HomeSectionOrderTests {
     func storedOrderWins() {
         let stored = ["codex", "acct-work", "main"]
         #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts)
-                == [.codex, .claude(Self.work), .claude(.main), .claude(Self.side)])
+                == [.codex, .claude(Self.work), .claude(.main), .claude(Self.side), .provider(.gemini)])
     }
 
     @Test("Unknown, malformed, repeated or removed ids are dropped")
     func badIDsDrop() {
         let stored = ["acct-gone", "codex", "nonsense", "codex", "acct-side", "", "main"]
         #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts)
-                == [.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
+                == [.codex, .claude(Self.side), .claude(.main), .claude(Self.work), .provider(.gemini)])
     }
 
     @Test("Rearranging the visible sections keeps the place of the hidden ones")

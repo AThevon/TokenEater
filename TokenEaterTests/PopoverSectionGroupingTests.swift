@@ -156,8 +156,9 @@ struct PopoverSectionGroupingTests {
                 composition.visibleElements, mode: .all, focused: .main, running: Self.running, order: order
             )
             let headed = sections.filter(\.key.hasHeader)
-            // One section per account and one for Codex, in the order.
-            #expect(headed.map(\.key) == order.map { section -> PopoverSectionGrouping.Key in
+            // One section per account and one for Codex, in the order. Gemini,
+            // in the order but not in the layout, gets none.
+            #expect(headed.map(\.key) == order.filter { $0 != .provider(.gemini) }.map { section -> PopoverSectionGrouping.Key in
                 switch section {
                 case .claude(let account): return .claude(account)
                 case .provider(let id): return .provider(id)

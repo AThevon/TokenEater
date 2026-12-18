@@ -1582,3 +1582,28 @@
 "pacing.monthly.hot.2" = "Torching the month";
 "pacing.monthly.hot.3" = "Month in overdrive";
 "customSource.card.readNow" = "Read it now";
+
+/* Gemini */
+"provider.gemini.name" = "Gemini";
+"gemini.source.antigravity" = "Antigravity";
+"gemini.source.codeAssist" = "Gemini CLI (Code Assist)";
+"gemini.card.via.antigravity" = "Reads your usage through Antigravity (agy usage).";
+"gemini.card.via.codeAssist" = "Reads your usage through Gemini CLI, for a Code Assist licence.";
+"gemini.card.via.none" = "Looks for Antigravity first, then for a Gemini CLI login.";
+"gemini.card.project.title" = "Google Cloud project";
+"gemini.card.project.placeholder" = "my-project-id";
+"gemini.card.project.hint" = "Only for Standard and Enterprise licences. Leave it empty to use the project Code Assist picks.";
+"gemini.notice.cliLapsed" = "Gemini CLI's login has lapsed, as it does an hour after Gemini CLI last ran. Run gemini once to renew it.";
+"gemini.problem.personal" = "This is a personal Google account, and Gemini CLI no longer serves those. Personal accounts go through Antigravity: install it and run agy once to sign in.";
+"gemini.problem.notSetUp" = "Gemini CLI hasn't finished setting up Code Assist for this account. Run gemini once, then check again.";
+"gemini.problem.needsProject" = "Your Code Assist licence needs a Google Cloud project. Add it on the Gemini card in Settings > Providers.";
+"gemini.problem.agy.notInstalled" = "Antigravity's agy isn't installed where TokenEater can find it.";
+"gemini.problem.agy.signedOut" = "Antigravity isn't signed in. Run agy once in a terminal to sign in.";
+"gemini.problem.agy.apiKey" = "Antigravity is signed in with an API key, which has no usage limits to read. Sign in to agy with your Google account to track it.";
+"gemini.problem.agy.outdated" = "This agy is too old to report usage. Update it to 1.5.22 or later.";
+"gemini.problem.agy.ineligible" = "Antigravity says this account isn't eligible for it.";
+"gemini.problem.agy.timedOut" = "agy took too long to answer. TokenEater tries again at the next refresh.";
+"gemini.problem.agy.failed" = "agy couldn't report your usage this time. TokenEater tries again at the next refresh.";
+"gemini.test.notFound" = "Neither Antigravity nor Gemini CLI is signed in on this Mac.";
+"gemini.test.success.one" = "Connected through %@, 1 limit to track";
+"gemini.test.success" = "Connected through %1$@, %2$d limits to track";

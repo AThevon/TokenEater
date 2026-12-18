@@ -5,7 +5,7 @@ TokenEater decodes the Claude and Codex usage responses tolerantly: a renamed ke
 | Part | Where it runs | What it watches |
 |------|---------------|-----------------|
 | `contract-check` (Swift, `Sources/`) | The maintainer's Mac, hourly launchd job, real check weekly | The live Claude usage response, and the live Codex one when a Codex login exists |
-| `contract-upstream.yml` | GitHub Actions, Mondays | The openai/codex model files that define the Codex payload (no credential) |
+| `contract-upstream.yml` | GitHub Actions, Mondays | The openai/codex model files that define the Codex payload (no credential). `upstream-check.py --lock gemini` checks gemini-cli's Code Assist types the same way; the workflow has yet to run it |
 | `contract-heartbeat.yml` | GitHub Actions, daily | That the local job is still reporting |
 | `contract-drift-pr.yml` | GitHub Actions, on push | Turns the local job's drift branch into a PR, deletes bot branches after merge |
 
@@ -36,6 +36,10 @@ Uninstall:
 Tools/contract-check/install.sh --uninstall
 ```
 
+## Gemini
+
+Gemini is described in `read-set.json` (`gemini-agy-usage`, `gemini-code-assist-load`, `gemini-code-assist-quota`) so `scripts/check-docs.py` holds every key its decoders read, but the local job does not capture it: that would mean running `agy` or reading Gemini CLI's login on the maintainer's Mac. What is watched instead is upstream: gemini-cli's `code_assist/types.ts` defines both Code Assist calls, and `python3 Tools/contract-check/upstream-check.py --lock gemini --body /tmp/body.md` compares it with `upstream/gemini.lock.json` and lists the wire names that came or went, checked against the read set. `agy usage --json` has no public source to watch; its shape follows Google's CLI docs and CodexBar's parser.
+
 ## One-time setup on GitHub
 
 1. Settings > Actions > General > Workflow permissions: tick **Allow GitHub Actions to create and approve pull requests**. Without it the two PR workflows fail (visibly) at `gh pr create`.
@@ -49,6 +53,7 @@ Tools/contract-check/install.sh --uninstall
 | Committed baselines | `baselines/claude-usage.json`, `baselines/codex-usage.json` (created by the first Codex capture) |
 | Paths the app decodes | `read-set.json` (`scripts/check-docs.py` fails when a `CodingKey` name ends no path here; it matches names, not parents, so a known key decoded under a new parent still needs its path added by hand) |
 | openai/codex watch lock | `upstream/codex.lock.json` |
+| gemini-cli watch lock | `upstream/gemini.lock.json` (`packages/core/src/code_assist/types.ts`) |
 | Pending drift | branch `bot/contract-drift`, PR labelled `contract-drift` |
 | Pending upstream change | branch `bot/contract-upstream`, PR labelled `contract-upstream` |
 | Last acknowledged drift report | `reports/latest-drift.md` (lands on main with the merge) |

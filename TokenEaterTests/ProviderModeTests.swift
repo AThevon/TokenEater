@@ -22,11 +22,20 @@ struct ProviderModeTests {
         for key in Self.keys { defaults.removeObject(forKey: key) }
         // Every per-account layout a test left behind, the keys of the
         // second-account prototype (#284) earlier runs may have left, and the
-        // layouts of the test-only provider of `FakeProviderTests`.
+        // layouts of the test-only provider of `FakeProviderTests`, and the
+        // mode layouts of any provider after Codex another suite switched to.
         for key in defaults.dictionaryRepresentation().keys
-        where key.contains(".acct-") || key.hasSuffix(".claudeWork") || key.hasSuffix(".fake-monthly") {
+        where key.contains(".acct-") || key.hasSuffix(".claudeWork") || key.hasSuffix(".fake-monthly")
+            || Self.isOtherProviderLayout(key) {
             defaults.removeObject(forKey: key)
         }
+    }
+
+    private static func isOtherProviderLayout(_ key: String) -> Bool {
+        let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
+        guard parts.count == 2,
+              ["popoverComposition", "menuBarComposition", "dashboardComposition"].contains(parts[0]) else { return false }
+        return parts[1] != "claude" && parts[1] != "codex"
     }
 
     private static let work = AccountID(rawValue: "acct-work")
@@ -608,7 +617,7 @@ struct ProviderModeTests {
         store.setSectionOrder([.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
         #expect(store.activeClaudeAccounts.map(\.id) == [Self.side, .main, Self.work])
         #expect(store.modeChoices.map(\.id) == ["all", "codex", "claude.acct-side", "claude", "claude.acct-work"])
-        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work"])
+        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work", "gemini"])
 
         // The dashboard's sections in All follow it as well.
         #expect(MonitoringColumns.columns(mode: .all, focused: .main, sections: store.runningSections)
@@ -655,7 +664,7 @@ struct ProviderModeTests {
         let relaunched = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
         relaunched.codexEnabled = true
         #expect(relaunched.homeLayout == .twoColumns)
-        #expect(relaunched.orderedSections == [.codex, .claude(.main)])
+        #expect(relaunched.orderedSections == [.codex, .claude(.main), .provider(.gemini)])
         #expect(relaunched.runningSections == [.codex, .claude(.main)])
 
         UserDefaults.standard.set("sideways", forKey: "dashboardLayout")

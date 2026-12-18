@@ -56,6 +56,9 @@ struct ProviderGlyphMark: View {
             case .rosette:
                 RosetteGlyph()
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
+            case .twins:
+                TwinsGlyph()
+                    .stroke(style: StrokeStyle(lineWidth: lineWidth(2.0, floor: 1.0), lineCap: .round))
             case .symbol(let name):
                 Image(systemName: name)
                     .resizable()
@@ -160,6 +163,31 @@ struct RosetteGlyph: Shape {
                 .concatenating(CGAffineTransform(rotationAngle: Double(index) * .pi / 3))
                 .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
             path.addPath(Path(ellipseIn: bounds).applying(rotation))
+        }
+        return path
+    }
+}
+
+/// Gemini: the zodiac sign of the twins, two pillars between two arcs, so
+/// two-fold symmetry. Like the asterisk, the sign belongs to typography
+/// rather than to a company, and it keeps clear of Google's own sparkle.
+struct TwinsGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 24
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: centre.x + x * unit, y: centre.y + y * unit)
+        }
+        var path = Path()
+        // The arcs bow towards the middle, the way the sign is drawn.
+        path.move(to: point(-8.2, -8.4))
+        path.addQuadCurve(to: point(8.2, -8.4), control: point(0, -5.0))
+        path.move(to: point(-8.2, 8.4))
+        path.addQuadCurve(to: point(8.2, 8.4), control: point(0, 5.0))
+        // The pillars meet the arcs where they pass over them.
+        for x in [-3.6, 3.6] as [CGFloat] {
+            path.move(to: point(x, -7.0))
+            path.addLine(to: point(x, 7.0))
         }
         return path
     }

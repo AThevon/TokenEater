@@ -133,7 +133,7 @@ final class OnboardingViewModel: ObservableObject {
         // states, read the way Codex's are. Not asked yet reads as checking.
         default:
             guard let auth = providerStatuses[provider] else { return .checking }
-            return Self.setupState(of: auth, provider: provider)
+            return Self.setupState(of: auth, provider: provider, command: providerCommandReader?(provider))
         }
     }
 
@@ -141,9 +141,11 @@ final class OnboardingViewModel: ObservableObject {
     /// Claude and Codex. Expiry first, as for Codex: an expired login is
     /// still a signed-in one, and calling it ready would put "signed in"
     /// over an app that cannot read anything.
-    static func setupState(of auth: ProviderAuthState, provider: ProviderID, now: Date = Date()) -> ProviderSetupState {
+    /// `command` is the one the provider's source names for the login it
+    /// reads now (`UsageSource.loginCommand`), nil for its descriptor's.
+    static func setupState(of auth: ProviderAuthState, provider: ProviderID, command: String? = nil, now: Date = Date()) -> ProviderSetupState {
         if auth.isExpired(now: now) {
-            let hint = ProviderRegistry.descriptor(for: provider).map(ProviderConnectionSummary.expiredHint(for:))
+            let hint = ProviderRegistry.descriptor(for: provider).map { ProviderConnectionSummary.expiredHint(for: $0, command: command) }
             return .failed(hint ?? String(localized: "provider.status.expired"))
         }
         switch auth {
@@ -160,6 +162,31 @@ final class OnboardingViewModel: ObservableObject {
         let perRow = providers.count == 4 ? 2 : 3
         return stride(from: 0, to: providers.count, by: perRow).map {
             Array(providers[$0..<min($0 + perRow, providers.count)])
+        }
+    }
+
+    /// Whether onboarding offers `provider` a card: Claude and Codex always,
+    /// any other provider once its tool is on this Mac (`checkProvider`
+    /// found it) or while it is tracked, so a provider nobody here uses
+    /// does not take a seat in the grid.
+    func offersCard(_ provider: ProviderID) -> Bool {
+        switch provider {
+        case .claude, .codex: return true
+        default:
+            if isTracked(provider) { return true }
+            guard let state = providerStatuses[provider] else { return false }
+            return state != .notInstalled
+        }
+    }
+
+    /// The providers with a card, in registry order.
+    var offeredProviders: [ProviderID] { ProviderRegistry.ids.filter(offersCard) }
+
+    /// Looks for every provider but Claude and Codex, silently, so the grid
+    /// knows which ones to offer.
+    func checkOtherProviders() {
+        for descriptor in ProviderRegistry.others where descriptor.id != .codex {
+            checkProvider(descriptor.id)
         }
     }
 
@@ -188,6 +215,9 @@ final class OnboardingViewModel: ObservableObject {
     /// (`useProviders(_:)`), since a `@StateObject` initializer cannot reach
     /// an environment object.
     private var providerAuthReader: ((ProviderID) -> ProviderAuthState?)?
+    /// The login command each provider's source names now, bound with the
+    /// reader (`useProviders(_:)`).
+    private var providerCommandReader: ((ProviderID) -> String?)?
     private let readerWasInjected: Bool
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
@@ -249,6 +279,9 @@ final class OnboardingViewModel: ObservableObject {
         guard !readerWasInjected else { return }
         providerAuthReader = { [weak providers] id in
             providers?.store(for: id)?.detectAuthState()
+        }
+        providerCommandReader = { [weak providers] id in
+            providers?.store(for: id)?.loginCommand
         }
     }
 

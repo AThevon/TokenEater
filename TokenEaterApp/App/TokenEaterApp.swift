@@ -157,6 +157,8 @@ struct TokenEaterApp: App {
         self.historyWidgetStore = HistoryWidgetStore()
         // Every provider other than Claude: Codex, read through its source.
         self.providersStore = ProvidersStore(codex: ProviderUsageStore(source: CodexUsageSource()))
+        // The built-in providers after Codex, each over its own source.
+        providersStore.register(ProviderUsageStore(source: GeminiUsageSource()))
         // The user's own sources join the registry here, before
         // SettingsStore reads a mode, a section or a layout naming one.
         self.customSourcesStore = CustomSourcesStore(providersStore: providersStore)
