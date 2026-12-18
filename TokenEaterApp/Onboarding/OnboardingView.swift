@@ -2,7 +2,6 @@ import SwiftUI
 
 struct OnboardingView: View {
     @StateObject private var viewModel = OnboardingViewModel()
-    @EnvironmentObject private var providersStore: ProvidersStore
 
     var body: some View {
         VStack(spacing: 16) {
@@ -12,11 +11,6 @@ struct OnboardingView: View {
         .padding(.horizontal, 24)
         .padding(.top, 22)
         .padding(.bottom, 18)
-        .onAppear {
-            // Which providers get a card depends on what is on this Mac.
-            viewModel.useProviders(providersStore)
-            viewModel.checkOtherProviders()
-        }
     }
 
     private var brandBar: some View {
@@ -55,9 +49,10 @@ struct OnboardingView: View {
         VStack(spacing: 12) {
             groupLabel("onboarding.providers.heading", aside: providersRule)
 
-            // One card per provider the registry knows, Claude first: the
-            // two of today side by side as they always were, three in a
-            // row, then rows (`OnboardingViewModel.setupRows`).
+            // One card per provider offered, Claude first: two side by
+            // side, three in a row, then rows (`OnboardingViewModel.setupRows`).
+            // A provider offered on detection (`ProviderOffer`) joins once
+            // its login is found.
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                 ForEach(Array(OnboardingViewModel.setupRows(viewModel.offeredProviders).enumerated()), id: \.offset) { _, row in
                     GridRow {

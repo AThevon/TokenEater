@@ -295,11 +295,14 @@ struct ProviderCompositionCharacterizationTests {
 
     @Test("the persisted raw values of every kind, block, provider and mode")
     func rawValues() {
-        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex", "gemini"])
-        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex", "Gemini"])
-        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "gemini"])
-        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex", ".gemini"])
-        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex", "gemini"])
+        // GitHub Copilot (step 7) and Gemini (step 8) joined the built-in
+        // providers: the registry lists them, while Claude's and Codex's
+        // values stay as shipped.
+        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex", "copilot", "gemini"])
+        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex", "GitHub Copilot", "Gemini"])
+        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "copilot", "gemini"])
+        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex", ".copilot", ".gemini"])
+        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex", "copilot", "gemini"])
         #expect(MenuBarSegmentKind.allCases.map(\.rawValue) == [
             "session", "weekly", "sonnet", "fable", "extraCredits",
             "codexSession", "codexWeekly",
@@ -344,8 +347,8 @@ struct ProviderCompositionCharacterizationTests {
             "sessionPacing>codexSessionPacing", "weeklyPacing>codexWeeklyPacing",
         ])
         #expect(DashboardBlock.allCases.map { $0.providers.map(\.rawValue).sorted() } == [
-            ["claude", "codex", "gemini"], ["claude", "codex", "gemini"], ["claude", "codex", "gemini"], ["claude"],
-            ["claude", "codex", "gemini"],
+            ["claude", "codex", "copilot", "gemini"], ["claude", "codex", "copilot", "gemini"],
+            ["claude", "codex", "copilot", "gemini"], ["claude"], ["claude", "codex", "copilot", "gemini"],
         ])
     }
 
@@ -382,7 +385,7 @@ struct ProviderCompositionCharacterizationTests {
         #expect(ProviderMode.all.shows(.claude) && ProviderMode.all.shows(.codex) && ProviderMode.all.shows(nil))
         #expect(ProviderMode.claude.shows(.claude) && !ProviderMode.claude.shows(.codex) && ProviderMode.claude.shows(nil))
         #expect(!ProviderMode.codex.shows(.claude) && ProviderMode.codex.shows(.codex) && ProviderMode.codex.shows(nil))
-        #expect(ProviderMode(rawValue: "copilot") == nil)
+        #expect(ProviderMode(rawValue: "windsurf") == nil)
     }
 
     @Test("Codex mode's first popover is Classic drawn from Codex's windows")

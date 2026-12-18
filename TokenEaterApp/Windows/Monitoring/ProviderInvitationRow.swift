@@ -41,15 +41,18 @@ struct ProviderInvitationRow: View {
     private var provider: ProviderID { store.descriptor.id }
 
     /// A login that cannot be tracked, or one that has expired, is not an
-    /// invitation: turning tracking on would only produce an error.
-    /// A custom source is never invited: the user added it, so one that is
-    /// off was switched off on purpose.
+    /// invitation: turning tracking on would only produce an error. Nor is
+    /// a login with no sign of the provider's own tool (a bare gh login for
+    /// GitHub Copilot, `ProviderOffer`). A custom source is never invited:
+    /// the user added it, so one that is off was switched off on purpose.
     private var shouldShow: Bool {
         !isDismissed
             && !store.descriptor.isCustomSource
-            && !settingsStore.isProviderEnabled(provider)
-            && store.auth.isTrackable
-            && !store.auth.isExpired()
+            && ProviderOffer.invites(
+                auth: store.auth,
+                suggests: store.suggestsTracking,
+                isTracked: settingsStore.isProviderEnabled(provider)
+            )
     }
 
     var body: some View {

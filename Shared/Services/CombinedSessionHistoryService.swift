@@ -77,7 +77,10 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
         self.claudeLegs = {
             claudeRoots()
                 .filter { accountFilter == nil || $0.account == accountFilter }
-                .map { SessionHistoryService(rootURL: $0.projectsURL, cacheURL: $0.cacheURL) }
+                .map { root in
+                    let urls = root.projectsURLs
+                    return SessionHistoryService(cacheURL: root.cacheURL, rootsProvider: { urls })
+                }
         }
         self.providerLegs = providerLegs
     }
@@ -121,19 +124,17 @@ final class CombinedSessionHistoryService: SessionHistoryServiceProtocol {
         return { isEnabled() ? (leg.map { [$0] } ?? []) : [] }
     }
 
-    /// Every tracked Claude account's folder, the main one first: its
-    /// `<dir>/projects` (`~/.claude/projects` unless moved, #294) with
-    /// `history-cache.json`, then each added account's, paused or not, with
-    /// `history-cache.acct-<uuid>.json`. Read from the stored account list,
-    /// so it costs one small decode per load and needs no store.
+    /// Every tracked Claude account's folders, the main one first: its
+    /// `<dir>/projects` (`~/.claude/projects` unless moved, #294) and its
+    /// extra History folders with `history-cache.json`, then each added
+    /// account's, paused or not, with `history-cache.acct-<uuid>.json`. Read
+    /// from the stored account list, so it costs one small decode per load,
+    /// needs no store, and an added or removed History folder reaches the
+    /// next load.
     static func trackedClaudeRoots() -> [ClaudeHistoryRoot] {
         let home = ClaudeConfigDirResolver.realHome()
-        return ClaudeAccountsStorage.load(from: .standard).map { record in
-            ClaudeHistoryRoot(
-                account: record.id,
-                projectsURL: record.scope.projectsURL(home: home),
-                cacheURL: SessionHistoryService.cacheURL(for: record.id)
-            )
+        return ClaudeAccountsStorage.load(from: .standard, home: home).map {
+            ClaudeHistoryRoot(record: $0, home: home)
         }
     }
 

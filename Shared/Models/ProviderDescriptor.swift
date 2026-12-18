@@ -130,6 +130,8 @@ enum ProviderGlyphShape: Sendable, Equatable, Hashable {
     case asterisk
     /// Codex: a six-fold rosette.
     case rosette
+    /// GitHub Copilot: two overlapping rings, two-fold, the second seat.
+    case tandem
     /// Gemini: two pillars between two arcs, the zodiac sign of the twins.
     case twins
     /// An SF Symbol, by name.
@@ -144,6 +146,7 @@ enum ProviderGlyphShape: Sendable, Equatable, Hashable {
         switch self {
         case .asterisk: return "asterisk"
         case .rosette: return "rosette"
+        case .tandem: return "tandem"
         case .twins: return "twins"
         case .symbol(let name): return "sf:" + name
         case .image(let file): return "png:" + file
@@ -155,6 +158,7 @@ enum ProviderGlyphShape: Sendable, Equatable, Hashable {
         switch indexValue {
         case "asterisk": self = .asterisk
         case "rosette": self = .rosette
+        case "tandem": self = .tandem
         case "twins": self = .twins
         default:
             if indexValue.hasPrefix("sf:"), indexValue.count > 3 {
@@ -337,6 +341,36 @@ final class ProviderRegistry: @unchecked Sendable {
         seeds: ProviderSeeds(windows: [.cadence(.session), .cadence(.weekly)])
     )
 
+    /// GitHub Copilot, read from the GitHub CLI's login (or an editor
+    /// plugin's, or the Copilot CLI's plain-text one) through
+    /// `CopilotUsageSource`. Off until the user turns it on. Its windows are
+    /// monthly and come in the order the source lists them: the premium
+    /// requests or AI credits first, then the Free plan's chat and
+    /// completions.
+    static let copilot = ProviderDescriptor(
+        id: .copilot,
+        displayNameKey: "provider.copilot.name",
+        fallbackName: "GitHub Copilot",
+        glyph: .tandem,
+        capabilities: [
+            .usageWindows: .full,
+            .smartColor: .full,
+            .pacing: .full,
+            .notifications: .full,
+            .surfaces: .full,
+            .widgets: .full,
+            .history: .none,
+            .perModel: .none,
+            .extraCredits: .none,
+            .agentWatchers: .none,
+            .outageDetection: .none,
+        ],
+        windowPolicy: .classifiedAsListed,
+        setup: ProviderSetup(loginCommand: "gh auth login", helpURL: URL(string: "https://cli.github.com")),
+        storage: .namespaced(.copilot),
+        seeds: ProviderSeeds(windows: [.cadence(.monthly)])
+    )
+
     /// Gemini, read two ways by `GeminiUsageSource`: `agy usage --json` for
     /// a personal account signed in to Antigravity (5-hour and weekly
     /// windows per model family), or Gemini CLI's Code Assist login for a
@@ -373,7 +407,7 @@ final class ProviderRegistry: @unchecked Sendable {
     )
 
     /// The providers every build has, in display order.
-    static let builtIn: [ProviderDescriptor] = [claude, codex, gemini]
+    static let builtIn: [ProviderDescriptor] = [claude, codex, copilot, gemini]
 
     static func isBuiltIn(_ id: ProviderID) -> Bool {
         builtIn.contains { $0.id == id }

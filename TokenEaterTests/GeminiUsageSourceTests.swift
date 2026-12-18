@@ -459,6 +459,11 @@ struct GeminiStoreTests {
         }
         store.setEnabled(true)
         await store.refresh(force: true)
+        // The login is read off the main actor: wait for the refresh the
+        // switch started, if it was the one reading.
+        for _ in 0..<200 where store.errorState != .tokenUnavailable {
+            try await Task.sleep(for: .milliseconds(10))
+        }
 
         #expect(store.errorState == .tokenUnavailable)
         #expect(store.isAwaitingRefresh, "calm: the last numbers stay")
@@ -606,30 +611,56 @@ struct CodeAssistAPIClientTests {
 @MainActor
 struct GeminiOfferTests {
 
-    private func viewModel(gemini: ProviderAuthState?) -> OnboardingViewModel {
+    private func viewModel(gemini: ProviderAuthState?, sign: Bool = true) -> OnboardingViewModel {
         OnboardingViewModel(
             tokenProvider: MockTokenProvider(),
             repository: MockUsageRepository(),
             notificationService: MockNotificationService(),
             codexAuthStateProvider: { .notInstalled },
-            providerAuthReader: { id in id == .gemini ? gemini : nil }
+            providerAuthReader: { id in id == .gemini ? gemini : nil },
+            providerSignReader: { id in id == .gemini ? sign : false }
         )
     }
 
-    @Test("onboarding gives Gemini a card only once agy or Gemini CLI is on this Mac")
+    @Test("onboarding gives Gemini a card only on a real Gemini sign with a usable login, like GitHub Copilot")
     func onboarding() {
-        for key in ["provider.gemini.enabled", "claudeEnabled", "codexEnabled"] {
+        for key in ["provider.gemini.enabled", "provider.copilot.enabled", "claudeEnabled", "codexEnabled"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
-        #expect(viewModel(gemini: .notInstalled).offeredProviders == [.claude, .codex])
-        #expect(viewModel(gemini: nil).offeredProviders == [.claude, .codex])
-        #expect(viewModel(gemini: .noCredentials).offeredProviders == [.claude, .codex, .gemini])
-        #expect(viewModel(gemini: .signedIn(accountID: nil, planType: nil, expiresAt: nil)).offeredProviders.contains(.gemini))
+        let signedIn = ProviderAuthState.signedIn(accountID: nil, planType: nil, expiresAt: nil)
+        #expect(!viewModel(gemini: .notInstalled).offeredProviders.contains(.gemini))
+        #expect(!viewModel(gemini: .noCredentials).offeredProviders.contains(.gemini))
+        #expect(!viewModel(gemini: signedIn, sign: false).offeredProviders.contains(.gemini))
+        #expect(viewModel(gemini: signedIn).offeredProviders.contains(.gemini))
+        #expect(ProviderOffer.isOfferedOnDetection(.gemini))
 
         let expired = OnboardingViewModel.setupState(
             of: .signedIn(accountID: nil, planType: nil, expiresAt: Date().addingTimeInterval(-60)),
             provider: .gemini, command: "gemini"
         )
         #expect(expired == .failed(ProviderConnectionSummary.expiredHint(for: ProviderRegistry.gemini, command: "gemini")))
+    }
+
+    @Test("a real Gemini sign is agy or the ~/.gemini folder, nothing else")
+    func sign() {
+        #expect(GeminiUsageSource(loginReader: MockGeminiLoginReader(executable: GeminiFixtures.agyPath), sharedFile: MockProviderSharedFileService()).suggestsTracking())
+        #expect(GeminiUsageSource(loginReader: MockGeminiLoginReader(hasFolder: true), sharedFile: MockProviderSharedFileService()).suggestsTracking())
+        #expect(!GeminiUsageSource(loginReader: MockGeminiLoginReader(), sharedFile: MockProviderSharedFileService()).suggestsTracking())
+    }
+
+    @Test("the words the screens read on the main actor come from memory, set by the last look at the login")
+    func wordsFromMemory() {
+        let reader = MockGeminiLoginReader(login: GeminiFixtures.login(expiresIn: 600))
+        let source = GeminiUsageSource(loginReader: reader, runner: MockProcessRunner(), client: MockCodeAssistAPIClient(),
+                                       sharedFile: MockProviderSharedFileService())
+        #expect(source.lastKnownSource == nil)
+        #expect(source.loginCommand == "agy", "before any look, the descriptor's command")
+        let reads = reader.loginReads
+        _ = source.loginCommand
+        _ = source.expiredLoginHint
+        #expect(reader.loginReads == reads, "no disk read for the words")
+        _ = source.authState()
+        #expect(source.lastKnownSource == .codeAssist)
+        #expect(source.loginCommand == "gemini")
     }
 }

@@ -1345,7 +1345,7 @@ struct HistoryView: View {
         guard let project = store.summary.topProject else {
             return String(localized: "history.empty.dash")
         }
-        return URL(fileURLWithPath: project.path).lastPathComponent
+        return ProjectTotal.displayName(for: project.path)
     }
 
     private var topProjectSub: String {
@@ -1509,7 +1509,7 @@ private struct ProjectsStatsList: View {
                 hoveredPath = hovering ? project.path : nil
             }
         }
-        .help(project.path)
+        .help(project.paths.joined(separator: "\n"))
         .opacity(reduceMotion || revealed ? 1 : 0)
         .animation(rowAnimation(rank: rank), value: revealed)
     }

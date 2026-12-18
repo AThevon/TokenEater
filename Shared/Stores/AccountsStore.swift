@@ -25,26 +25,46 @@ final class AccountRuntime {
     let store: UsageStore
     /// Its own `shared-acct-<uuid>.json`, next to `shared.json`.
     let sharedFile: SharedFileServiceProtocol
-    /// Its transcripts (`<dir>/projects`) and their own history cache. Nil
-    /// only for runtimes built in tests without a folder.
-    let history: ClaudeHistoryRoot?
+    /// Its transcripts (`<dir>/projects`, then its extra History folders)
+    /// and their own history cache. Nil only for runtimes built in tests
+    /// without a folder.
+    private(set) var history: ClaudeHistoryRoot?
+    /// The folders the insights read, swapped when the user edits them and
+    /// read off the main actor at each load.
+    private let historyFolders: LockedURLs
 
     init(store: UsageStore, sharedFile: SharedFileServiceProtocol, history: ClaudeHistoryRoot? = nil) {
         self.store = store
         self.sharedFile = sharedFile
         self.history = history
+        self.historyFolders = LockedURLs(history?.projectsURLs ?? [])
+    }
+
+    /// Points the account's History at another set of folders (an extra
+    /// History folder added or removed). The insights read them from their
+    /// next load, which happens at once if they were showing.
+    func updateHistoryFolders(_ urls: [URL]) {
+        guard let history, history.projectsURLs != urls else { return }
+        self.history = ClaudeHistoryRoot(account: history.account, projectsURLs: urls, cacheURL: history.cacheURL)
+        historyFolders.set(urls)
+        if let builtInsights {
+            let wasLoaded = builtInsights.hasLoaded
+            builtInsights.invalidate()
+            if wasLoaded { builtInsights.warmIfStale() }
+        }
     }
 
     /// The 7-day insights behind its dashboard column (the tiles' backs),
-    /// read from its own folder. Built on first use: an account whose column
-    /// is never drawn never parses its history.
+    /// read from its own folders. Built on first use: an account whose
+    /// column is never drawn never parses its history.
     var insights: MonitoringInsightsStore {
         if let builtInsights { return builtInsights }
         let built: MonitoringInsightsStore
         if let history {
+            let folders = historyFolders
             built = MonitoringInsightsStore(service: SessionHistoryService(
-                rootURL: history.projectsURL,
-                cacheURL: history.cacheURL
+                cacheURL: history.cacheURL,
+                rootsProvider: { folders.get() }
             ))
         } else {
             built = MonitoringInsightsStore(service: CombinedSessionHistoryService(
@@ -64,6 +84,37 @@ final class AccountRuntime {
         store.retire()
         builtInsights?.invalidate()
     }
+}
+
+/// A list of folders shared between the main actor, which edits it, and the
+/// History loads that read it from a background task.
+final class LockedURLs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var urls: [URL]
+
+    init(_ urls: [URL]) { self.urls = urls }
+
+    func get() -> [URL] {
+        lock.lock(); defer { lock.unlock() }
+        return urls
+    }
+
+    func set(_ urls: [URL]) {
+        lock.lock(); defer { lock.unlock() }
+        self.urls = urls
+    }
+}
+
+/// Why an extra History folder was not added.
+enum HistoryFolderAddResult: Equatable {
+    case added(String)
+    /// The account's own projects folder (or its config folder): History
+    /// already reads it.
+    case ownFolder
+    case alreadyAdded
+    /// Another tracked account reads it, as its own folder or an extra one:
+    /// adding it here would count its sessions twice in All.
+    case otherAccount(String)
 }
 
 /// Owns the tracked Claude accounts and one `UsageStore` per added account.
@@ -97,6 +148,9 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
     /// Emits after the main account moved to another config folder, for the
     /// file watcher, History and the session scan to follow it (#294).
     let mainScopeChanged = PassthroughSubject<CredentialScope, Never>()
+    /// Emits after an account's extra History folders changed, for History
+    /// to reload and the main account's insights to read again.
+    let historyFoldersChanged = PassthroughSubject<AccountID, Never>()
 
     /// Applies the app's settings to an added account's store and starts it,
     /// or only loads its cache when it must not run. Set by
@@ -246,11 +300,7 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
             sessionSamplesKey: sessionSamplesKey(for: record.id),
             reloadWidgets: { WidgetReloader.scheduleAccountReload() }
         )
-        let history = ClaudeHistoryRoot(
-            account: record.id,
-            projectsURL: record.scope.projectsURL(home: ClaudeConfigDirResolver.realHome()),
-            cacheURL: SessionHistoryService.cacheURL(for: record.id)
-        )
+        let history = ClaudeHistoryRoot(record: record)
         return AccountRuntime(store: store, sharedFile: file, history: history)
     }
 
@@ -475,6 +525,7 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
         next.service = before.service
         next.identityDigest = before.identityDigest
         next.isPaused = before.isPaused
+        next.extraHistoryDirs = before.extraHistoryDirs
         next.name = AccountNameRules.sanitize(next.name, fallback: before.name)
         next.colorHex = AccountPalette.normalizedHex(next.colorHex) ?? before.colorHex
         guard next != before else { return }
@@ -484,6 +535,69 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
         if before.notificationsEnabled, !next.notificationsEnabled {
             notifications.purge(account: id, includingDelivered: false)
         }
+    }
+
+    // MARK: - History folders
+
+    /// Adds a folder History reads for an account, on top of its own: the
+    /// synced copy of another machine's `~/.claude/projects`. A Claude config
+    /// folder (one holding `projects`) stands for its `projects` folder.
+    /// Refused when it is the account's own folder, already listed, or read
+    /// by another account. The folder need not exist yet: a missing one
+    /// reads as empty until the sync brings it.
+    @discardableResult
+    func addHistoryFolder(_ path: String, for id: AccountID) -> HistoryFolderAddResult? {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return nil }
+        let folder = Self.historyFolder(for: path, home: home)
+        let record = records[index]
+        let normalized = { (url: URL) in ClaudeConfigDirResolver.normalize(url.path, home: self.home) }
+        if let own = record.historyProjectsURLs(home: home).first, normalized(own) == folder {
+            return .ownFolder
+        }
+        if record.historyProjectsURLs(home: home).dropFirst().contains(where: { normalized($0) == folder }) {
+            return .alreadyAdded
+        }
+        if let other = records.first(where: { other in
+            other.id != id && other.historyProjectsURLs(home: home).contains { normalized($0) == folder }
+        }) {
+            return .otherAccount(other.name)
+        }
+        records[index].extraHistoryDirs.append(folder)
+        historyFoldersDidChange(at: index)
+        return .added(folder)
+    }
+
+    /// Stops reading an extra History folder for an account. Nothing on
+    /// disk is touched.
+    func removeHistoryFolder(_ path: String, for id: AccountID) {
+        guard let index = records.firstIndex(where: { $0.id == id }) else { return }
+        let folder = ClaudeConfigDirResolver.normalize(path, home: home)
+        let before = records[index].extraHistoryDirs
+        records[index].extraHistoryDirs.removeAll { ClaudeConfigDirResolver.normalize($0, home: home) == folder }
+        guard records[index].extraHistoryDirs != before else { return }
+        historyFoldersDidChange(at: index)
+    }
+
+    /// The folder History reads for a path the user picked: the path itself,
+    /// normalized, or its `projects` folder when the pick is a Claude config
+    /// folder (`~/.claude`, or the synced copy of one).
+    nonisolated static func historyFolder(for path: String, home: String) -> String {
+        let folder = ClaudeConfigDirResolver.normalize(path, home: home)
+        var isDirectory: ObjCBool = false
+        let projects = folder + "/projects"
+        if URL(fileURLWithPath: folder).lastPathComponent != "projects",
+           FileManager.default.fileExists(atPath: projects, isDirectory: &isDirectory),
+           isDirectory.boolValue {
+            return projects
+        }
+        return folder
+    }
+
+    private func historyFoldersDidChange(at index: Int) {
+        persist()
+        let record = records[index]
+        runtimes[record.id]?.updateHistoryFolders(record.historyProjectsURLs(home: home))
+        historyFoldersChanged.send(record.id)
     }
 
     /// Pauses or resumes an added account. A paused account makes no call

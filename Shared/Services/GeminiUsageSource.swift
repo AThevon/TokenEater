@@ -84,6 +84,10 @@ final class GeminiUsageSource: UsageSource, @unchecked Sendable {
     /// again with the same ones would only hear it again.
     private var refusedFor: (identity: String, project: String?)?
     private var lastIdentity: String?
+    /// The way in the last look at the login picked, so the words the
+    /// screens read on the main actor (`loginCommand`, the card's source
+    /// line) never touch the disk.
+    private var knownSource: GeminiSourceKind?
 
     // MARK: - Initializers
 
@@ -123,7 +127,24 @@ final class GeminiUsageSource: UsageSource, @unchecked Sendable {
     // MARK: - Which source
 
     /// The way in the next refresh takes, nil when neither is on this Mac.
+    /// Looks at the disk (file attributes, the login file): the store calls
+    /// it off the main actor, through `authState()` and `currentCredential()`.
     func activeSource() -> GeminiSourceKind? {
+        let kind = resolveSource()
+        lock.lock()
+        knownSource = kind
+        lock.unlock()
+        return kind
+    }
+
+    /// What the last look at the login found, from memory only: safe on the
+    /// main actor. Nil until the store first read the login.
+    var lastKnownSource: GeminiSourceKind? {
+        lock.lock(); defer { lock.unlock() }
+        return knownSource
+    }
+
+    private func resolveSource() -> GeminiSourceKind? {
         let hasAgy = loginReader.antigravityExecutable() != nil
         if hasAgy, !antigravityRecentlyUnusable() { return .antigravity }
         if login() != nil { return .codeAssist }
@@ -210,18 +231,25 @@ final class GeminiUsageSource: UsageSource, @unchecked Sendable {
 
     var watchedPaths: [URL] { [loginReader.credentialsFileURL] }
 
+    /// A real sign of Gemini on this Mac: Antigravity's `agy`, or the
+    /// `~/.gemini` folder Gemini CLI (and agy's settings) live in. File
+    /// attributes only.
+    func suggestsTracking() -> Bool {
+        loginReader.antigravityExecutable() != nil || loginReader.hasGeminiFolder()
+    }
+
     /// agy runs on this Mac, and a new Code Assist token shows up as a
     /// change of its file, which the watcher catches and refreshes at once:
     /// the store's fast poll would only run agy more often.
     var readsLocally: Bool { true }
 
     var loginCommand: String {
-        if activeSource() == .codeAssist, currentRefusal != .personalAccount { return "gemini" }
+        if lastKnownSource == .codeAssist, currentRefusal != .personalAccount { return "gemini" }
         return descriptor.setup.loginCommand
     }
 
     var expiredLoginHint: String? {
-        guard activeSource() == .codeAssist else { return nil }
+        guard lastKnownSource == .codeAssist else { return nil }
         return GeminiText.get(
             "gemini.notice.cliLapsed",
             "Gemini CLI's login has lapsed, as it does an hour after Gemini CLI last ran. Run gemini once to renew it."
@@ -286,7 +314,7 @@ final class GeminiUsageSource: UsageSource, @unchecked Sendable {
     }
 
     var usageEndpoint: String {
-        activeSource() == .codeAssist ? "/v1internal:retrieveUserQuota" : "agy usage --json"
+        lastKnownSource == .codeAssist ? "/v1internal:retrieveUserQuota" : "agy usage --json"
     }
 
     func cachedReading() -> CachedUsageReading? {

@@ -12,9 +12,9 @@ import AppKit
 ///
 /// One construction, not two logos: a 24-unit grid, a 9.6-unit outer radius, a
 /// 2-unit stroke, round joins. What separates the providers is the order of
-/// symmetry, eight for Claude's burst and six for OpenAI's rosette. A third
-/// provider is another order on the same grid rather than a new asset to
-/// negotiate.
+/// symmetry, eight for Claude's burst, six for OpenAI's rosette and two for
+/// GitHub Copilot's tandem rings. A further provider is another order on the
+/// same grid rather than a new asset to negotiate.
 ///
 /// Strokes rather than fills on purpose: these render small, and a filled
 /// shape at 12 points loses its interior detail while a stroked one thins
@@ -56,6 +56,9 @@ struct ProviderGlyphMark: View {
             case .rosette:
                 RosetteGlyph()
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
+            case .tandem:
+                TandemGlyph()
+                    .stroke(lineWidth: lineWidth(2.0, floor: 1.1))
             case .twins:
                 TwinsGlyph()
                     .stroke(style: StrokeStyle(lineWidth: lineWidth(2.0, floor: 1.0), lineCap: .round))
@@ -163,6 +166,27 @@ struct RosetteGlyph: Shape {
                 .concatenating(CGAffineTransform(rotationAngle: Double(index) * .pi / 3))
                 .concatenating(CGAffineTransform(translationX: centre.x, y: centre.y))
             path.addPath(Path(ellipseIn: bounds).applying(rotation))
+        }
+        return path
+    }
+}
+
+/// GitHub Copilot: two rings side by side, overlapping, so two-fold
+/// symmetry: the pilot's seat and the one next to it. Same grid, same
+/// 9.6-unit reach and the same stroke as the other marks, and nothing of
+/// GitHub's own logo (no face, no goggles, no octocat).
+struct TandemGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 24
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        // Radius 5.6 at 4 units either side: the rings reach 9.6 like the
+        // other marks, and overlap by a third, which still reads as two
+        // rings (not one oval) at 12 points.
+        let radius = 5.6 * unit
+        var path = Path()
+        for side in [-1.0, 1.0] {
+            let x = centre.x + side * 4.0 * unit
+            path.addEllipse(in: CGRect(x: x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2))
         }
         return path
     }

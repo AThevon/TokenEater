@@ -61,6 +61,11 @@ final class OnboardingViewModel: ObservableObject {
     /// (`checkProvider(_:)`): silently, through its source's `authState()`.
     /// A provider missing here has not answered yet.
     @Published var providerStatuses: [ProviderID: ProviderAuthState] = [:]
+    /// Whether each such provider's own tool was found on this Mac
+    /// (`UsageSource.suggestsTracking()`), asked with its login. Missing
+    /// reads as found, so a provider whose source makes no difference is
+    /// offered on its login alone.
+    @Published var providerSigns: [ProviderID: Bool] = [:]
     @Published var claudeCodeStatus: ClaudeCodeStatus = .checking
     @Published var connectionStatus: ConnectionStatus = .idle
     @Published var notificationStatus: NotificationStatus = .unknown
@@ -165,31 +170,6 @@ final class OnboardingViewModel: ObservableObject {
         }
     }
 
-    /// Whether onboarding offers `provider` a card: Claude and Codex always,
-    /// any other provider once its tool is on this Mac (`checkProvider`
-    /// found it) or while it is tracked, so a provider nobody here uses
-    /// does not take a seat in the grid.
-    func offersCard(_ provider: ProviderID) -> Bool {
-        switch provider {
-        case .claude, .codex: return true
-        default:
-            if isTracked(provider) { return true }
-            guard let state = providerStatuses[provider] else { return false }
-            return state != .notInstalled
-        }
-    }
-
-    /// The providers with a card, in registry order.
-    var offeredProviders: [ProviderID] { ProviderRegistry.ids.filter(offersCard) }
-
-    /// Looks for every provider but Claude and Codex, silently, so the grid
-    /// knows which ones to offer.
-    func checkOtherProviders() {
-        for descriptor in ProviderRegistry.others where descriptor.id != .codex {
-            checkProvider(descriptor.id)
-        }
-    }
-
     /// Claude is usable and tracked.
     var claudeReady: Bool { claudeEnabled && setupState(for: .claude) == .ready }
 
@@ -218,6 +198,12 @@ final class OnboardingViewModel: ObservableObject {
     /// The login command each provider's source names now, bound with the
     /// reader (`useProviders(_:)`).
     private var providerCommandReader: ((ProviderID) -> String?)?
+    /// The app's reader, bound by `useProviders(_:)`: each provider's store,
+    /// asked off the main actor.
+    private var backgroundAuthReader: (@MainActor (ProviderID) async -> (ProviderAuthState, Bool)?)?
+    /// A test's answer to "is the provider's own tool here"; nil reads as
+    /// yes. The app's comes with each store's login (`backgroundAuthReader`).
+    private let providerSignReader: ((ProviderID) -> Bool)?
     private let readerWasInjected: Bool
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
@@ -241,8 +227,10 @@ final class OnboardingViewModel: ObservableObject {
         notificationService: NotificationServiceProtocol = NotificationService(),
         settingsStore: SettingsStore? = nil,
         codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
-        providerAuthReader: ((ProviderID) -> ProviderAuthState?)? = nil
+        providerAuthReader: ((ProviderID) -> ProviderAuthState?)? = nil,
+        providerSignReader: ((ProviderID) -> Bool)? = nil
     ) {
+        self.providerSignReader = providerSignReader
         let factory: () -> TokenProviderProtocol = tokenProviderFactory
             ?? tokenProvider.map { pinned in { pinned } }
             ?? { TokenProvider.forMainAccount() }
@@ -277,11 +265,37 @@ final class OnboardingViewModel: ObservableObject {
     /// wizard never outlives them, and must not keep them alive if it did.
     func useProviders(_ providers: ProvidersStore) {
         guard !readerWasInjected else { return }
-        providerAuthReader = { [weak providers] id in
-            providers?.store(for: id)?.detectAuthState()
+        let firstUse = backgroundAuthReader == nil
+        // The app's stores read off the main actor: a source may ask the
+        // Keychain, and the wizard must not freeze while it answers.
+        backgroundAuthReader = { [weak providers] id in
+            guard let store = providers?.store(for: id) else { return nil }
+            let state = await store.detectAuthStateInBackground()
+            return (state, store.suggestsTracking)
         }
         providerCommandReader = { [weak providers] id in
             providers?.store(for: id)?.loginCommand
+        }
+        // A provider offered on detection has no card until its login is
+        // found, so nothing else would ask: look for each one now.
+        if firstUse {
+            for descriptor in ProviderRegistry.others where ProviderOffer.isOfferedOnDetection(descriptor.id) {
+                checkProvider(descriptor.id)
+            }
+        }
+    }
+
+    /// The providers that get a setup card: Claude, Codex and the user's
+    /// own sources always, a later built-in provider (GitHub Copilot) once
+    /// its login and its own tool are found, or while it is tracked.
+    var offeredProviders: [ProviderID] {
+        ProviderRegistry.ids.filter {
+            ProviderOffer.offersSetup(
+                provider: $0,
+                auth: providerStatuses[$0],
+                suggests: providerSigns[$0] ?? true,
+                isTracked: isTracked($0)
+            )
         }
     }
 
@@ -294,9 +308,23 @@ final class OnboardingViewModel: ObservableObject {
         default:
             // A provider with no store to ask is not on this Mac as far as
             // the app can tell: say so rather than spin forever.
-            let state = providerAuthReader?(provider) ?? .notInstalled
-            if providerStatuses[provider] != state { providerStatuses[provider] = state }
+            if let providerAuthReader {
+                let state = providerAuthReader(provider) ?? .notInstalled
+                publish(provider, state: state, sign: providerSignReader?(provider) ?? true)
+            } else if let backgroundAuthReader {
+                Task { @MainActor [weak self] in
+                    let found = await backgroundAuthReader(provider)
+                    self?.publish(provider, state: found?.0 ?? .notInstalled, sign: found?.1 ?? true)
+                }
+            } else {
+                publish(provider, state: .notInstalled, sign: true)
+            }
         }
+    }
+
+    private func publish(_ provider: ProviderID, state: ProviderAuthState, sign: Bool) {
+        if providerStatuses[provider] != state { providerStatuses[provider] = state }
+        if providerSigns[provider] != sign { providerSigns[provider] = sign }
     }
 
     /// Whether the user might see a Keychain dialog (first connection attempt)

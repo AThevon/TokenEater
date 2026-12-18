@@ -126,7 +126,7 @@ struct ProviderSettingsCharacterizationTests {
     // the next switch. A launch now writes All back, as a switch would.
     @Test("an unknown mode reads as All and is written back as All; a missing one stays missing")
     func unknownModeReadsAll() {
-        for raw in ["copilot", "Codex", "", "claudeWork"] {
+        for raw in ["windsurf", "Codex", "", "claudeWork"] {
             clean()
             UserDefaults.standard.set(true, forKey: "codexEnabled")
             UserDefaults.standard.set(raw, forKey: "activeProviderMode")
@@ -146,7 +146,7 @@ struct ProviderSettingsCharacterizationTests {
     func switchOverwritesUnknownMode() {
         clean()
         UserDefaults.standard.set(true, forKey: "codexEnabled")
-        UserDefaults.standard.set("copilot", forKey: "activeProviderMode")
+        UserDefaults.standard.set("windsurf", forKey: "activeProviderMode")
         let store = makeStore()
         store.activeProviderMode = .codex
         #expect(UserDefaults.standard.string(forKey: "activeProviderMode") == "codex")
@@ -160,7 +160,7 @@ struct ProviderSettingsCharacterizationTests {
         let defaults = UserDefaults(suiteName: suite)!
         for (raw, expected, changed) in [
             ("claudeWork", "all", true), ("codex", "codex", false), ("claude", "claude", false),
-            ("all", "all", false), ("copilot", "copilot", false),
+            ("all", "all", false), ("windsurf", "windsurf", false),
         ] {
             defaults.removePersistentDomain(forName: suite)
             defaults.set(raw, forKey: "activeProviderMode")
@@ -217,17 +217,19 @@ struct ProviderSettingsCharacterizationTests {
             .defaultMain(),
             ClaudeAccountRecord(id: Self.work, configDir: "/tmp/te-characterization-work", name: "Work", colorHex: "#6366F1"),
         ]), forKey: "claudeAccounts.v1")
-        let raw = ["acct-work", "copilot", "codex", "acct-gone", "Codex", "main", "codex"]
+        let raw = ["acct-work", "windsurf", "codex", "acct-gone", "Codex", "main", "codex"]
         UserDefaults.standard.set(raw, forKey: "sectionOrder")
 
         let store = makeStore()
-        #expect(store.orderedSections == [.claude(Self.work), .codex, .claude(.main), .provider(.gemini)])
-        #expect(store.orderedSections.map(\.storageID) == ["acct-work", "codex", "main", "gemini"])
+        // GitHub Copilot and Gemini (built in since steps 7 and 8) are sections
+        // the stored list does not name yet, so they go at the end.
+        #expect(store.orderedSections == [.claude(Self.work), .codex, .claude(.main), .provider(.copilot), .provider(.gemini)])
+        #expect(store.orderedSections.map(\.storageID) == ["acct-work", "codex", "main", "copilot", "gemini"])
         // Reading never rewrites the stored list.
         #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == raw)
     }
 
-    @Test("with nothing stored the order is main, Codex, then the added accounts")
+    @Test("with nothing stored the order is main, Codex, then the added accounts, then the other providers")
     func defaultSectionOrder() {
         clean()
         UserDefaults.standard.set(ClaudeAccountsStorage.encode([
@@ -235,7 +237,7 @@ struct ProviderSettingsCharacterizationTests {
             ClaudeAccountRecord(id: Self.work, configDir: "/tmp/te-characterization-work", name: "Work", colorHex: "#6366F1"),
         ]), forKey: "claudeAccounts.v1")
         let store = makeStore()
-        #expect(store.orderedSections == [.claude(.main), .codex, .claude(Self.work), .provider(.gemini)])
+        #expect(store.orderedSections == [.claude(.main), .codex, .claude(Self.work), .provider(.copilot), .provider(.gemini)])
         #expect(UserDefaults.standard.object(forKey: "sectionOrder") == nil)
     }
 
@@ -245,15 +247,15 @@ struct ProviderSettingsCharacterizationTests {
         #expect(HomeSection(storageID: "codex") == .codex)
         #expect(HomeSection(storageID: "main") == .claude(.main))
         #expect(HomeSection(storageID: "acct-work") == .claude(Self.work))
-        for raw in ["Codex", "claude", "all", "copilot", "acct-UPPER", "acct-", ""] {
+        for raw in ["Codex", "claude", "all", "windsurf", "acct-UPPER", "acct-", ""] {
             #expect(HomeSection(storageID: raw) == nil, "raw \(raw)")
         }
         #expect(HomeSection.codex.provider == .codex)
         #expect(HomeSection.claude(Self.work).provider == .claude)
         #expect(HomeSectionOrder.reconciled(["codex"], accounts: [.main, Self.work])
-                == [.codex, .claude(.main), .claude(Self.work), .provider(.gemini)])
+                == [.codex, .claude(.main), .claude(Self.work), .provider(.copilot), .provider(.gemini)])
         #expect(HomeSectionOrder.reconciled([], accounts: [.main])
-                == [.claude(.main), .codex, .provider(.gemini)])
+                == [.claude(.main), .codex, .provider(.copilot), .provider(.gemini)])
     }
 
     // MARK: - seedCodexInAllMode

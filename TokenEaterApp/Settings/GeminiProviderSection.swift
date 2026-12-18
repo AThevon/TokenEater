@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the Gemini card says beyond its connection: which of its two ways in
-/// TokenEater reads (`GeminiUsageSource.activeSource()`), and, for a Code
+/// TokenEater reads (`GeminiUsageSource.lastKnownSource`), and, for a Code
 /// Assist licence, the Google Cloud project its quota is billed to. A GUI
 /// app does not see the shell's `GOOGLE_CLOUD_PROJECT`, so the project is
 /// set here; empty lets Code Assist answer with its own.
@@ -16,7 +16,8 @@ struct GeminiProviderSection: View {
     private var source: GeminiUsageSource? { store.usageSource as? GeminiUsageSource }
 
     var body: some View {
-        let kind = source?.activeSource()
+        // From memory: the store reads the login off the main actor.
+        let kind = source?.lastKnownSource
         VStack(alignment: .leading, spacing: 6) {
             Label(via(kind), systemImage: kind == .codeAssist ? "building.2" : "terminal")
                 .font(.system(size: 11))

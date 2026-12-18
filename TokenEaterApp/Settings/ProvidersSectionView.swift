@@ -98,30 +98,20 @@ struct ProvidersSectionView: View {
                                     record: record,
                                     lockedReason: lockedReason(for: descriptor.id)
                                 )
-                            } else if offersCardAlways(descriptor.id) {
+                            } else if descriptor.id == .gemini {
+                                ProviderStoreCard(
+                                    store: store,
+                                    lockedReason: lockedReason(for: descriptor.id),
+                                    showsSupport: showsCoverage
+                                ) {
+                                    GeminiProviderSection(store: store)
+                                }
+                            } else {
                                 ProviderStoreCard(
                                     store: store,
                                     lockedReason: lockedReason(for: descriptor.id),
                                     showsSupport: showsCoverage
                                 )
-                            } else {
-                                DetectedProviderGate(store: store, isTracked: settingsStore.isProviderEnabled(descriptor.id)) {
-                                    if descriptor.id == .gemini {
-                                        ProviderStoreCard(
-                                            store: store,
-                                            lockedReason: lockedReason(for: descriptor.id),
-                                            showsSupport: showsCoverage
-                                        ) {
-                                            GeminiProviderSection(store: store)
-                                        }
-                                    } else {
-                                        ProviderStoreCard(
-                                            store: store,
-                                            lockedReason: lockedReason(for: descriptor.id),
-                                            showsSupport: showsCoverage
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -177,28 +167,12 @@ struct ProvidersSectionView: View {
             }
         }
         .padding(isSettingsPage ? 24 : 0)
-        .onAppear {
-            // Whether a provider's card shows depends on what is on this Mac.
-            for store in providersStore.orderedStores where !offersCardAlways(store.descriptor.id) {
-                store.detectAuthState()
-            }
-        }
         .sheet(isPresented: $showsAddAccount) {
             AddClaudeAccountSheet(isPresented: $showsAddAccount)
         }
         .sheet(isPresented: $showsCustomSource) {
             AddCustomSourceSheet(isPresented: $showsCustomSource, resuming: resumedSource)
         }
-    }
-
-    // MARK: - Which cards
-
-    /// Codex and the user's own sources always have their card. A provider
-    /// added to the app later (Gemini) shows it once its tool is on this
-    /// Mac, or while it is tracked (`DetectedProviderGate`), so nobody
-    /// scrolls past the tools they do not use.
-    private func offersCardAlways(_ id: ProviderID) -> Bool {
-        id == .codex || !ProviderRegistry.isBuiltIn(id)
     }
 
     // MARK: - Claude accounts
@@ -234,6 +208,7 @@ struct ProvidersSectionView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 MainConfigDirRow()
+                HistoryFoldersLine(record: accountsStore.mainRecord)
                 addAccountLink
             }
             .padding(.top, 2)
@@ -437,17 +412,3 @@ func providerCheckButton(
     }
 }
 
-/// Shows a provider's card once its tool is on this Mac or while it is
-/// tracked. Observes the store, since `ProvidersStore` does not relay it, so
-/// the card turns up as soon as a check finds the tool.
-private struct DetectedProviderGate<Content: View>: View {
-    @ObservedObject var store: ProviderUsageStore
-    let isTracked: Bool
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        if isTracked || store.auth.isInstalled {
-            content()
-        }
-    }
-}

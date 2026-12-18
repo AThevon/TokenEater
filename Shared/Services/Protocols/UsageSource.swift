@@ -14,6 +14,10 @@ import Foundation
 /// item's data under TokenEater's own identity, or prompt in any other way.
 /// A source also never writes or refreshes a credential.
 ///
+/// The store calls those three off the main actor (`ProviderUsageStore.offMain`),
+/// so a source may block in them (a `/usr/bin/security` read), and must be
+/// safe to call from a background thread.
+///
 /// One protocol for every source, and one mock (`MockUsageSource`); each
 /// provider's conformance (`CodexUsageSource`) wraps that provider's own
 /// services, which keep their protocols and mocks.
@@ -38,6 +42,12 @@ protocol UsageSource: AnyObject, Sendable {
     func credentialsChanged() -> Bool
     /// The files whose change means the login changed, for the file watcher.
     var watchedPaths: [URL] { get }
+    /// Whether the provider's own tool is on this Mac, judged from files
+    /// alone (no secret, no process): enough, with a usable login, for the
+    /// app to offer tracking unasked. A login another tool shares (gh's,
+    /// for GitHub Copilot) is not such a sign. True by default: for most
+    /// providers a usable login is the sign.
+    func suggestsTracking() -> Bool
 
     // MARK: Usage
 
@@ -105,6 +115,7 @@ protocol UsageSource: AnyObject, Sendable {
 }
 
 extension UsageSource {
+    func suggestsTracking() -> Bool { true }
     var transcriptFormat: TranscriptFormat? { nil }
     var readsLocally: Bool { false }
     var loginCommand: String { descriptor.setup.loginCommand }
