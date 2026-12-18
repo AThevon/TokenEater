@@ -50,6 +50,16 @@ enum WatcherStatus: CaseIterable, Sendable {
     }
 }
 
+/// What a running session's registry entry (`<config>/sessions/<pid>.json`)
+/// says about it, kept for the click that jumps to it: the session id and how
+/// Claude Code was started (`cli` in a terminal, `claude-vscode` in the VS
+/// Code extension and its forks). Set only when the registry declared the
+/// session, never from a guess by working directory.
+struct SessionLaunch: Sendable, Equatable {
+    let sessionId: String
+    let entrypoint: String?
+}
+
 enum SessionSourceKind: Sendable {
     case terminal
     case ide
@@ -121,6 +131,10 @@ struct ClaudeSession: Identifiable, Sendable {
     /// the scan from the folder that declared it. Nil for sessions built
     /// outside the scan (previews, tests), read as the main account.
     var account: AccountID? = nil
+
+    /// What the registry declared about the session, for the jump to it.
+    /// Nil when the session was matched by working directory instead.
+    var launch: SessionLaunch? = nil
 
     var contextFraction: Double? {
         guard let tokens = contextTokens, let max = contextMax, max > 0 else { return nil }
