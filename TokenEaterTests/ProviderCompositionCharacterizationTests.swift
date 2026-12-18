@@ -295,11 +295,13 @@ struct ProviderCompositionCharacterizationTests {
 
     @Test("the persisted raw values of every kind, block, provider and mode")
     func rawValues() {
-        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex"])
-        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex"])
-        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex"])
-        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex"])
-        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex"])
+        // GitHub Copilot joined the built-in providers in step 7: the
+        // registry lists it, while Claude's and Codex's values stay as shipped.
+        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex", "copilot"])
+        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex", "GitHub Copilot"])
+        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "copilot"])
+        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex", ".copilot"])
+        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex", "copilot"])
         #expect(MenuBarSegmentKind.allCases.map(\.rawValue) == [
             "session", "weekly", "sonnet", "fable", "extraCredits",
             "codexSession", "codexWeekly",
@@ -344,7 +346,8 @@ struct ProviderCompositionCharacterizationTests {
             "sessionPacing>codexSessionPacing", "weeklyPacing>codexWeeklyPacing",
         ])
         #expect(DashboardBlock.allCases.map { $0.providers.map(\.rawValue).sorted() } == [
-            ["claude", "codex"], ["claude", "codex"], ["claude", "codex"], ["claude"], ["claude", "codex"],
+            ["claude", "codex", "copilot"], ["claude", "codex", "copilot"], ["claude", "codex", "copilot"],
+            ["claude"], ["claude", "codex", "copilot"],
         ])
     }
 
@@ -381,7 +384,7 @@ struct ProviderCompositionCharacterizationTests {
         #expect(ProviderMode.all.shows(.claude) && ProviderMode.all.shows(.codex) && ProviderMode.all.shows(nil))
         #expect(ProviderMode.claude.shows(.claude) && !ProviderMode.claude.shows(.codex) && ProviderMode.claude.shows(nil))
         #expect(!ProviderMode.codex.shows(.claude) && ProviderMode.codex.shows(.codex) && ProviderMode.codex.shows(nil))
-        #expect(ProviderMode(rawValue: "copilot") == nil)
+        #expect(ProviderMode(rawValue: "windsurf") == nil)
     }
 
     @Test("Codex mode's first popover is Classic drawn from Codex's windows")

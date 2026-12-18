@@ -19,6 +19,10 @@ final class ProviderUsageStore: ObservableObject {
     /// while this is false.
     @Published private(set) var isEnabled: Bool = false
     @Published private(set) var auth: ProviderAuthState = .notInstalled
+    /// Whether the provider's own tool is on this Mac, enough to offer
+    /// tracking unasked (`UsageSource.suggestsTracking()`): the dashboard's
+    /// invitation and onboarding's card ask for it on top of a usable login.
+    @Published private(set) var suggestsTracking = false
     @Published var hasConfig = false
     @Published var isLoading = false
     @Published var errorState: AppErrorState = .none
@@ -104,6 +108,11 @@ final class ProviderUsageStore: ObservableObject {
     private let notificationService: NotificationServiceProtocol
 
     private var refreshGeneration = 0
+    /// Bumped by every read of `auth`, so only the latest one is published.
+    private var authReadTicket = 0
+    /// A refresh is reading the login off the main actor. Not published:
+    /// the read is not a request, and the screens show no spinner for it.
+    private var isReadingLogin = false
     private var refreshTask: Task<Void, Never>?
     private var autoRefreshTask: Task<Void, Never>?
 
@@ -124,7 +133,9 @@ final class ProviderUsageStore: ObservableObject {
     ) {
         self.source = source
         self.notificationService = notificationService
-        self.auth = source.authState()
+        // Read off the main actor like every other look at the login: a
+        // source may ask the Keychain. `auth` reads not installed until then.
+        updateAuthInBackground()
     }
 
     // MARK: - Public Methods
@@ -151,12 +162,11 @@ final class ProviderUsageStore: ObservableObject {
         WidgetReloader.scheduleReload()
     }
 
+    /// Shows the cached numbers at once and starts a forced refresh, which
+    /// reads the login off the main actor and sets `hasConfig` and the
+    /// error state from what it finds.
     func reloadConfig(thresholds: UsageThresholds = .default) {
         guard isEnabled else { return }
-        auth = source.authState()
-        let credential = source.currentCredential()
-        hasConfig = credential != nil
-        errorState = credential != nil ? .none : .tokenUnavailable
         loadCached()
         WidgetReloader.scheduleReload()
         refreshTask?.cancel()
@@ -167,10 +177,21 @@ final class ProviderUsageStore: ObservableObject {
 
     func refresh(thresholds: UsageThresholds = .default, force: Bool = false) async {
         guard isEnabled else { return }
-        guard !isLoading else { return }
+        guard !isLoading, !isReadingLogin else { return }
 
-        auth = source.authState()
-        guard let credential = source.currentCredential() else {
+        // The login is read off the main actor (a source may run
+        // `/usr/bin/security`, which can take seconds), flagged so no second
+        // refresh starts meanwhile, and dropped when the provider was
+        // stopped or its login changed while it was read.
+        let generation = refreshGeneration
+        isReadingLogin = true
+        let source = self.source
+        let (readAuth, read) = await Self.offMain { (source.authState(), source.currentCredential()) }
+        isReadingLogin = false
+        guard isCurrent(generation, thresholds: thresholds) else { return }
+        authReadTicket += 1
+        auth = readAuth
+        guard let credential = read else {
             hasConfig = false
             errorState = .tokenUnavailable
             return
@@ -182,7 +203,11 @@ final class ProviderUsageStore: ObservableObject {
         // guaranteed to 401, so surface the state directly.
         if credential.isExpired() {
             source.invalidateCredentials()
-            guard let fresh = source.currentCredential(), !fresh.isExpired() else {
+            isReadingLogin = true
+            let reread = await Self.offMain { source.currentCredential() }
+            isReadingLogin = false
+            guard isCurrent(generation, thresholds: thresholds) else { return }
+            guard let fresh = reread, !fresh.isExpired() else {
                 errorState = .tokenUnavailable
                 notifyTokenExpired()
                 return
@@ -224,7 +249,7 @@ final class ProviderUsageStore: ObservableObject {
                 guard let self else { return }
                 // Catches a token the tool refreshed and an account swap,
                 // neither of which the file watcher can tell apart on its own.
-                let rotated = self.reconcileCredentialsIfChanged()
+                let rotated = await self.reconcileCredentialsInBackground()
                 await self.refresh(thresholds: thresholds, force: rotated)
                 try? await Task.sleep(for: .seconds(self.effectiveInterval))
             }
@@ -242,7 +267,7 @@ final class ProviderUsageStore: ObservableObject {
         source.invalidateCredentials()
         retryAfterDate = nil
         consecutiveRateLimits = 0
-        auth = source.authState()
+        updateAuthInBackground()
         switchToFastMode()
     }
 
@@ -256,22 +281,56 @@ final class ProviderUsageStore: ObservableObject {
     /// (`UsageSource.authState()`), and published as `auth`. For the
     /// screens that ask "is it installed, is it signed in" (onboarding):
     /// it drops no cached login and changes nothing about the refresh.
+    /// Reads on the caller's thread: the app uses
+    /// `detectAuthStateInBackground()`.
     @discardableResult
     func detectAuthState() -> ProviderAuthState {
+        authReadTicket += 1
         let state = source.authState()
-        if state != auth { auth = state }
+        publish(auth: state, suggests: source.suggestsTracking())
+        return state
+    }
+
+    /// `detectAuthState()`, read off the main actor.
+    @discardableResult
+    func detectAuthStateInBackground() async -> ProviderAuthState {
+        authReadTicket += 1
+        let ticket = authReadTicket
+        let source = self.source
+        let (state, suggests) = await Self.offMain { (source.authState(), source.suggestsTracking()) }
+        if ticket == authReadTicket { publish(auth: state, suggests: suggests) }
         return state
     }
 
     /// True when the caller should force a refresh because the credentials
-    /// changed under us.
+    /// changed under us. Reads on the caller's thread: the refresh loop
+    /// uses `reconcileCredentialsInBackground()`.
     func reconcileCredentialsIfChanged() -> Bool {
         guard source.credentialsChanged() else { return false }
+        authReadTicket += 1
+        applyCredentialChange(auth: source.authState())
+        return true
+    }
+
+    /// `reconcileCredentialsIfChanged()`, with the source asked off the
+    /// main actor (`credentialsChanged()` may read the Keychain).
+    func reconcileCredentialsInBackground() async -> Bool {
+        authReadTicket += 1
+        let ticket = authReadTicket
+        let source = self.source
+        let (changed, state) = await Self.offMain { () -> (Bool, ProviderAuthState?) in
+            source.credentialsChanged() ? (true, source.authState()) : (false, nil)
+        }
+        guard changed, let state else { return false }
+        applyCredentialChange(auth: ticket == authReadTicket ? state : auth)
+        return true
+    }
+
+    private func applyCredentialChange(auth state: ProviderAuthState) {
         retryAfterDate = nil
         consecutiveRateLimits = 0
-        auth = source.authState()
+        auth = state
         switchToFastMode()
-        return true
     }
 
     /// The window a segment, an element or a card points at, formatted:
@@ -336,6 +395,55 @@ final class ProviderUsageStore: ObservableObject {
         applyWindows()
     }
 
+    // MARK: - Off the main actor
+
+    /// Runs a source call on a background thread. Every look at the login
+    /// goes through here (`currentCredential()`, `credentialsChanged()`,
+    /// `authState()`): a source may run `/usr/bin/security`, which can block
+    /// for seconds, and the main actor must never wait on it.
+    /// A dispatch queue rather than a detached task, so a read that blocks
+    /// holds a GCD thread and never one of Swift's cooperative ones.
+    nonisolated static func offMain<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: work())
+            }
+        }
+    }
+
+    /// Reads `auth` again off the main actor; a read overtaken by a newer
+    /// one is dropped, so an old answer never replaces a fresh one.
+    private func updateAuthInBackground() {
+        authReadTicket += 1
+        let ticket = authReadTicket
+        let source = self.source
+        Task { [weak self] in
+            let (state, suggests) = await Self.offMain { (source.authState(), source.suggestsTracking()) }
+            guard let self, ticket == self.authReadTicket else { return }
+            self.publish(auth: state, suggests: suggests)
+        }
+    }
+
+    private func publish(auth state: ProviderAuthState, suggests: Bool) {
+        if state != auth { auth = state }
+        if suggests != suggestsTracking { suggestsTracking = suggests }
+    }
+
+    /// Whether a login read that started at `generation` may still be
+    /// used. When the provider was stopped it may not, and nothing is
+    /// written. When only the login changed meanwhile (`handleAuthChange`),
+    /// a fresh refresh is started, since the one that asked for it found
+    /// this one running and gave way.
+    private func isCurrent(_ generation: Int, thresholds: UsageThresholds) -> Bool {
+        guard generation != refreshGeneration || !isEnabled else { return true }
+        if isEnabled {
+            refreshTask = Task { [weak self] in
+                await self?.refresh(thresholds: thresholds, force: true)
+            }
+        }
+        return false
+    }
+
     // MARK: - Private Methods
 
     private func performRefresh(credential: UsageCredential, thresholds: UsageThresholds) async {
@@ -365,7 +473,10 @@ final class ProviderUsageStore: ObservableObject {
                 // The tool may have rotated the token between our cached read
                 // and this request; retry once with whatever is on disk now.
                 source.invalidateCredentials()
-                if let fresh = source.currentCredential(), fresh.identity != credential.identity {
+                let source = self.source
+                let reread = await Self.offMain { source.currentCredential() }
+                guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
+                if let fresh = reread, fresh.identity != credential.identity {
                     do {
                         let reading = try await source.fetch(with: fresh, proxy: proxyConfig)
                         guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
@@ -376,7 +487,10 @@ final class ProviderUsageStore: ObservableObject {
                     }
                 }
                 guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
-                auth = source.authState()
+                let readAuth = await Self.offMain { source.authState() }
+                guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
+                authReadTicket += 1
+                auth = readAuth
                 errorState = .tokenUnavailable
                 notifyTokenExpired()
             case .rateLimited(let retryAfter, _, _):

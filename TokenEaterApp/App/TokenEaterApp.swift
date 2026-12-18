@@ -155,8 +155,11 @@ struct TokenEaterApp: App {
         PrototypeAccountMigration.run()
 
         self.historyWidgetStore = HistoryWidgetStore()
-        // Every provider other than Claude: Codex, read through its source.
+        // Every provider other than Claude, each read through its source.
         self.providersStore = ProvidersStore(codex: ProviderUsageStore(source: CodexUsageSource()))
+        // The built-in providers after Codex, each off until the user turns
+        // it on (`SettingsStore.isProviderEnabled`).
+        providersStore.register(ProviderUsageStore(source: CopilotUsageSource()))
         // The user's own sources join the registry here, before
         // SettingsStore reads a mode, a section or a layout naming one.
         self.customSourcesStore = CustomSourcesStore(providersStore: providersStore)

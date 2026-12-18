@@ -1,15 +1,17 @@
 # Usage API contract check
 
-TokenEater decodes the Claude and Codex usage responses tolerantly: a renamed key or a changed type empties a card instead of failing. This canary catches that once a week and turns it into a pull request, with no babysitting.
+TokenEater decodes the Claude, Codex and GitHub Copilot usage responses tolerantly: a renamed key or a changed type empties a card instead of failing. This canary catches that once a week and turns it into a pull request, with no babysitting.
 
 | Part | Where it runs | What it watches |
 |------|---------------|-----------------|
-| `contract-check` (Swift, `Sources/`) | The maintainer's Mac, hourly launchd job, real check weekly | The live Claude usage response, and the live Codex one when a Codex login exists |
+| `contract-check` (Swift, `Sources/`) | The maintainer's Mac, hourly launchd job, real check weekly | The live Claude usage response, the live Codex one when a Codex login exists, and the live Copilot one when the GitHub CLI holds a login |
 | `contract-upstream.yml` | GitHub Actions, Mondays | The openai/codex model files that define the Codex payload (no credential) |
 | `contract-heartbeat.yml` | GitHub Actions, daily | That the local job is still reporting |
 | `contract-drift-pr.yml` | GitHub Actions, on push | Turns the local job's drift branch into a PR, deletes bot branches after merge |
 
 The Claude check has to run locally: the usage endpoint only accepts the Claude Code login (a `claude setup-token` token lacks the `user:profile` scope), and copying that login to CI would break the laptop session. It only reads the login, exactly like the app: Keychain through `/usr/bin/security` first, then `~/.claude/.credentials.json`. With `CLAUDE_CONFIG_DIR` set it reads that folder's login instead, like an account added in the app: the suffixed Keychain service, then the folder's own `.credentials.json`, never `~/.claude`. It never refreshes a token.
+
+The Copilot check reads the GitHub CLI's github.com login the way the app does: gh's Keychain item `gh:github.com` through `/usr/bin/security` (the account-less active slot first, decoded from go-keyring's `go-keyring-base64:`), then `~/.config/gh/hosts.yml`. It never runs `gh` and skips a classic `ghp_` token. With no gh login it reports `no-login` and checks nothing, like Codex. `copilot_internal/user` is undocumented, which is why it is watched: the first capture writes `baselines/copilot-usage.json`, and every later change to a path in the `copilot-usage` read set opens the drift PR. The response carries the account's `login`; like every string that is not a classification field, only its type is recorded.
 
 ## Install
 
@@ -46,7 +48,7 @@ Tools/contract-check/install.sh --uninstall
 
 | Thing | Location |
 |-------|----------|
-| Committed baselines | `baselines/claude-usage.json`, `baselines/codex-usage.json` (created by the first Codex capture) |
+| Committed baselines | `baselines/claude-usage.json`, `baselines/codex-usage.json` and `baselines/copilot-usage.json` (each created by its provider's first capture) |
 | Paths the app decodes | `read-set.json` (`scripts/check-docs.py` fails when a `CodingKey` name ends no path here; it matches names, not parents, so a known key decoded under a new parent still needs its path added by hand) |
 | openai/codex watch lock | `upstream/codex.lock.json` |
 | Pending drift | branch `bot/contract-drift`, PR labelled `contract-drift` |
@@ -86,9 +88,9 @@ The local job writes the new baseline and the report to `bot/contract-drift` thr
 ~/Library/Application\ Support/TokenEaterContractCheck/contract-check --force
 ```
 
-`--provider claude|codex` limits any of these to one provider. The upstream and heartbeat workflows can be started by hand from the Actions tab.
+`--provider claude|codex|copilot` limits any of these to one provider. The upstream and heartbeat workflows can be started by hand from the Actions tab.
 
-To rehearse the publishing path without touching this repo or calling an endpoint, point it at a fork, a scratch state folder and saved raw responses (`claude-usage.json`, `codex-usage.json`):
+To rehearse the publishing path without touching this repo or calling an endpoint, point it at a fork, a scratch state folder and saved raw responses (`claude-usage.json`, `codex-usage.json`, `copilot-usage.json`):
 
 ```bash
 CONTRACT_CHECK_REPO=you/TokenEater-fork CONTRACT_CHECK_HOME=/tmp/cc-state \

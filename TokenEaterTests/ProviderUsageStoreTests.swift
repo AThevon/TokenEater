@@ -327,3 +327,94 @@ struct CodexOnProviderUsageStoreTests {
         store.setEnabled(false)
     }
 }
+
+/// Every look at a provider's login runs off the main actor: a source may
+/// run `/usr/bin/security` (GitHub Copilot's gh item), which can take
+/// seconds, and the UI must not freeze meanwhile. The generation counter
+/// still holds across the read.
+@Suite("ProviderUsageStore reads the login off the main actor")
+@MainActor
+struct ProviderUsageStoreOffMainTests {
+
+    private func makeStore(delay: TimeInterval) -> (ProviderUsageStore, MockUsageSource) {
+        let source = MockUsageSource()
+        source.readDelay = delay
+        let store = ProviderUsageStore(source: source, notificationService: MockNotificationService())
+        return (store, source)
+    }
+
+    /// Waits on the main actor, sleeping, until `done` or two seconds.
+    private func wait(until done: () -> Bool) async {
+        for _ in 0..<200 where !done() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    @Test("a slow login read never blocks the main actor")
+    func slowReadDoesNotBlock() async {
+        let (store, source) = makeStore(delay: 0.5)
+
+        let before = Date()
+        store.setEnabled(true)
+        #expect(Date().timeIntervalSince(before) < 0.25, "setEnabled waited on the login")
+
+        // While the read sleeps, the main actor keeps running: a short
+        // sleep here comes back on time instead of after the read.
+        let tick = Date()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(Date().timeIntervalSince(tick) < 0.35, "the main actor was held by the read")
+        #expect(source.fetchCredentials.isEmpty)
+
+        await wait { store.lastUpdate != nil }
+        #expect(store.errorState == .none)
+        #expect(store.hasConfig)
+        #expect(source.fetchCredentials.count == 1)
+        #expect(!source.readsOnMainThread.isEmpty)
+        #expect(source.readsOnMainThread.allSatisfy { !$0 }, "a login read ran on the main thread")
+        store.setEnabled(false)
+    }
+
+    @Test("a read that comes back after the provider was stopped writes nothing")
+    func stopDuringRead() async {
+        let (store, source) = makeStore(delay: 0.3)
+        store.setEnabled(true)
+        try? await Task.sleep(for: .milliseconds(50))
+        store.setEnabled(false)
+
+        try? await Task.sleep(for: .milliseconds(600))
+        #expect(!store.isEnabled)
+        #expect(source.fetchCredentials.isEmpty)
+        #expect(store.lastUpdate == nil)
+        #expect(!store.hasConfig)
+        #expect(store.windowSnapshots.isEmpty)
+    }
+
+    @Test("a login changed during the read starts a fresh refresh rather than losing it")
+    func authChangeDuringRead() async {
+        let (store, source) = makeStore(delay: 0.2)
+        store.setEnabled(true)
+        try? await Task.sleep(for: .milliseconds(50))
+        source.credential = MockUsageSource.credential("token-2")
+        store.handleAuthChange()
+        // The refresh the watcher asks for gives way to the read in flight.
+        await store.refresh(force: true)
+
+        await wait { store.lastUpdate != nil }
+        #expect(source.fetchCredentials.map { $0.material as? String } == ["token-2"])
+        #expect(source.readsOnMainThread.allSatisfy { !$0 })
+        store.setEnabled(false)
+    }
+
+    @Test("the tick's rotation check and the wizard's detection read off the main actor too")
+    func reconcileAndDetectOffMain() async {
+        let (store, source) = makeStore(delay: 0.05)
+        source.credentialsChangedResult = true
+        source.stubbedAuthState = .noCredentials
+
+        #expect(await store.reconcileCredentialsInBackground())
+        #expect(store.currentSpeed == .fast)
+        #expect(await store.detectAuthStateInBackground() == .noCredentials)
+        #expect(store.auth == .noCredentials)
+        #expect(source.readsOnMainThread.allSatisfy { !$0 })
+    }
+}

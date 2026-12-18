@@ -101,3 +101,30 @@ struct ProviderConnectionSummary: Equatable {
         return raw.prefix(1).uppercased() + raw.dropFirst()
     }
 }
+
+/// When the app offers a provider unasked. Settings > Providers always
+/// lists every provider, off until switched on: it is the permanent control.
+/// The dashboard's invitation and onboarding's setup card are offers, and a
+/// provider added after Codex (GitHub Copilot) gets one only with a sign of
+/// its own tool on this Mac (`UsageSource.suggestsTracking()`): a gh login
+/// alone is shared by every GitHub user, most of whom have no Copilot plan.
+enum ProviderOffer {
+    /// Whether the provider is one of those offered on detection.
+    static func isOfferedOnDetection(_ provider: ProviderID) -> Bool {
+        provider != .claude && provider != .codex && ProviderRegistry.isBuiltIn(provider)
+    }
+
+    /// The dashboard's invitation: a usable login, a sign of the provider's
+    /// own tool, and not tracked yet.
+    static func invites(auth: ProviderAuthState, suggests: Bool, isTracked: Bool, now: Date = Date()) -> Bool {
+        !isTracked && suggests && auth.isTrackable && !auth.isExpired(now: now)
+    }
+
+    /// Onboarding's setup card: Claude, Codex and the user's own sources
+    /// always; a provider offered on detection once its login and its own
+    /// tool are found, or while tracked. Nil `auth` is a check that has not
+    /// answered yet.
+    static func offersSetup(provider: ProviderID, auth: ProviderAuthState?, suggests: Bool, isTracked: Bool) -> Bool {
+        !isOfferedOnDetection(provider) || isTracked || (suggests && auth?.isTrackable == true)
+    }
+}

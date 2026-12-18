@@ -2,8 +2,9 @@ import AppIntents
 import WidgetKit
 
 /// The configuration of the "Provider Usage" widget: which provider it shows,
-/// picked in Edit Widget among the providers other than Claude (Codex and
-/// every custom source), as `providers-index.json` lists them. Left unset,
+/// picked in Edit Widget among the providers other than Claude (Codex, the
+/// other built-in providers and every custom source), as
+/// `providers-index.json` lists them. Left unset,
 /// it shows the first one that is tracked.
 struct SelectProviderIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "widget.provider.intent.title"

@@ -7,6 +7,8 @@ struct HomeSectionOrderTests {
     private static let work = AccountID(rawValue: "acct-work")
     private static let side = AccountID(rawValue: "acct-side")
     private static let accounts = [AccountID.main, work, side]
+    /// The providers 6.x had besides Claude, so the account rules read alone.
+    private static let codexOnly: [ProviderID] = [.codex]
 
     @Test("Storage ids are the account's own id, or codex")
     func storageIDs() {
@@ -23,32 +25,40 @@ struct HomeSectionOrderTests {
 
     @Test("Nothing stored: main and Codex as in 6.0, then the added accounts as tracked")
     func defaultOrder() {
-        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts)
+        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts, providers: Self.codexOnly)
                 == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side)])
-        #expect(HomeSectionOrder.reconciled([], accounts: [.main]) == [.claude(.main), .codex])
+        #expect(HomeSectionOrder.reconciled([], accounts: [.main], providers: Self.codexOnly) == [.claude(.main), .codex])
     }
 
     @Test("A new account lands at the end, whether the order was rearranged or not")
     func newAccountAlwaysLast() {
-        let untouched = HomeSectionOrder.reconciled([], accounts: [.main, Self.work])
-        let touched = HomeSectionOrder.reconciled(untouched.map(\.storageID), accounts: [.main, Self.work])
+        let untouched = HomeSectionOrder.reconciled([], accounts: [.main, Self.work], providers: Self.codexOnly)
+        let touched = HomeSectionOrder.reconciled(untouched.map(\.storageID), accounts: [.main, Self.work], providers: Self.codexOnly)
         #expect(untouched == touched)
-        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts).last == .claude(Self.side))
-        #expect(HomeSectionOrder.reconciled(touched.map(\.storageID), accounts: Self.accounts).last == .claude(Self.side))
+        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts, providers: Self.codexOnly).last == .claude(Self.side))
+        #expect(HomeSectionOrder.reconciled(touched.map(\.storageID), accounts: Self.accounts, providers: Self.codexOnly).last == .claude(Self.side))
     }
 
     @Test("A stored order is kept, and a new account goes at the end")
     func storedOrderWins() {
         let stored = ["codex", "acct-work", "main"]
-        #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts)
+        #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts, providers: Self.codexOnly)
                 == [.codex, .claude(Self.work), .claude(.main), .claude(Self.side)])
     }
 
     @Test("Unknown, malformed, repeated or removed ids are dropped")
     func badIDsDrop() {
         let stored = ["acct-gone", "codex", "nonsense", "codex", "acct-side", "", "main"]
-        #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts)
+        #expect(HomeSectionOrder.reconciled(stored, accounts: Self.accounts, providers: Self.codexOnly)
                 == [.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
+    }
+
+    @Test("A provider after Codex (GitHub Copilot) lands after the added accounts")
+    func laterProviderAfterAccounts() {
+        #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts)
+                == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side), .provider(.copilot)])
+        #expect(HomeSectionOrder.reconciled(["copilot", "main"], accounts: [.main])
+                == [.provider(.copilot), .claude(.main), .codex])
     }
 
     @Test("Rearranging the visible sections keeps the place of the hidden ones")

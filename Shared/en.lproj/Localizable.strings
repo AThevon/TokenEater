@@ -943,6 +943,7 @@
 /* Provider names (ProviderRegistry). Product names, the same in every language. */
 "provider.claude.name" = "Claude";
 "provider.codex.name" = "Codex";
+"provider.copilot.name" = "GitHub Copilot";
 
 "settings.providers.claude.connected" = "Logged in with Claude Code";
 "settings.providers.lastOne" = "At least one provider has to stay on, otherwise there is nothing to track.";
@@ -1603,3 +1604,21 @@
 "pacing.monthly.hot.2" = "Torching the month";
 "pacing.monthly.hot.3" = "Month in overdrive";
 "customSource.card.readNow" = "Read it now";
+
+/* GitHub Copilot (CopilotUsageSource, CopilotUsageModels) */
+"copilot.window.credits" = "AI credits";
+"copilot.window.premium" = "Premium requests";
+"copilot.window.chat" = "Chat";
+"copilot.window.completions" = "Code completions";
+"copilot.fact.subscriptionEnded" = "Subscription ended";
+"copilot.fact.credits" = "Credits";
+"copilot.fact.requests" = "Requests";
+"copilot.fact.overage" = "Over the allowance";
+"copilot.problem.noCopilot" = "GitHub says this account has no Copilot plan to read.";
+"copilot.error.notLoggedIn" = "No GitHub Copilot login found. Run gh auth login.";
+"copilot.error.classicToken" = "Only a classic personal access token was found, and GitHub refuses those for Copilot usage. Run gh auth login.";
+"copilot.test.success" = "Connected, %1$@ at %2$d%%";
+"copilot.test.unlimited" = "Connected. Your plan has no monthly limit to track.";
+"copilot.test.refused" = "GitHub refused the login read from %1$@. Run %2$@ to sign in again.";
+"copilot.test.refused.editor" = "GitHub refused the login read from %@. Sign in to Copilot again from your editor.";
+"copilot.place.ghKeychain" = "the GitHub CLI's Keychain item";

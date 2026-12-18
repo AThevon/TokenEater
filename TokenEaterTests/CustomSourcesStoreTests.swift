@@ -163,7 +163,7 @@ struct CustomSourcesStoreTests {
             #expect(active.seedWindowIDs == ["monthly", "weekly"])
             #expect(providers.store(for: record.id) != nil)
             #expect(registry.descriptor(for: record.id)?.glyph == .symbol("cpu"))
-            #expect(fixture.index.entries.map(\.id) == ["codex", record.id.rawValue])
+            #expect(fixture.index.entries.map(\.id) == ["codex", "copilot", record.id.rawValue])
             #expect(CustomSourcesStore.load(from: fixture.defaults).first?.isPending == false)
         }
     }
@@ -262,7 +262,7 @@ struct CustomSourcesStoreTests {
             #expect(!FileManager.default.fileExists(atPath: cache.path))
             #expect(!FileManager.default.fileExists(atPath: icon.path))
             #expect(FileManager.default.fileExists(atPath: fixture.paths.file(for: "amp").path), "the user's file stays")
-            #expect(fixture.index.entries.map(\.id) == ["codex"])
+            #expect(fixture.index.entries.map(\.id) == ["codex", "copilot"])
             #expect(!fixture.watcher.isWatching)
             #expect(CustomSourcesStore.load(from: fixture.defaults).isEmpty)
         }

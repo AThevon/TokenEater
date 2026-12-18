@@ -46,9 +46,35 @@ final class MockUsageSource: UsageSource, @unchecked Sendable {
         self.descriptor = descriptor
     }
 
-    func authState() -> ProviderAuthState { stubbedAuthState }
+    /// How long every look at the login takes (`authState()`,
+    /// `currentCredential()`, `credentialsChanged()`), to model a slow
+    /// `/usr/bin/security`.
+    var readDelay: TimeInterval = 0
+    private let readLock = NSLock()
+    private var _readsOnMainThread: [Bool] = []
+    /// For each look at the login, whether it ran on the main thread.
+    var readsOnMainThread: [Bool] {
+        readLock.lock()
+        defer { readLock.unlock() }
+        return _readsOnMainThread
+    }
 
-    func currentCredential() -> UsageCredential? { credential }
+    private func noteRead() {
+        readLock.lock()
+        _readsOnMainThread.append(Thread.isMainThread)
+        readLock.unlock()
+        if readDelay > 0 { Thread.sleep(forTimeInterval: readDelay) }
+    }
+
+    func authState() -> ProviderAuthState {
+        noteRead()
+        return stubbedAuthState
+    }
+
+    func currentCredential() -> UsageCredential? {
+        noteRead()
+        return credential
+    }
 
     func invalidateCredentials() {
         invalidateCount += 1
@@ -58,7 +84,10 @@ final class MockUsageSource: UsageSource, @unchecked Sendable {
         }
     }
 
-    func credentialsChanged() -> Bool { credentialsChangedResult }
+    func credentialsChanged() -> Bool {
+        noteRead()
+        return credentialsChangedResult
+    }
 
     var watchedPaths: [URL] { [URL(fileURLWithPath: "/tmp/mock-source/login.json")] }
 

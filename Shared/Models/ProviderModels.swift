@@ -30,6 +30,7 @@ struct ProviderID: RawRepresentable, Hashable, Codable, Sendable, Identifiable {
 
     static let claude = ProviderID(builtIn: "claude")
     static let codex = ProviderID(builtIn: "codex")
+    static let copilot = ProviderID(builtIn: "copilot")
 
     var id: String { rawValue }
 

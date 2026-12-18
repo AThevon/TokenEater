@@ -49,11 +49,12 @@ struct OnboardingView: View {
         VStack(spacing: 12) {
             groupLabel("onboarding.providers.heading", aside: providersRule)
 
-            // One card per provider the registry knows, Claude first: the
-            // two of today side by side as they always were, three in a
-            // row, then rows (`OnboardingViewModel.setupRows`).
+            // One card per provider offered, Claude first: two side by
+            // side, three in a row, then rows (`OnboardingViewModel.setupRows`).
+            // A provider offered on detection (`ProviderOffer`) joins once
+            // its login is found.
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                ForEach(Array(OnboardingViewModel.setupRows(ProviderRegistry.ids).enumerated()), id: \.offset) { _, row in
+                ForEach(Array(OnboardingViewModel.setupRows(viewModel.offeredProviders).enumerated()), id: \.offset) { _, row in
                     GridRow {
                         ForEach(Array(row.enumerated()), id: \.element) { index, provider in
                             ProviderSetupCard(provider: provider, index: index, viewModel: viewModel)
@@ -77,7 +78,7 @@ struct OnboardingView: View {
 
     /// "Either works on its own" speaks of two.
     private var providersRule: LocalizedStringResource {
-        ProviderRegistry.ids.count > 2 ? "onboarding.providers.rule.many" : "onboarding.providers.rule"
+        viewModel.offeredProviders.count > 2 ? "onboarding.providers.rule.many" : "onboarding.providers.rule"
     }
 
     private func groupLabel(_ key: LocalizedStringResource, aside: LocalizedStringResource?) -> some View {

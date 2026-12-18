@@ -57,11 +57,11 @@ struct FakeProviderTests {
 
     // MARK: - Registry and mode
 
-    @Test("registered in a bound registry: listed after Claude and Codex, its mode round-trips")
+    @Test("registered in a bound registry: listed after the built-in providers, its mode round-trips")
     func registryAndMode() throws {
         try withFake {
-            #expect(ProviderRegistry.ids == [.claude, .codex, Self.fakeID])
-            #expect(ProviderRegistry.others.map(\.id) == [.codex, Self.fakeID])
+            #expect(ProviderRegistry.ids == [.claude, .codex, .copilot, Self.fakeID])
+            #expect(ProviderRegistry.others.map(\.id) == [.codex, .copilot, Self.fakeID])
             #expect(Self.fakeID.displayName == "Fake")
             let mode = try #require(ProviderMode(rawValue: "fake-monthly"))
             #expect(mode == .provider(Self.fakeID))
@@ -69,12 +69,12 @@ struct FakeProviderTests {
             let data = try JSONEncoder().encode(mode)
             #expect(String(decoding: data, as: UTF8.self) == #""fake-monthly""#)
             #expect(try JSONDecoder().decode(ProviderMode.self, from: data) == mode)
-            #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "fake-monthly"])
+            #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "copilot", "fake-monthly"])
             // Still only registered ids.
-            #expect(ProviderMode(rawValue: "copilot") == nil)
+            #expect(ProviderMode(rawValue: "windsurf") == nil)
         }
         // Gone once the binding ends: nothing leaked into the shared registry.
-        #expect(ProviderRegistry.ids == [.claude, .codex])
+        #expect(ProviderRegistry.ids == [.claude, .codex, .copilot])
         #expect(ProviderMode(rawValue: "fake-monthly") == nil)
     }
 
@@ -86,11 +86,11 @@ struct FakeProviderTests {
         #expect(registry.register(Self.fake))
         #expect(!registry.register(Self.fake))
         #expect(!registry.register(ProviderRegistry.codex))
-        #expect(registry.descriptors.map(\.id) == [.claude, .codex, Self.fakeID])
+        #expect(registry.descriptors.map(\.id) == [.claude, .codex, .copilot, Self.fakeID])
         #expect(registry.descriptor(for: Self.fakeID)?.fallbackName == "Fake")
         #expect(!registry.unregister(.codex))
         #expect(registry.unregister(Self.fakeID))
-        #expect(registry.descriptors.map(\.id) == [.claude, .codex])
+        #expect(registry.descriptors.map(\.id) == [.claude, .codex, .copilot])
         #expect(changes == 2)
         subscription.cancel()
         // The shared registry never saw it.
@@ -101,7 +101,7 @@ struct FakeProviderTests {
     func dashboardBlocks() {
         withFake {
             #expect(Self.fake.dashboardBlocks == [.hero, .windows, .pacing, .footer])
-            #expect(DashboardBlock.hero.providers == [.claude, .codex, Self.fakeID])
+            #expect(Set(DashboardBlock.hero.providers) == [.claude, .codex, .copilot, Self.fakeID])
             #expect(DashboardBlock.extraCredits.providers == [.claude])
             #expect(ProviderRegistry.codex.dashboardBlocks == [.hero, .windows, .pacing, .footer])
             #expect(ProviderRegistry.claude.dashboardBlocks == DashboardBlock.allCases)
@@ -224,15 +224,15 @@ struct FakeProviderTests {
           {"id":"00000000-0000-4000-8000-000000000203","kind":"providerUsage","source":"claude","style":"pill"},
           {"id":"00000000-0000-4000-8000-000000000204","kind":"providerUsage","source":"Fake Monthly","style":"pill"},
           {"id":"00000000-0000-4000-8000-000000000205","kind":"providerUsage","source":"fake-monthly","style":"pill","window":""},
-          {"id":"00000000-0000-4000-8000-000000000206","kind":"providerUsage","source":"copilot","style":"pill","window":"monthly"},
+          {"id":"00000000-0000-4000-8000-000000000206","kind":"providerUsage","source":"windsurf","style":"pill","window":"monthly"},
           {"id":"00000000-0000-4000-8000-000000000207","kind":"codexWeekly","source":"fake-monthly","style":"pill","window":"monthly"}
         ]}
         """
-        // Read with the shared registry: `copilot` is well formed but not
+        // Read with the shared registry: `windsurf` is well formed but not
         // registered, and is kept for a provider that registers later.
         let decoded = try JSONDecoder().decode(MenuBarComposition.self, from: Data(json.utf8))
         #expect(decoded.segments.map(\.id) == [201, 206, 207].map(Self.uuid))
-        #expect(decoded.segments[1].source == ProviderID(rawValue: "copilot"))
+        #expect(decoded.segments[1].source == ProviderID(rawValue: "windsurf"))
         // A fixed kind never carries a source or a window, even one a blob holds.
         #expect(decoded.segments[2].source == nil && decoded.segments[2].window == nil)
 
@@ -309,9 +309,9 @@ struct FakeProviderTests {
             #expect(HomeSection(storageID: "fake-monthly") == .provider(Self.fakeID))
             #expect(HomeSection(storageID: "claude") == nil)
             #expect(HomeSectionOrder.defaultOrder(accounts: [.main, Self.work])
-                    == [.claude(.main), .codex, .claude(Self.work), .provider(Self.fakeID)])
+                    == [.claude(.main), .codex, .claude(Self.work), .provider(.copilot), .provider(Self.fakeID)])
             #expect(HomeSectionOrder.reconciled(["fake-monthly", "main"], accounts: [.main])
-                    == [.provider(Self.fakeID), .claude(.main), .codex])
+                    == [.provider(Self.fakeID), .claude(.main), .codex, .provider(.copilot)])
 
             let sections: [HomeSection] = [.claude(.main), .codex, .provider(Self.fakeID)]
             #expect(MonitoringColumns.columns(mode: .provider(Self.fakeID), focused: .main, sections: sections)
@@ -371,7 +371,7 @@ struct FakeProviderTests {
             let store = makeStore()
             #expect(!store.isProviderEnabled(Self.fakeID))
             #expect(store.runningSections == [.claude(.main)])
-            #expect(store.orderedSections == [.claude(.main), .codex, .provider(Self.fakeID)])
+            #expect(store.orderedSections == [.claude(.main), .codex, .provider(.copilot), .provider(Self.fakeID)])
 
             store.setProviderEnabled(Self.fakeID, true)
             #expect(UserDefaults.standard.bool(forKey: "provider.fake-monthly.enabled"))
