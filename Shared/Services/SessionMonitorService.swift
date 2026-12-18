@@ -274,7 +274,8 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
                 transcriptPath: ref.url.path,
                 contextTokens: result.contextTokens,
                 contextMax: result.contextMax,
-                account: roots[declared.root].account
+                account: roots[declared.root].account,
+                launch: SessionLaunch(sessionId: sid, entrypoint: declared.entry.entrypoint)
             ))
             consumedPids.insert(proc.pid)
             emittedSessionIds.insert(sid)
@@ -527,6 +528,8 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
         let sessionId: String?
         let name: String?
         let nameSource: String?
+        /// `cli`, `claude-vscode`, ...: how the process was started.
+        let entrypoint: String?
     }
 
     private func readUserSessionName(pid: Int32, sessionId: String, in sessionsDir: URL) -> String? {
