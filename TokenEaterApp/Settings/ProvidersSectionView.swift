@@ -7,28 +7,13 @@ import SwiftUI
 /// question "so what do I get" becomes live, and answering it three screens
 /// away in a help page is how the app ended up feeling like it did something
 /// different depending on the provider without ever saying so.
-/// The provider cards on their own, for hosts that bring their own framing:
-/// the what's-new step, which already explains itself above them and may
-/// only need Claude's card.
-struct ProvidersSectionProviders: View {
-    var showsOtherProviders: Bool = true
-
-    var body: some View {
-        ProvidersSectionView(showsCoverage: false, showsOtherProviders: showsOtherProviders, isSettingsPage: false)
-    }
-}
-
 struct ProvidersSectionView: View {
-    /// Settings shows the matrix under the cards; the what's-new step has its
-    /// own pane for it and would be repeating itself.
+    /// Settings shows the matrix under the cards; a host that explains the
+    /// providers itself leaves it out.
     var showsCoverage: Bool = true
-    /// The 6.1 what's-new step is about Claude accounts; the other
-    /// providers' cards there would be a second subject on a screen that
-    /// has one.
-    var showsOtherProviders: Bool = true
     /// The "Add your own source" slot at the end of the provider list, and
-    /// the guided screen behind it. Settings only: onboarding and the
-    /// what's-new step have a subject of their own.
+    /// the guided screen behind it. Settings only: a host with a subject of
+    /// its own leaves it out.
     static let offersCustomSource = true
     /// The Settings page: the title, subtitle and margins every other
     /// settings page has, so switching tabs no longer makes the page jump.
@@ -87,52 +72,50 @@ struct ProvidersSectionView: View {
                     .padding(.horizontal, DS.Spacing.xs)
                 }
 
-                if showsOtherProviders {
-                    // Every provider but Claude, in registry order, each on
-                    // the card its own store and descriptor fill in.
-                    ForEach(ProviderRegistry.others) { descriptor in
-                        if let store = providersStore.store(for: descriptor.id) {
-                            if let record = customSourcesStore.record(for: descriptor.id) {
-                                CustomSourceCard(
-                                    store: store,
-                                    record: record,
-                                    lockedReason: lockedReason(for: descriptor.id)
-                                )
-                            } else if descriptor.id == .gemini {
-                                ProviderStoreCard(
-                                    store: store,
-                                    lockedReason: lockedReason(for: descriptor.id),
-                                    showsSupport: showsCoverage
-                                ) {
-                                    GeminiProviderSection(store: store)
-                                }
-                            } else {
-                                ProviderStoreCard(
-                                    store: store,
-                                    lockedReason: lockedReason(for: descriptor.id),
-                                    showsSupport: showsCoverage
-                                )
+                // Every provider but Claude, in registry order, each on
+                // the card its own store and descriptor fill in.
+                ForEach(ProviderRegistry.others) { descriptor in
+                    if let store = providersStore.store(for: descriptor.id) {
+                        if let record = customSourcesStore.record(for: descriptor.id) {
+                            CustomSourceCard(
+                                store: store,
+                                record: record,
+                                lockedReason: lockedReason(for: descriptor.id)
+                            )
+                        } else if descriptor.id == .gemini {
+                            ProviderStoreCard(
+                                store: store,
+                                lockedReason: lockedReason(for: descriptor.id),
+                                showsSupport: showsCoverage
+                            ) {
+                                GeminiProviderSection(store: store)
                             }
+                        } else {
+                            ProviderStoreCard(
+                                store: store,
+                                lockedReason: lockedReason(for: descriptor.id),
+                                showsSupport: showsCoverage
+                            )
                         }
                     }
+                }
 
-                    // The way in for a tool TokenEater has no source for:
-                    // the user's own script fills a file, the app reads it.
-                    // The row is drawn but held back until the guided
-                    // screen behind it exists (the custom source step), so
-                    // that step only has to switch it on and give it its
-                    // sheet, at the end of the list where it belongs.
-                    if Self.offersCustomSource, isSettingsPage {
-                        ForEach(customSourcesStore.pendingRecords) { record in
-                            PendingCustomSourceRow(record: record) {
-                                resumedSource = record.id
-                                showsCustomSource = true
-                            }
-                        }
-                        AddCustomSourceRow {
-                            resumedSource = nil
+                // The way in for a tool TokenEater has no source for:
+                // the user's own script fills a file, the app reads it.
+                // The row is drawn but held back until the guided
+                // screen behind it exists (the custom source step), so
+                // that step only has to switch it on and give it its
+                // sheet, at the end of the list where it belongs.
+                if Self.offersCustomSource, isSettingsPage {
+                    ForEach(customSourcesStore.pendingRecords) { record in
+                        PendingCustomSourceRow(record: record) {
+                            resumedSource = record.id
                             showsCustomSource = true
                         }
+                    }
+                    AddCustomSourceRow {
+                        resumedSource = nil
+                        showsCustomSource = true
                     }
                 }
 

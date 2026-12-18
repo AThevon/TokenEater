@@ -680,10 +680,12 @@ final class SettingsStore: ObservableObject {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    /// The release line whose what's-new screen ships in this build. Bump it
-    /// only with a new screen: a release with nothing to show (6.2 is one)
-    /// leaves it alone, so its users are not shown the previous screen again.
-    static let whatsNewLine = "6.1"
+    /// The release line whose what's-new screen ships in this build, and the
+    /// only place that names it: the screen never writes a version in its
+    /// copy. Bump it only with a new screen: a release with nothing to show
+    /// (6.2 was one) leaves it alone, so its users are not shown the previous
+    /// screen again.
+    static let whatsNewLine = "7.0"
 
     /// A patch release has nothing to announce, and putting a full-screen
     /// takeover in front of a bug fix is how a what's-new screen turns into
@@ -708,23 +710,22 @@ final class SettingsStore: ObservableObject {
         return parts(lastSeen).lexicographicallyPrecedes(parts(screen))
     }
 
-    /// Whether `lastSeen` comes from before 6.0, the release that brought
-    /// Codex, so this screen is also the user's first word about it. An empty
-    /// value counts: the key arrived with 6.0, so an install that never
-    /// wrote it upgraded from 5.x (the Settings replay empties it too, where
-    /// one more line does no harm).
-    static func predatesCodex(lastSeen: String) -> Bool {
-        guard let major = lastSeen.split(separator: ".").first.flatMap({ Int($0) }) else { return true }
-        return major < 6
-    }
-
     /// "6.1.2" -> "6.1". Anything after major.minor is a patch.
     static func releaseLine(of version: String) -> String {
         version.split(separator: ".").prefix(2).joined(separator: ".")
     }
 
     func markWhatsNewSeen() {
-        lastSeenVersion = Self.currentVersion
+        lastSeenVersion = Self.seenMark(current: Self.currentVersion)
+    }
+
+    /// What seeing the screen records: the running version, or the screen's
+    /// own line when the build predates it. The screen lands before the
+    /// version bump that ships it, and a build still numbered for the
+    /// previous release would otherwise record a version the screen's line
+    /// is after, and show the screen again on every Done.
+    static func seenMark(current: String, screen: String = whatsNewLine) -> String {
+        missesWhatsNew(lastSeen: current, screen: screen) ? screen : current
     }
 
     /// Which window each provider's glance card shows, keyed by provider.
