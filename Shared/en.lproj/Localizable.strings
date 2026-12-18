@@ -1202,9 +1202,9 @@
 "whatsNew.history.once.title" = "Counted once";
 "whatsNew.history.once.text" = "A session found in two folders counts once, and a folder that goes missing reads as empty until it's back.";
 "whatsNew.history.action" = "Open Providers";
-"whatsNew.history.hint" = "History folders live with your Claude account, in Settings > Providers.";
+"whatsNew.history.hint" = "Add one from the History page, or from your Claude account in Settings > Providers.";
 "whatsNew.more.title" = "Also in this release";
-"whatsNew.more.columns" = "Two sections side by side line up at the top, and their cards use the same words.";
+"whatsNew.more.watchers" = "A watcher for a session in VS Code, Cursor or Windsurf now opens that very session when you click it.";
 "whatsNew.more.cadences" = "Daily and monthly windows get their own names and pacing lines.";
 "whatsNew.more.wording" = "Clearer wording across alerts, pacing and History, in English and French.";
 "settings.general.whatsNew.action" = "What's new";

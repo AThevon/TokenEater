@@ -1202,9 +1202,9 @@
 "whatsNew.history.once.title" = "Compté une seule fois";
 "whatsNew.history.once.text" = "Une session trouvée dans deux dossiers compte une fois, et un dossier introuvable compte pour vide jusqu'à son retour.";
 "whatsNew.history.action" = "Ouvrir Fournisseurs";
-"whatsNew.history.hint" = "Les dossiers d'historique sont avec ton compte Claude, dans Réglages > Fournisseurs.";
+"whatsNew.history.hint" = "Ajoute-en un depuis la page Historique, ou depuis ton compte Claude dans Réglages > Fournisseurs.";
 "whatsNew.more.title" = "Aussi dans cette version";
-"whatsNew.more.columns" = "Deux sections côte à côte s'alignent en haut, et leurs cartes emploient les mêmes mots.";
+"whatsNew.more.watchers" = "Un watcher de session dans VS Code, Cursor ou Windsurf ouvre maintenant cette session précise quand tu cliques dessus.";
 "whatsNew.more.cadences" = "Les fenêtres quotidiennes et mensuelles ont leurs propres noms et leurs propres phrases de rythme.";
 "whatsNew.more.wording" = "Des formulations plus claires dans les alertes, le rythme et l'historique, en français comme en anglais.";
 "settings.general.whatsNew.action" = "Nouveautés";

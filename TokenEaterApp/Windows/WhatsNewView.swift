@@ -257,7 +257,7 @@ struct WhatsNewView: View {
                     .tracking(1.2)
                     .foregroundStyle(DS.Palette.textTertiary)
                     .padding(.bottom, 2)
-                bullet("whatsNew.more.columns")
+                bullet("whatsNew.more.watchers")
                 bullet("whatsNew.more.cadences")
                 bullet("whatsNew.more.wording")
             }
