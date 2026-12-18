@@ -620,7 +620,7 @@ struct CopilotDescriptorTests {
     @Test("Built in after Codex, off by default, monthly seed, namespaced keys, no History nor Agent Watchers")
     func descriptor() throws {
         let copilot = try #require(ProviderRegistry.descriptor(for: .copilot))
-        #expect(ProviderRegistry.builtIn.map(\.id) == [.claude, .codex, .copilot])
+        #expect(ProviderRegistry.builtIn.map(\.id) == [.claude, .codex, .copilot, .gemini])
         #expect(copilot.fallbackName == "GitHub Copilot")
         #expect(copilot.glyph == .tandem)
         #expect(copilot.seeds.windows == [.cadence(.monthly)])

@@ -1220,6 +1220,10 @@ enum MenuBarRenderer {
                 path = NSBezierPath(cgPath: AsteriskGlyph().path(in: rect).cgPath)
                 path.lineWidth = max(1.0, size * 2.1 / 24)
                 path.lineCapStyle = .round
+            case .twins:
+                path = NSBezierPath(cgPath: TwinsGlyph().path(in: rect).cgPath)
+                path.lineWidth = max(1.0, size * 2.0 / 24)
+                path.lineCapStyle = .round
             case .symbol(let name):
                 let config = NSImage.SymbolConfiguration(pointSize: size * 0.82, weight: .semibold)
                 if let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?

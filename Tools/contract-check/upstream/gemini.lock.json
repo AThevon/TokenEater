@@ -1,0 +1,13 @@
+{
+  "commit": "d2cc59adf56107c77deb2bf633a1d4e4886e954a",
+  "files": {
+    "packages/core/src/code_assist/types.ts": "d2aa4c3c1d12e5f9fc5d5d5676c038381118a8a8"
+  },
+  "fixHint": "Fix `Shared/Models/CodeAssistLoadModels.swift` or `CodeAssistUsageModels.swift` first if the impact calls for it.",
+  "name": "Gemini Code Assist",
+  "readSet": [
+    "gemini-code-assist-load",
+    "gemini-code-assist-quota"
+  ],
+  "repo": "google-gemini/gemini-cli"
+}

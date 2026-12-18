@@ -138,7 +138,7 @@ final class OnboardingViewModel: ObservableObject {
         // states, read the way Codex's are. Not asked yet reads as checking.
         default:
             guard let auth = providerStatuses[provider] else { return .checking }
-            return Self.setupState(of: auth, provider: provider)
+            return Self.setupState(of: auth, provider: provider, command: providerCommandReader?(provider))
         }
     }
 
@@ -146,9 +146,11 @@ final class OnboardingViewModel: ObservableObject {
     /// Claude and Codex. Expiry first, as for Codex: an expired login is
     /// still a signed-in one, and calling it ready would put "signed in"
     /// over an app that cannot read anything.
-    static func setupState(of auth: ProviderAuthState, provider: ProviderID, now: Date = Date()) -> ProviderSetupState {
+    /// `command` is the one the provider's source names for the login it
+    /// reads now (`UsageSource.loginCommand`), nil for its descriptor's.
+    static func setupState(of auth: ProviderAuthState, provider: ProviderID, command: String? = nil, now: Date = Date()) -> ProviderSetupState {
         if auth.isExpired(now: now) {
-            let hint = ProviderRegistry.descriptor(for: provider).map(ProviderConnectionSummary.expiredHint(for:))
+            let hint = ProviderRegistry.descriptor(for: provider).map { ProviderConnectionSummary.expiredHint(for: $0, command: command) }
             return .failed(hint ?? String(localized: "provider.status.expired"))
         }
         switch auth {
@@ -193,6 +195,9 @@ final class OnboardingViewModel: ObservableObject {
     /// (`useProviders(_:)`), since a `@StateObject` initializer cannot reach
     /// an environment object.
     private var providerAuthReader: ((ProviderID) -> ProviderAuthState?)?
+    /// The login command each provider's source names now, bound with the
+    /// reader (`useProviders(_:)`).
+    private var providerCommandReader: ((ProviderID) -> String?)?
     /// The app's reader, bound by `useProviders(_:)`: each provider's store,
     /// asked off the main actor.
     private var backgroundAuthReader: (@MainActor (ProviderID) async -> (ProviderAuthState, Bool)?)?
@@ -267,6 +272,9 @@ final class OnboardingViewModel: ObservableObject {
             guard let store = providers?.store(for: id) else { return nil }
             let state = await store.detectAuthStateInBackground()
             return (state, store.suggestsTracking)
+        }
+        providerCommandReader = { [weak providers] id in
+            providers?.store(for: id)?.loginCommand
         }
         // A provider offered on detection has no card until its login is
         // found, so nothing else would ask: look for each one now.

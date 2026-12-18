@@ -74,7 +74,10 @@ struct ContractCheckTests {
     @Test("the read set decodes and every value field is a declared path")
     func readSetIsConsistent() throws {
         let readSet = try Self.readSet()
-        #expect(Set(readSet.providers.keys) == ["claude-usage", "codex-usage", "copilot-usage"])
+        #expect(Set(readSet.providers.keys) == [
+            "claude-usage", "codex-usage", "copilot-usage",
+            "gemini-agy-usage", "gemini-code-assist-load", "gemini-code-assist-quota",
+        ])
         for provider in readSet.providers.values {
             for (path, entry) in provider.paths {
                 #expect(!entry.types.isEmpty, "\(path) accepts no type")

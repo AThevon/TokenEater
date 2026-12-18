@@ -620,7 +620,7 @@ struct ProviderModeTests {
         store.setSectionOrder([.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
         #expect(store.activeClaudeAccounts.map(\.id) == [Self.side, .main, Self.work])
         #expect(store.modeChoices.map(\.id) == ["all", "codex", "claude.acct-side", "claude", "claude.acct-work"])
-        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work", "copilot"])
+        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work", "copilot", "gemini"])
 
         // The dashboard's sections in All follow it as well.
         #expect(MonitoringColumns.columns(mode: .all, focused: .main, sections: store.runningSections)
@@ -667,7 +667,7 @@ struct ProviderModeTests {
         let relaunched = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
         relaunched.codexEnabled = true
         #expect(relaunched.homeLayout == .twoColumns)
-        #expect(relaunched.orderedSections == [.codex, .claude(.main), .provider(.copilot)])
+        #expect(relaunched.orderedSections == [.codex, .claude(.main), .provider(.copilot), .provider(.gemini)])
         #expect(relaunched.runningSections == [.codex, .claude(.main)])
 
         UserDefaults.standard.set("sideways", forKey: "dashboardLayout")

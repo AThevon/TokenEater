@@ -95,10 +95,30 @@ protocol UsageSource: AnyObject, Sendable {
     /// the store never switches to it, and no timer runs faster than the
     /// regular refresh.
     var readsLocally: Bool { get }
+
+    // MARK: Login words
+
+    /// The command that signs in to the login the source reads right now,
+    /// for the screens that hand it over. The descriptor's
+    /// (`ProviderSetup.loginCommand`) unless the source reads more than one
+    /// tool's login (Gemini: `agy` or `gemini`).
+    var loginCommand: String { get }
+    /// The source's own sentence for an expired login, when the shared one
+    /// ("Your X login expired. Run Y to sign in again.") would mislead. Nil
+    /// for the shared one.
+    var expiredLoginHint: String? { get }
+    /// Whether a login that stops working is worth a notification. False for
+    /// a tool whose token lapses between uses as a matter of course (Gemini
+    /// CLI's lasts an hour and is renewed only when it runs): the dashboard
+    /// and the card say what to run, an alert every hour would not.
+    var sendsLoginAlerts: Bool { get }
 }
 
 extension UsageSource {
     func suggestsTracking() -> Bool { true }
     var transcriptFormat: TranscriptFormat? { nil }
     var readsLocally: Bool { false }
+    var loginCommand: String { descriptor.setup.loginCommand }
+    var expiredLoginHint: String? { nil }
+    var sendsLoginAlerts: Bool { true }
 }

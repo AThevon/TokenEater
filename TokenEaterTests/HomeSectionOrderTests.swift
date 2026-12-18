@@ -56,9 +56,9 @@ struct HomeSectionOrderTests {
     @Test("A provider after Codex (GitHub Copilot) lands after the added accounts")
     func laterProviderAfterAccounts() {
         #expect(HomeSectionOrder.reconciled([], accounts: Self.accounts)
-                == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side), .provider(.copilot)])
+                == [.claude(.main), .codex, .claude(Self.work), .claude(Self.side), .provider(.copilot), .provider(.gemini)])
         #expect(HomeSectionOrder.reconciled(["copilot", "main"], accounts: [.main])
-                == [.provider(.copilot), .claude(.main), .codex])
+                == [.provider(.copilot), .claude(.main), .codex, .provider(.gemini)])
     }
 
     @Test("Rearranging the visible sections keeps the place of the hidden ones")

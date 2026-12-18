@@ -84,7 +84,9 @@ struct ProviderSetupCard: View {
         return ProviderConnectionSummary(descriptor: descriptor, auth: auth)
     }
 
-    private var loginCommand: String { descriptor?.setup.loginCommand ?? "" }
+    private var loginCommand: String {
+        providersStore.store(for: provider)?.loginCommand ?? descriptor?.setup.loginCommand ?? ""
+    }
 
     private var sourceLabel: String {
         switch provider {

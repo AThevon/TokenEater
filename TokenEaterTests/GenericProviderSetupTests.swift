@@ -50,8 +50,8 @@ struct GenericProviderSetupTests {
     func listedInTheWizard() {
         clean()
         withFake {
-            #expect(ProviderRegistry.ids == [.claude, .codex, .copilot, Self.fakeID])
-            // GitHub Copilot, offered on detection, has no login here.
+            #expect(ProviderRegistry.ids == [.claude, .codex, .copilot, .gemini, Self.fakeID])
+            // GitHub Copilot and Gemini, offered on detection, have no login here.
             let vm = makeViewModel(fakeState: { .notInstalled })
             #expect(vm.offeredProviders == [.claude, .codex, Self.fakeID])
             #expect(OnboardingViewModel.setupRows(vm.offeredProviders) == [[.claude, .codex, Self.fakeID]])

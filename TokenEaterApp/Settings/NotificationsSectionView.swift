@@ -678,7 +678,10 @@ struct NotificationsSectionView: View {
                 eventRow(String(localized: "settings.notifications.row.credentials"), [
                     .claude: $settingsStore.notification.tokenExpired,
                     .codex: $settingsStore.notification.codexTokenExpired,
-                ], generic: .always(\.tokenExpired))
+                ], generic: GenericSwitch(path: \.tokenExpired, applies: { provider in
+                    // Gemini CLI's login lapses every hour by design: no alert to switch.
+                    providersStore.store(for: provider)?.sendsLoginAlerts ?? true
+                }))
                 eventRow(String(localized: "settings.notifications.status.degraded"), [
                     .claude: $settingsStore.notification.vendorDegraded,
                 ])

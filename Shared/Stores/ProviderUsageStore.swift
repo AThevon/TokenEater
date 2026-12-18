@@ -584,7 +584,7 @@ final class ProviderUsageStore: ObservableObject {
     // and state keys exactly as 6.x shipped them.
 
     private func notifyTokenExpired() {
-        guard let toggles = notifTogglesProvider?() else { return }
+        guard source.sendsLoginAlerts, let toggles = notifTogglesProvider?() else { return }
         notificationService.notifyTokenExpired(provider: descriptor.id, toggles: toggles)
     }
 
@@ -611,6 +611,21 @@ final class ProviderUsageStore: ObservableObject {
             }
         return windowSnapshots + models
     }
+
+    // MARK: - Login words
+
+    /// The command that signs in to the login the source reads now
+    /// (`UsageSource.loginCommand`).
+    var loginCommand: String { source.loginCommand }
+
+    /// The source's own sentence for an expired login, nil for the shared one.
+    var expiredLoginHint: String? { source.expiredLoginHint }
+
+    /// Whether this provider's login problems send a notification.
+    var sendsLoginAlerts: Bool { source.sendsLoginAlerts }
+
+    /// The source itself, for a provider's own settings (Gemini's project).
+    var usageSource: any UsageSource { source }
 
     // MARK: - Files
 

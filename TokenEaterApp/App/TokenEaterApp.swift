@@ -160,6 +160,7 @@ struct TokenEaterApp: App {
         // The built-in providers after Codex, each off until the user turns
         // it on (`SettingsStore.isProviderEnabled`).
         providersStore.register(ProviderUsageStore(source: CopilotUsageSource()))
+        providersStore.register(ProviderUsageStore(source: GeminiUsageSource()))
         // The user's own sources join the registry here, before
         // SettingsStore reads a mode, a section or a layout naming one.
         self.customSourcesStore = CustomSourcesStore(providersStore: providersStore)

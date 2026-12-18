@@ -98,6 +98,14 @@ struct ProvidersSectionView: View {
                                     record: record,
                                     lockedReason: lockedReason(for: descriptor.id)
                                 )
+                            } else if descriptor.id == .gemini {
+                                ProviderStoreCard(
+                                    store: store,
+                                    lockedReason: lockedReason(for: descriptor.id),
+                                    showsSupport: showsCoverage
+                                ) {
+                                    GeminiProviderSection(store: store)
+                                }
                             } else {
                                 ProviderStoreCard(
                                     store: store,

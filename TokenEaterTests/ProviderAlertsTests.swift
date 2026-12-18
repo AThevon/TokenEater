@@ -508,10 +508,10 @@ struct ProviderNotificationSettingsTests {
             let toggles = store.toggles(for: Self.fakeID)
             #expect(toggles.enabled && toggles.trackMonthly && toggles.trackModels && toggles.windowReset)
             #expect(!toggles.resetReminderMonthly && !toggles.tokenExpired)
-            #expect(Set(store.otherProviderToggles().keys) == [.copilot, Self.fakeID])
+            #expect(Set(store.otherProviderToggles().keys) == [.copilot, .gemini, Self.fakeID])
         }
-        // Outside the binding the fake is unknown: only the built-in GitHub Copilot.
-        #expect(Array(NotificationSettingsStore().otherProviderToggles().keys) == [.copilot])
+        // Outside the binding the fake is unknown: only the built-in GitHub Copilot and Gemini.
+        #expect(Set(NotificationSettingsStore().otherProviderToggles().keys) == [.copilot, .gemini])
     }
 
     @Test("a switch writes its own key, and the reset puts every one back")

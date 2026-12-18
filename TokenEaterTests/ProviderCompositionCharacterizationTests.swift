@@ -295,13 +295,14 @@ struct ProviderCompositionCharacterizationTests {
 
     @Test("the persisted raw values of every kind, block, provider and mode")
     func rawValues() {
-        // GitHub Copilot joined the built-in providers in step 7: the
-        // registry lists it, while Claude's and Codex's values stay as shipped.
-        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex", "copilot"])
-        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex", "GitHub Copilot"])
-        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "copilot"])
-        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex", ".copilot"])
-        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex", "copilot"])
+        // GitHub Copilot (step 7) and Gemini (step 8) joined the built-in
+        // providers: the registry lists them, while Claude's and Codex's
+        // values stay as shipped.
+        #expect(MetricProvider.allCases.map(\.rawValue) == ["claude", "codex", "copilot", "gemini"])
+        #expect(MetricProvider.allCases.map(\.displayName) == ["Claude", "Codex", "GitHub Copilot", "Gemini"])
+        #expect(ProviderMode.allCases.map(\.rawValue) == ["all", "claude", "codex", "copilot", "gemini"])
+        #expect(ProviderMode.allCases.map(\.storageSuffix) == ["", ".claude", ".codex", ".copilot", ".gemini"])
+        #expect(ProviderMode.allCases.map { $0.provider?.rawValue } == [nil, "claude", "codex", "copilot", "gemini"])
         #expect(MenuBarSegmentKind.allCases.map(\.rawValue) == [
             "session", "weekly", "sonnet", "fable", "extraCredits",
             "codexSession", "codexWeekly",
@@ -346,8 +347,8 @@ struct ProviderCompositionCharacterizationTests {
             "sessionPacing>codexSessionPacing", "weeklyPacing>codexWeeklyPacing",
         ])
         #expect(DashboardBlock.allCases.map { $0.providers.map(\.rawValue).sorted() } == [
-            ["claude", "codex", "copilot"], ["claude", "codex", "copilot"], ["claude", "codex", "copilot"],
-            ["claude"], ["claude", "codex", "copilot"],
+            ["claude", "codex", "copilot", "gemini"], ["claude", "codex", "copilot", "gemini"],
+            ["claude", "codex", "copilot", "gemini"], ["claude"], ["claude", "codex", "copilot", "gemini"],
         ])
     }
 

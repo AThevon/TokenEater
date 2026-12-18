@@ -94,7 +94,7 @@ struct ProviderRegistryTests {
         #expect(ProviderMode.claude == .provider(.claude))
         #expect(ProviderMode.codex == .provider(.codex))
         #expect(ProviderMode.all.provider == nil)
-        #expect(ProviderMode.allCases == [.all, .claude, .codex, .provider(.copilot)])
+        #expect(ProviderMode.allCases == [.all, .claude, .codex, .provider(.copilot), .provider(.gemini)])
     }
 
     @Test("A launch reopens a stored mode only while its provider is on")
@@ -113,9 +113,9 @@ struct ProviderRegistryTests {
 
     // MARK: - Registry
 
-    @Test("Claude, Codex, then GitHub Copilot, ids unique, the old allCases follow the registry")
+    @Test("Claude, Codex, GitHub Copilot, then Gemini, ids unique, the old allCases follow the registry")
     func registryOrder() {
-        #expect(ProviderRegistry.ids == [.claude, .codex, .copilot])
+        #expect(ProviderRegistry.ids == [.claude, .codex, .copilot, .gemini])
         #expect(Set(ProviderRegistry.ids).count == ProviderRegistry.all.count)
         #expect(ProviderID.allCases == ProviderRegistry.ids)
         #expect(ProviderRegistry.descriptor(for: .claude)?.id == .claude)
