@@ -14,6 +14,10 @@ import Foundation
 /// item's data under TokenEater's own identity, or prompt in any other way.
 /// A source also never writes or refreshes a credential.
 ///
+/// The store calls those three off the main actor (`ProviderUsageStore.offMain`),
+/// so a source may block in them (a `/usr/bin/security` read), and must be
+/// safe to call from a background thread.
+///
 /// One protocol for every source, and one mock (`MockUsageSource`); each
 /// provider's conformance (`CodexUsageSource`) wraps that provider's own
 /// services, which keep their protocols and mocks.

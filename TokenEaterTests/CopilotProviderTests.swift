@@ -594,12 +594,12 @@ struct CopilotOnProviderUsageStoreTests {
     func refusedLogin() async {
         let (store, reader, client) = makeStore(CopilotFixtures.proCreditsJSON)
         client.stubbedError = APIError.tokenExpired(endpoint: "/copilot_internal/user", statusCode: 401)
-        let readsBefore = reader.readCount
 
         await store.refresh(force: true)
 
         #expect(store.errorState == .tokenUnavailable)
-        #expect(reader.readCount == readsBefore + 1)
+        // The first read, then the one reread after the 401.
+        #expect(reader.readCount == 2)
     }
 
     @Test("An account without Copilot says so in words")

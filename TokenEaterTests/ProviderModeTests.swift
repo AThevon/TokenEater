@@ -22,13 +22,23 @@ struct ProviderModeTests {
         for key in Self.keys { defaults.removeObject(forKey: key) }
         // Every per-account layout a test left behind, the keys of the
         // second-account prototype (#284) earlier runs may have left, and the
-        // layouts of the test-only provider of `FakeProviderTests`, and the
-        // GitHub Copilot mode's, which a test visits with every mode.
+        // layouts of the test-only provider of `FakeProviderTests`, and any
+        // other provider's mode layouts (GitHub Copilot's, which a test
+        // visits with every mode, or a provider another branch's run left).
         for key in defaults.dictionaryRepresentation().keys
         where key.contains(".acct-") || key.hasSuffix(".claudeWork") || key.hasSuffix(".fake-monthly")
-            || key.hasSuffix(".copilot") {
+            || Self.isOtherProviderLayout(key) {
             defaults.removeObject(forKey: key)
         }
+    }
+
+    /// A mode layout of a provider other than Claude and Codex.
+    private static func isOtherProviderLayout(_ key: String) -> Bool {
+        for base in ["popoverComposition.", "menuBarComposition.", "dashboardComposition."] where key.hasPrefix(base) {
+            let suffix = key.dropFirst(base.count)
+            return suffix != "claude" && suffix != "codex" && !suffix.hasPrefix("claude.")
+        }
+        return false
     }
 
     private static let work = AccountID(rawValue: "acct-work")

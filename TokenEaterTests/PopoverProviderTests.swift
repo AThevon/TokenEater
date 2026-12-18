@@ -124,6 +124,9 @@ struct PopoverProviderTests {
         try withFake {
             let (providers, _, fake) = makeProviders(fakeHasNumbers: false)
             defer { fake.setEnabled(false) }
+            // The login is read off the main actor, so the refresh that
+            // finds none lands later: set the state it leaves.
+            fake.errorState = .tokenUnavailable
             #expect(fake.hasNoNumbers)
             let usage = usage()
             let monthly = element(.usage(fakeID, .cadence(.monthly)))

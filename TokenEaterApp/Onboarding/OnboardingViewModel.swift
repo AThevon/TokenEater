@@ -188,6 +188,9 @@ final class OnboardingViewModel: ObservableObject {
     /// (`useProviders(_:)`), since a `@StateObject` initializer cannot reach
     /// an environment object.
     private var providerAuthReader: ((ProviderID) -> ProviderAuthState?)?
+    /// The app's reader, bound by `useProviders(_:)`: each provider's store,
+    /// asked off the main actor.
+    private var backgroundAuthReader: (@MainActor (ProviderID) async -> ProviderAuthState?)?
     private let readerWasInjected: Bool
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
@@ -247,9 +250,11 @@ final class OnboardingViewModel: ObservableObject {
     /// wizard never outlives them, and must not keep them alive if it did.
     func useProviders(_ providers: ProvidersStore) {
         guard !readerWasInjected else { return }
-        let firstUse = providerAuthReader == nil
-        providerAuthReader = { [weak providers] id in
-            providers?.store(for: id)?.detectAuthState()
+        let firstUse = backgroundAuthReader == nil
+        // The app's stores read off the main actor: a source may ask the
+        // Keychain, and the wizard must not freeze while it answers.
+        backgroundAuthReader = { [weak providers] id in
+            await providers?.store(for: id)?.detectAuthStateInBackground()
         }
         // A provider offered on detection has no card until its login is
         // found, so nothing else would ask: look for each one now.
@@ -278,8 +283,18 @@ final class OnboardingViewModel: ObservableObject {
         default:
             // A provider with no store to ask is not on this Mac as far as
             // the app can tell: say so rather than spin forever.
-            let state = providerAuthReader?(provider) ?? .notInstalled
-            if providerStatuses[provider] != state { providerStatuses[provider] = state }
+            if let providerAuthReader {
+                let state = providerAuthReader(provider) ?? .notInstalled
+                if providerStatuses[provider] != state { providerStatuses[provider] = state }
+            } else if let backgroundAuthReader {
+                Task { @MainActor [weak self] in
+                    let state = await backgroundAuthReader(provider) ?? .notInstalled
+                    guard let self, self.providerStatuses[provider] != state else { return }
+                    self.providerStatuses[provider] = state
+                }
+            } else if providerStatuses[provider] != .notInstalled {
+                providerStatuses[provider] = .notInstalled
+            }
         }
     }
 
