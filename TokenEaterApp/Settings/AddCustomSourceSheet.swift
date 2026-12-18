@@ -171,7 +171,8 @@ struct AddCustomSourceSheet: View {
         case .symbol(let symbol): return .symbol(symbol)
         case .image(let file): return .image(file: file)
         case .initial:
-            return pickedImage == nil ? .initial(ProviderDescriptor.initial(of: shownName)) : .symbol("photo")
+            // The typed name's letter, "?" until there is one.
+            return pickedImage == nil ? .initial(ProviderDescriptor.initial(of: name)) : .symbol("photo")
         }
     }
 
@@ -206,7 +207,7 @@ struct AddCustomSourceSheet: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     sectionLabel("customSource.sheet.mark.label")
-                    CustomSourceMarkPicker(name: shownName, icon: $icon, pickedImage: $pickedImage)
+                    CustomSourceMarkPicker(name: name, icon: $icon, pickedImage: $pickedImage)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -764,9 +765,17 @@ struct CustomSourcePreview: View {
     let now: Date
 
     @EnvironmentObject private var themeStore: ThemeStore
+    @EnvironmentObject private var settingsStore: SettingsStore
 
     var body: some View {
-        let snapshots = ProviderWindowResolver.windows(CustomSourceDecoder.payload(from: document).windows, now: now, keepOrder: true)
+        let snapshots = ProviderWindowResolver.windows(
+            CustomSourceDecoder.payload(from: document).windows,
+            margin: Double(settingsStore.pacingMargin),
+            schedule: settingsStore.pacingSchedule,
+            now: now,
+            keepOrder: true,
+            wordedPools: true
+        )
         VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             HStack(spacing: 6) {
                 ProviderGlyphMark(glyph: glyph, size: 13)
@@ -816,7 +825,23 @@ struct CustomSourcePreview: View {
     }
 
     private func ring(_ window: ProviderWindowSnapshot) -> some View {
-        let color = themeStore.current.gaugeColor(for: Double(window.pct), thresholds: themeStore.thresholds)
+        // The dashboard's rule, so the preview is what the user will get:
+        // Smart Color when it is on and the window has a length, the
+        // theme's thresholds otherwise.
+        let color = GaugeColorResolver.color(
+            mode: GaugeColorResolver.mode(
+                smartColorEnabled: settingsStore.smartColorEnabled,
+                windowDuration: window.windowDuration
+            ),
+            utilization: window.pct,
+            resetDate: window.resetDate,
+            windowDuration: window.windowDuration,
+            theme: themeStore.current,
+            thresholds: themeStore.thresholds,
+            pacingMargin: Double(settingsStore.pacingMargin),
+            now: now,
+            profile: settingsStore.smartColorProfile
+        )
         return VStack(spacing: 4) {
             ZStack {
                 Circle().stroke(Color.white.opacity(0.08), lineWidth: 4)

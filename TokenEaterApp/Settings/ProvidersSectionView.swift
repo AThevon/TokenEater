@@ -374,13 +374,17 @@ func providerResetButton(isRunning: Bool, action: @escaping () -> Void) -> some 
 }
 
 @ViewBuilder
-func providerCheckButton(isRunning: Bool, action: @escaping () -> Void) -> some View {
+func providerCheckButton(
+    isRunning: Bool,
+    title: LocalizedStringKey = "settings.providers.check",
+    action: @escaping () -> Void
+) -> some View {
     HStack(spacing: 6) {
         if isRunning {
             ProgressView().controlSize(.small).tint(DS.Palette.textSecondary)
         }
         Button(action: action) {
-            Text("settings.providers.check")
+            Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

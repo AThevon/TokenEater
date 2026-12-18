@@ -35,7 +35,8 @@ struct CustomSourceCard: View {
                     lockedReason: lockedReason,
                     enabled: enabled
                 ) {
-                    providerCheckButton(isRunning: isChecking, action: check)
+                    // There is no connection to check: it reads a file.
+                    providerCheckButton(isRunning: isChecking, title: "customSource.card.readNow", action: check)
                 } footer: {
                     footer
                 }
