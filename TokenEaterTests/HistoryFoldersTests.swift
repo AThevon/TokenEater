@@ -82,13 +82,17 @@ struct HistoryFoldersTests {
             colorHex: "#6366F1",
             addedAt: Date(timeIntervalSince1970: 100)
         )
-        let data = try JSONEncoder().encode(record)
+        // Sorted keys: a plain encoder's key order is not stable from one
+        // call to the next, which would make the byte comparison flaky.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let data = try encoder.encode(record)
         let json = try #require(String(data: data, encoding: .utf8))
         #expect(!json.contains("extraHistoryDirs"))
 
         let decoded = try JSONDecoder().decode(ClaudeAccountRecord.self, from: data)
         #expect(decoded.extraHistoryDirs.isEmpty)
-        #expect(try JSONEncoder().encode(decoded) == data)
+        #expect(try encoder.encode(decoded) == data)
     }
 
     @Test("extra folders round trip, and an unreadable value decodes as none")
