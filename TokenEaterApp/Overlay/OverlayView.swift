@@ -152,10 +152,11 @@ struct OverlayView: View {
 
     private func teleportToSession(_ session: ClaudeSession) {
         guard let pid = session.processPid else { return }
+        let launch = session.launch
         DispatchQueue.global(qos: .userInitiated).async {
             let processes = ProcessResolver.findClaudeProcesses()
             if let process = processes.first(where: { $0.pid == pid }) {
-                ProcessResolver.activateTerminal(for: process)
+                ProcessResolver.activateTerminal(for: process, launch: launch)
             }
         }
     }
