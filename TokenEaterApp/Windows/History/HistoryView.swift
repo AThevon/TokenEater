@@ -1509,7 +1509,7 @@ private struct ProjectsStatsList: View {
                 hoveredPath = hovering ? project.path : nil
             }
         }
-        .help(project.path)
+        .help(project.paths.joined(separator: "\n"))
         .opacity(reduceMotion || revealed ? 1 : 0)
         .animation(rowAnimation(rank: rank), value: revealed)
     }

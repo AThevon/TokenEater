@@ -307,8 +307,11 @@ final class HistoryStore: ObservableObject {
     }
 
     /// Ranked project totals (active tokens, highest first) across the given
-    /// buckets. Ties break on path so the ordering is deterministic. Pure and
-    /// static so it can be unit-tested without a MainActor store instance.
+    /// buckets, one per displayed name: the same project read from this Mac
+    /// (`/Users/me/foo`) and from another machine's synced transcripts
+    /// (`/home/me/foo`) is one row, not two "foo". Ties break on path so the
+    /// ordering is deterministic. Pure and static so it can be unit-tested
+    /// without a MainActor store instance.
     nonisolated static func rankedProjects(in buckets: [HistoryBucket]) -> [ProjectTotal] {
         var totals: [String: Int] = [:]
         for bucket in buckets {
@@ -316,8 +319,19 @@ final class HistoryStore: ObservableObject {
                 totals[path, default: 0] += tokens
             }
         }
-        return totals
-            .map { ProjectTotal(path: $0.key, tokens: $0.value) }
+        let byPathWeight: ((key: String, value: Int), (key: String, value: Int)) -> Bool = {
+            $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key
+        }
+        return Dictionary(grouping: totals, by: { ProjectTotal.displayName(for: $0.key) })
+            .values
+            .map { group in
+                let sorted = group.sorted(by: byPathWeight)
+                return ProjectTotal(
+                    path: sorted[0].key,
+                    tokens: sorted.reduce(0) { $0 + $1.value },
+                    paths: sorted.map(\.key)
+                )
+            }
             .sorted { $0.tokens != $1.tokens ? $0.tokens > $1.tokens : $0.path < $1.path }
     }
 

@@ -341,8 +341,19 @@ struct HistoryBucket: Identifiable, Codable, Sendable {
 /// down per model, so the ranking always reflects all models regardless of
 /// the active family filter.
 struct ProjectTotal: Identifiable, Equatable, Sendable {
+    /// The heaviest of `paths`, what the row's identity and tooltip use.
     let path: String
     let tokens: Int
+    /// Every path counted under this project, heaviest first: one project
+    /// can sit at `/Users/me/foo` on the Mac and at `/home/me/foo` on a
+    /// machine whose transcripts an extra History folder brings in.
+    let paths: [String]
+
+    init(path: String, tokens: Int, paths: [String]? = nil) {
+        self.path = path
+        self.tokens = tokens
+        self.paths = paths ?? [path]
+    }
 
     var id: String { path }
     var name: String { Self.displayName(for: path) }

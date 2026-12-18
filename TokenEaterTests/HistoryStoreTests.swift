@@ -97,6 +97,26 @@ struct HistoryStoreTests {
         #expect(ranked.map(\.path) == ["/a", "/b"])
     }
 
+    @Test("one project on the Mac and on a Linux box is one row, ranked by its summed tokens")
+    func rankedProjectsMergeByDisplayedName() {
+        let buckets = [
+            Self.bucket(2026, 5, 25, byModel: [.opus48: 100],
+                        byProject: ["/Users/x/projects/TokenEater": 70, "/Users/x/projects/other": 90]),
+            Self.bucket(2026, 5, 26, byModel: [.sonnet: 80],
+                        byProject: ["/home/x/projects/TokenEater": 50, "/home/x/projects/TokenEater/": 5])
+        ]
+        let ranked = HistoryStore.rankedProjects(in: buckets)
+        #expect(ranked.map(\.name) == ["TokenEater", "other"])
+        #expect(ranked.map(\.tokens) == [125, 90])
+        #expect(ranked[0].path == "/Users/x/projects/TokenEater")
+        #expect(ranked[0].paths == [
+            "/Users/x/projects/TokenEater",
+            "/home/x/projects/TokenEater",
+            "/home/x/projects/TokenEater/",
+        ])
+        #expect(ranked[1].paths == ["/Users/x/projects/other"])
+    }
+
     @Test("rankedProjects is empty for empty input")
     func rankedProjectsEmpty() {
         #expect(HistoryStore.rankedProjects(in: []).isEmpty)
