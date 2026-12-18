@@ -60,6 +60,17 @@ final class HistoryStore: ObservableObject {
 
     @Published private(set) var isLoading: Bool = false
 
+    /// How far the load under way is through the transcripts it has to
+    /// parse, once that is at least `progressThreshold` files: a big folder
+    /// read for the first time (a History folder just added) says how far it
+    /// is rather than showing an empty page. Nil otherwise, and once the load
+    /// lands.
+    @Published private(set) var parseProgress: HistoryParseProgress.Snapshot?
+
+    /// Below this many files to parse a load is quick, and the bar at the top
+    /// of the page says enough.
+    nonisolated static let progressThreshold = 20
+
     /// True once we attempted at least one load; prevents the empty-state from
     /// flashing during the cold load.
     @Published private(set) var hasLoadedOnce: Bool = false
@@ -98,6 +109,7 @@ final class HistoryStore: ObservableObject {
     private let serviceFactory: (AccountID?) -> SessionHistoryServiceProtocol
     private var service: SessionHistoryServiceProtocol
     private var loadTask: Task<Void, Never>?
+    private var progressTask: Task<Void, Never>?
 
     /// - Parameter serviceFactory: the history for one account, or for all
     ///   of them with nil. Every tracked account's folder by default.
@@ -122,14 +134,22 @@ final class HistoryStore: ObservableObject {
         let range = self.range
         let service = self.service
         isLoading = true
+        let progress = HistoryParseProgress()
+        followProgress(progress)
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
+                // Both loads count into one progress: on a cold folder they
+                // parse at the same time, and the page waits for both.
                 async let bucketsTask = Task.detached(priority: .utility) {
-                    try await service.loadHistory(range: range)
+                    try await HistoryParseProgress.$current.withValue(progress) {
+                        try await service.loadHistory(range: range)
+                    }
                 }.value
                 async let previousTask = Task.detached(priority: .utility) {
-                    try await service.loadPreviousPeriodActiveTokens(range: range)
+                    try await HistoryParseProgress.$current.withValue(progress) {
+                        try await service.loadPreviousPeriodActiveTokens(range: range)
+                    }
                 }.value
 
                 let buckets = try await bucketsTask
@@ -138,6 +158,7 @@ final class HistoryStore: ObservableObject {
                 if Task.isCancelled { return }
                 await MainActor.run {
                     self.applyResult(buckets: buckets, previousActive: previousActive)
+                    self.stopFollowingProgress()
                 }
             } catch is CancellationError {
                 return
@@ -148,9 +169,38 @@ final class HistoryStore: ObservableObject {
                     self.projectTotals = []
                     self.isLoading = false
                     self.hasLoadedOnce = true
+                    self.stopFollowingProgress()
                 }
             }
         }
+    }
+
+    /// Polls the load's progress four times a second while it runs, and
+    /// publishes it only past the threshold and when it moved.
+    private func followProgress(_ progress: HistoryParseProgress) {
+        progressTask?.cancel()
+        parseProgress = nil
+        progressTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, !Task.isCancelled else { return }
+                let snapshot = progress.snapshot
+                if Self.showsProgress(snapshot), self.parseProgress != snapshot {
+                    self.parseProgress = snapshot
+                }
+            }
+        }
+    }
+
+    private func stopFollowingProgress() {
+        progressTask?.cancel()
+        progressTask = nil
+        parseProgress = nil
+    }
+
+    /// Whether a load's progress is worth showing: enough files to parse.
+    nonisolated static func showsProgress(_ snapshot: HistoryParseProgress.Snapshot) -> Bool {
+        snapshot.total >= progressThreshold
     }
 
     func setFilter(_ newFilter: HistoryFilter) {

@@ -262,4 +262,33 @@ struct SessionMonitorNameTests {
         try writeRegistry(env, name: "payment refactor", nameSource: "user")
         #expect(scanOnce(makeService(env)).first?.titledName == "payment refactor")
     }
+
+    // MARK: - Launch (#301)
+
+    @Test("the registry's session id and entrypoint reach the session")
+    func scanKeepsRegistryLaunch() throws {
+        let env = try makeEnv()
+        defer { env.cleanup() }
+        let entry = """
+        {"pid":\(Self.pid),"sessionId":"\(Self.sessionId)","cwd":"\(env.projectPath)","entrypoint":"claude-vscode"}
+        """
+        try entry.write(
+            to: env.sessionsDir.appendingPathComponent("\(Self.pid).json"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let session = scanOnce(makeService(env)).first
+        #expect(session?.launch == SessionLaunch(sessionId: Self.sessionId, entrypoint: "claude-vscode"))
+    }
+
+    @Test("a registry entry with no entrypoint keeps a nil one")
+    func scanWithoutEntrypoint() throws {
+        let env = try makeEnv()
+        defer { env.cleanup() }
+        try writeRegistry(env, name: "payment refactor", nameSource: "user")
+
+        let session = scanOnce(makeService(env)).first
+        #expect(session?.launch == SessionLaunch(sessionId: Self.sessionId, entrypoint: nil))
+    }
 }

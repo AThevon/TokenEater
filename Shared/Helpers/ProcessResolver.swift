@@ -81,8 +81,11 @@ enum ProcessResolver {
         return foundTerminal ? .terminal : .unknown
     }
 
-    /// Activate the terminal running a Claude process.
-    static func activateTerminal(for process: ClaudeProcessInfo) {
+    /// Activate the terminal or editor running a Claude process. `launch` is
+    /// what the session registry declared about it; a session started by the
+    /// VS Code extension (or a fork's) opens on its own panel through the
+    /// extension's URI handler (#301).
+    static func activateTerminal(for process: ClaudeProcessInfo, launch: SessionLaunch? = nil) {
         // Switch tmux pane in background (non-blocking)
         DispatchQueue.global(qos: .userInitiated).async {
             switchTmuxPane(parentPid: process.parentPid)
@@ -94,6 +97,11 @@ enum ProcessResolver {
 
         // Try smart tab focus first (handles both activation + tab selection).
         let tty = resolveProcessTTY(startingFrom: process.pid)
+
+        if let url = editorSessionURL(hostBundleID: bundleID, launch: launch, hasTTY: tty != nil),
+           NSWorkspace.shared.open(url) {
+            return
+        }
 
         var handled = false
         switch bundleID {
@@ -432,6 +440,63 @@ enum ProcessResolver {
         "com.todesktop.230313mzl4w4u92",  // Cursor
         "net.kovidgoyal.kitty",
     ]
+
+    // MARK: - Editor session links
+
+    /// The URL scheme each VS Code-family editor answers to, by bundle id.
+    /// All of them run the same Claude Code extension (`anthropic.claude-code`),
+    /// whose URI handler opens a session's panel.
+    static let editorURLSchemes: [String: String] = [
+        "com.microsoft.VSCode": "vscode",
+        "com.microsoft.VSCodeInsiders": "vscode-insiders",
+        "com.todesktop.230313mzl4w4u92": "cursor",  // Cursor
+        "com.exafunction.windsurf": "windsurf",
+        "com.vscodium": "vscodium",
+    ]
+
+    /// The entrypoint Claude Code writes in its session registry when the
+    /// VS Code extension (or a fork's) started it.
+    static let vsCodeExtensionEntrypoint = "claude-vscode"
+
+    /// `<scheme>://anthropic.claude-code/open?session=<id>`, the extension's
+    /// link to one session's panel. Nil unless `sessionId` has the uuid shape
+    /// the registry uses, so no other registry text can reach the URL.
+    static func editorSessionURL(scheme: String, sessionId: String) -> URL? {
+        guard isSessionIdShaped(sessionId) else { return nil }
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert("-")
+        guard let encoded = sessionId.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = "anthropic.claude-code"
+        components.path = "/open"
+        components.percentEncodedQuery = "session=\(encoded)"
+        return components.url
+    }
+
+    /// The link a click on a watcher card opens, or nil to keep the plain
+    /// activation: the host must be a known VS Code-family editor and the
+    /// session one its extension started. A session whose registry names
+    /// another entrypoint (`cli`, in the editor's integrated terminal) keeps
+    /// the terminal path, since the link would open a second panel on it.
+    /// When the registry carries no entrypoint (older Claude Code), a process
+    /// with no terminal attached is taken for the extension's.
+    static func editorSessionURL(hostBundleID: String, launch: SessionLaunch?, hasTTY: Bool) -> URL? {
+        guard let launch, let scheme = editorURLSchemes[hostBundleID] else { return nil }
+        let startedByExtension = launch.entrypoint == vsCodeExtensionEntrypoint
+            || (launch.entrypoint == nil && !hasTTY)
+        guard startedByExtension else { return nil }
+        return editorSessionURL(scheme: scheme, sessionId: launch.sessionId)
+    }
+
+    /// A uuid (8-4-4-4-12 hex digits), the shape of Claude Code's session ids.
+    static func isSessionIdShaped(_ value: String) -> Bool {
+        let groups = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard groups.map(\.count) == [8, 4, 4, 4, 12] else { return false }
+        return groups.allSatisfy { $0.unicodeScalars.allSatisfy { hexDigits.contains($0) } }
+    }
+
+    private static let hexDigits = CharacterSet(charactersIn: "0123456789abcdefABCDEF")
 
     /// Map non-GUI ancestor process paths to their parent GUI app bundle ID.
     /// Some terminals (iTerm2, Kitty) spawn shells via helper services that
