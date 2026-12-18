@@ -18,6 +18,29 @@ enum PacingCalculator {
         .hot:     ["pacing.weekly.hot.1", "pacing.weekly.hot.2", "pacing.weekly.hot.3"],
     ]
 
+    private static let dailyMessages: [PacingZone: [String]] = [
+        .chill:   ["pacing.daily.chill.1", "pacing.daily.chill.2", "pacing.daily.chill.3"],
+        .onTrack: ["pacing.daily.ontrack.1", "pacing.daily.ontrack.2", "pacing.daily.ontrack.3"],
+        .warning: ["pacing.daily.warning.1", "pacing.daily.warning.2", "pacing.daily.warning.3"],
+        .hot:     ["pacing.daily.hot.1", "pacing.daily.hot.2", "pacing.daily.hot.3"],
+    ]
+    private static let monthlyMessages: [PacingZone: [String]] = [
+        .chill:   ["pacing.monthly.chill.1", "pacing.monthly.chill.2", "pacing.monthly.chill.3"],
+        .onTrack: ["pacing.monthly.ontrack.1", "pacing.monthly.ontrack.2", "pacing.monthly.ontrack.3"],
+        .warning: ["pacing.monthly.warning.1", "pacing.monthly.warning.2", "pacing.monthly.warning.3"],
+        .hot:     ["pacing.monthly.hot.1", "pacing.monthly.hot.2", "pacing.monthly.hot.3"],
+    ]
+
+    /// The message keys of a pool, per zone.
+    static func messageKeys(_ pool: PacingMessagePool) -> [PacingZone: [String]] {
+        switch pool {
+        case .session: return sessionMessages
+        case .weekly: return weeklyMessages
+        case .daily: return dailyMessages
+        case .monthly: return monthlyMessages
+        }
+    }
+
     static func calculate(from usage: UsageResponse, margin: Double = 10, now: Date = Date(), activeDays: Set<Int> = PacingSchedule.allDays, activeHours: (start: Int, end: Int)? = nil) -> PacingResult? {
         calculate(from: usage, bucket: .sevenDay, margin: margin, now: now, activeDays: activeDays, activeHours: activeHours)
     }
@@ -157,7 +180,7 @@ enum PacingCalculator {
             zone = .hot
         }
 
-        let pool = (messagePool == .session ? sessionMessages : weeklyMessages)[zone] ?? []
+        let pool = messageKeys(messagePool)[zone] ?? []
         let index = pool.isEmpty ? 0 : abs(Int(delta)) % pool.count
         let messageKey = pool.isEmpty ? "" : pool[index]
         let message = messageKey.isEmpty ? "" : String(localized: String.LocalizationValue(messageKey))

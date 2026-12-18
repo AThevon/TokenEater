@@ -1553,3 +1553,32 @@
 "widget.provider.removed" = "Cette source a été retirée de TokenEater. Choisis-en une autre dans Modifier le widget.";
 "widget.provider.off" = "%@ est désactivé dans TokenEater.";
 "widget.provider.late" = "Ces chiffres sont en retard";
+
+/* Pacing - daily (a day-long window) */
+"pacing.daily.chill.1" = "Journée tranquille";
+"pacing.daily.chill.2" = "Y'a de la journée";
+"pacing.daily.chill.3" = "Journée légère";
+"pacing.daily.ontrack.1" = "Journée réglée";
+"pacing.daily.ontrack.2" = "Bon rythme du jour";
+"pacing.daily.ontrack.3" = "Pile dans les temps";
+"pacing.daily.warning.1" = "Journée qui s'accélère";
+"pacing.daily.warning.2" = "Journée qui chauffe";
+"pacing.daily.warning.3" = "En avance sur la journée";
+"pacing.daily.hot.1" = "Journée en feu";
+"pacing.daily.hot.2" = "Journée qui flambe";
+"pacing.daily.hot.3" = "Ça carbure aujourd'hui";
+
+/* Pacing - monthly (the long haul) */
+"pacing.monthly.chill.1" = "Mois tranquille";
+"pacing.monthly.chill.2" = "Y'a du mois devant";
+"pacing.monthly.chill.3" = "Mois peinard";
+"pacing.monthly.ontrack.1" = "Mois réglé";
+"pacing.monthly.ontrack.2" = "Bon rythme du mois";
+"pacing.monthly.ontrack.3" = "Fond bien géré";
+"pacing.monthly.warning.1" = "Mois qui s'accélère";
+"pacing.monthly.warning.2" = "Mois qui chauffe";
+"pacing.monthly.warning.3" = "En avance sur le mois";
+"pacing.monthly.hot.1" = "Mois qui flambe";
+"pacing.monthly.hot.2" = "Mois en feu";
+"pacing.monthly.hot.3" = "Tu carbures sur le mois";
+"customSource.card.readNow" = "Relire maintenant";

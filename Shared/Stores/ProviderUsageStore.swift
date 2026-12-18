@@ -287,7 +287,8 @@ final class ProviderUsageStore: ObservableObject {
         return ProviderWindowResolver.snapshot(
             for: window,
             margin: Double(pacingMargin),
-            schedule: pacingSchedule
+            schedule: pacingSchedule,
+            wordedPools: DashboardWindowWords.applies(to: descriptor.id)
         )
     }
 
@@ -444,7 +445,8 @@ final class ProviderUsageStore: ObservableObject {
             in: payload,
             margin: Double(pacingMargin),
             schedule: pacingSchedule,
-            keepOrder: descriptor.windowPolicy.keepsListedOrder
+            keepOrder: descriptor.windowPolicy.keepsListedOrder,
+            wordedPools: DashboardWindowWords.applies(to: descriptor.id)
         )
     }
 
@@ -487,7 +489,12 @@ final class ProviderUsageStore: ObservableObject {
         guard descriptor.supports(.perModel), let payload else { return windowSnapshots }
         let models = payload.windows
             .filter { $0.modelID != nil }
-            .map { ProviderWindowResolver.snapshot(for: $0, margin: Double(pacingMargin), schedule: pacingSchedule) }
+            .map {
+                ProviderWindowResolver.snapshot(
+                    for: $0, margin: Double(pacingMargin), schedule: pacingSchedule,
+                    wordedPools: DashboardWindowWords.applies(to: descriptor.id)
+                )
+            }
         return windowSnapshots + models
     }
 

@@ -125,7 +125,10 @@ enum ProviderUsageWidgetData {
             return ProviderUsageEntry(
                 date: now, state: .ready, name: entry.name, glyph: glyph,
                 // Only custom sources write this format, and their order is the file's.
-                windows: cached.map { ProviderWindowResolver.windows(in: $0.payload, margin: margin, schedule: schedule, now: now, keepOrder: true) } ?? [],
+                windows: cached.map {
+                    ProviderWindowResolver.windows(in: $0.payload, margin: margin, schedule: schedule, now: now,
+                                                   keepOrder: true, wordedPools: true)
+                } ?? [],
                 plan: ProviderConnectionSummary.planLabel(cached?.plan ?? cached?.payload.planLabel),
                 facts: cached?.payload.footerFacts ?? [],
                 problem: file.problem ?? (cached == nil ? String(localized: "error.nodata") : nil),

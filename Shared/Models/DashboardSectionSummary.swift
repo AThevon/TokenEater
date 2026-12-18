@@ -255,7 +255,8 @@ enum ProviderHeroWindow {
     }
 
     /// The pinned window while the provider still reports it, else the
-    /// shortest one. Nil while there is no window at all.
+    /// shortest one, or the first one listed for a provider whose order is
+    /// its own (a custom source's file). Nil while there is no window at all.
     static func resolve(
         pinned: String?,
         candidates: [ProviderWindowSnapshot],
@@ -264,7 +265,16 @@ enum ProviderHeroWindow {
         if let pinned, let match = candidates.first(where: { optionID($0, provider: provider) == pinned }) {
             return match
         }
-        return candidates.min { $0.windowDuration < $1.windowDuration }
+        return ordered(candidates, provider: provider).first
+    }
+
+    /// The order the dashboard shows a provider's windows in: shortest
+    /// first, or as listed for a provider that keeps its own order
+    /// (`ProviderWindowPolicy.keepsListedOrder`), whose store already holds
+    /// them in that order.
+    static func ordered(_ windows: [ProviderWindowSnapshot], provider: ProviderID) -> [ProviderWindowSnapshot] {
+        if ProviderRegistry.descriptor(for: provider)?.windowPolicy.keepsListedOrder == true { return windows }
+        return windows.sorted { $0.windowDuration < $1.windowDuration }
     }
 }
 

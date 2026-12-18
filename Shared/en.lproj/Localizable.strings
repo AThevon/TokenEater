@@ -1553,3 +1553,32 @@
 "widget.provider.removed" = "This source was removed from TokenEater. Pick another one in Edit Widget.";
 "widget.provider.off" = "%@ is off in TokenEater.";
 "widget.provider.late" = "These numbers are late";
+
+/* Pacing - daily (a day-long window) */
+"pacing.daily.chill.1" = "Easy day";
+"pacing.daily.chill.2" = "Day to spare";
+"pacing.daily.chill.3" = "Light day";
+"pacing.daily.ontrack.1" = "Steady day";
+"pacing.daily.ontrack.2" = "Day in rhythm";
+"pacing.daily.ontrack.3" = "Right on the clock";
+"pacing.daily.warning.1" = "Day picking up";
+"pacing.daily.warning.2" = "Day running warm";
+"pacing.daily.warning.3" = "Ahead of the day";
+"pacing.daily.hot.1" = "Day's burning";
+"pacing.daily.hot.2" = "Torching the day";
+"pacing.daily.hot.3" = "Day in overdrive";
+
+/* Pacing - monthly (the long haul) */
+"pacing.monthly.chill.1" = "Easy month";
+"pacing.monthly.chill.2" = "Plenty of month";
+"pacing.monthly.chill.3" = "Calm month";
+"pacing.monthly.ontrack.1" = "Steady month";
+"pacing.monthly.ontrack.2" = "Month on rails";
+"pacing.monthly.ontrack.3" = "Long-haul rhythm";
+"pacing.monthly.warning.1" = "Month picking up";
+"pacing.monthly.warning.2" = "Month running warm";
+"pacing.monthly.warning.3" = "Ahead of the month";
+"pacing.monthly.hot.1" = "Month's burning";
+"pacing.monthly.hot.2" = "Torching the month";
+"pacing.monthly.hot.3" = "Month in overdrive";
+"customSource.card.readNow" = "Read it now";
