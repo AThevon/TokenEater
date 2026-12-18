@@ -711,6 +711,20 @@
 "history.empty.unsupported.title" = "No history for %@";
 "history.empty.unsupported.subtitle" = "%@ keeps no local sessions TokenEater can read. Its usage still shows on the dashboard and in the menu bar.";
 "history.empty.filter.model" = "No %@ usage in the last %@";
+"history.empty.remote" = "Claude Code runs on another machine? Add its synced History folder and its sessions show up here.";
+"history.empty.found" = "Found %1$@, with %2$@ from another machine.";
+"history.empty.found.add" = "Add it to History";
+"history.sources.thisMac" = "This Mac";
+"history.sources.plusOne" = "This Mac + 1 folder";
+"history.sources.plusMany" = "This Mac + %d folders";
+"history.sources.hint" = "Where History reads your sessions. Click to add another machine's synced folder.";
+"history.nudge.found" = "Found %1$@, with %2$@ from another machine. It's not in History yet.";
+"history.nudge.found.add" = "Add it";
+"history.nudge.few" = "Only a few sessions here. Does Claude Code also run on another machine? Add its synced History folder.";
+"history.nudge.manage" = "History folders…";
+"history.nudge.dismiss" = "Hide this";
+"history.progress.title" = "Reading your sessions… %d%%";
+"history.progress.subtitle" = "A big folder takes a moment the first time. After that, it's quick.";
 "history.hero.perSession" = "per session";
 "history.chip.avgPerDay" = "Avg / day";
 "history.chip.avgPerDay.sub" = "over %d days";
@@ -1388,6 +1402,9 @@
 "accounts.historyFolders.choose.prompt" = "Add";
 "accounts.historyFolders.choose.message" = "Choose the synced copy of the other machine's ~/.claude/projects folder.";
 "accounts.historyFolders.note" = "TokenEater never syncs anything: keep the folder up to date with rsync -a, Syncthing or a shared drive. Usage numbers already include the other machine: this folder only feeds History and the dashboard's week summary, for this account. If the other machine keeps several accounts in one folder, they all count here. Removing the folder doesn't stop the copy: turn it off on the other machine.";
+"accounts.historyFolders.found" = "Found on this Mac";
+"accounts.historyFolders.found.add" = "Add";
+"accounts.historyFolders.account" = "For the account";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
 

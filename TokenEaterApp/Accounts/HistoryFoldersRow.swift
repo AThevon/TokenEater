@@ -48,15 +48,28 @@ struct HistoryFoldersLine: View {
 /// The folders History reads for one account: its own, then the extra ones,
 /// each with how many sessions it holds and when the latest moved. A missing
 /// folder says so and stays listed: History reads it again once it is back.
+/// Below them, any `~/.claude-*` folder that looks like another machine's
+/// transcripts and that no account reads yet, offered in one click.
+///
+/// Opened from Settings on one account, or from the History page, which
+/// lets the user pick the account (`choosesAccount`) when it adds several up.
 struct HistoryFoldersSheet: View {
-    let accountID: AccountID
     @Binding var isPresented: Bool
+    let choosesAccount: Bool
 
     @EnvironmentObject private var accountsStore: AccountsStore
 
+    @State private var accountID: AccountID
     @State private var summaries: [String: HistoryFolderSummary] = [:]
+    @State private var suggestions: [HistoryFolderSuggestion] = []
     @State private var refusal: HistoryFolderAddResult?
     @State private var summaryTask: Task<Void, Never>?
+
+    init(accountID: AccountID, isPresented: Binding<Bool>, choosesAccount: Bool = false) {
+        _accountID = State(initialValue: accountID)
+        _isPresented = isPresented
+        self.choosesAccount = choosesAccount
+    }
 
     private var home: String { ClaudeConfigDirResolver.realHome() }
 
@@ -90,9 +103,24 @@ struct HistoryFoldersSheet: View {
             .padding(.bottom, DS.Spacing.sm)
 
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                if choosesAccount, accountsStore.records.count > 1 {
+                    accountPicker
+                }
+
                 VStack(spacing: 4) {
                     ForEach(Array(folders.enumerated()), id: \.element.path) { index, url in
                         folderRow(url, isOwn: index == 0)
+                    }
+                }
+
+                if !suggestions.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("accounts.historyFolders.found")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(DS.Palette.textSecondary)
+                        ForEach(suggestions) { suggestion in
+                            suggestionRow(suggestion)
+                        }
                     }
                 }
 
@@ -176,6 +204,61 @@ struct HistoryFoldersSheet: View {
         )
     }
 
+    /// Which account the folders go to, when the History page adds several
+    /// accounts up.
+    private var accountPicker: some View {
+        HStack(spacing: DS.Spacing.xs) {
+            Text("accounts.historyFolders.account")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textSecondary)
+            Picker("", selection: $accountID) {
+                ForEach(accountsStore.records, id: \.id) { record in
+                    Text(record.name).tag(record.id)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            Spacer(minLength: 0)
+        }
+        .onChange(of: accountID) { _, _ in
+            refusal = nil
+            summarize()
+        }
+    }
+
+    private func suggestionRow(_ suggestion: HistoryFolderSuggestion) -> some View {
+        let display = ClaudeConfigDirResolver.displayPath(suggestion.path, home: home)
+        return HStack(spacing: DS.Spacing.xs) {
+            Image(systemName: "sparkle.magnifyingglass")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(display)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(DS.Palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(display)
+                Text(statusText(.sessions(count: suggestion.sessions, lastActivity: suggestion.lastActivity)))
+                    .font(.system(size: 10))
+                    .foregroundStyle(DS.Palette.textTertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: DS.Spacing.xs)
+            Button(String(localized: "accounts.historyFolders.found.add")) {
+                add(suggestion.path)
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+                .strokeBorder(DS.Palette.glassBorderLo, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        )
+    }
+
     private func statusText(_ summary: HistoryFolderSummary?) -> String {
         switch summary {
         case .none:
@@ -207,18 +290,29 @@ struct HistoryFoldersSheet: View {
 
     // MARK: - Actions
 
-    /// Counts each folder's sessions off the main thread: names and dates
-    /// only, no transcript is opened.
+    /// Counts each folder's sessions and looks for folders to suggest, off
+    /// the main thread: names and dates only, no transcript is opened.
     private func summarize() {
         summaryTask?.cancel()
         let urls = folders
+        let records = accountsStore.records
+        let home = self.home
         summaryTask = Task {
-            let found = await Task.detached(priority: .utility) {
-                Dictionary(uniqueKeysWithValues: urls.map { ($0.path, SessionHistoryService.folderSummary(at: $0)) })
+            let (found, offered) = await Task.detached(priority: .utility) {
+                (
+                    Dictionary(uniqueKeysWithValues: urls.map { ($0.path, SessionHistoryService.folderSummary(at: $0)) }),
+                    ClaudeConfigDirScanner.historyFolderSuggestions(home: home, records: records)
+                )
             }.value
             guard !Task.isCancelled else { return }
             summaries = found
+            suggestions = offered
         }
+    }
+
+    private func add(_ path: String) {
+        let result = accountsStore.addHistoryFolder(path, for: accountID)
+        refusal = result.flatMap { Self.text(for: $0) == nil ? nil : $0 }
     }
 
     private func chooseFolder() {
@@ -233,8 +327,7 @@ struct HistoryFoldersSheet: View {
         panel.message = String(localized: "accounts.historyFolders.choose.message")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let result = accountsStore.addHistoryFolder(url.path, for: accountID)
+        add(url.path)
         NSApp.activate(ignoringOtherApps: true)
-        refusal = result.flatMap { Self.text(for: $0) == nil ? nil : $0 }
     }
 }

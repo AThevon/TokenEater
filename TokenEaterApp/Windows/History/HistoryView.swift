@@ -10,6 +10,12 @@ struct HistoryView: View {
     /// and re-entries hit warm data.
     @ObservedObject var store: HistoryStore
     @EnvironmentObject private var settingsStore: SettingsStore
+    @EnvironmentObject private var accountsStore: AccountsStore
+    @StateObject private var sources = HistorySourcesModel()
+    /// Suggestions waved away on this page, one path per line. The sheet
+    /// still offers them.
+    @AppStorage("historyFolderSuggestionsDismissed") private var dismissedSuggestions = ""
+    @AppStorage("historyFewSessionsNudgeDismissed") private var fewSessionsNudgeDismissed = false
     @State private var hoveredBucket: HistoryBucket?
     @State private var chartReveal: Double = 1.0
     @State private var topProjectHovered = false
@@ -28,6 +34,15 @@ struct HistoryView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 heroCard
                 toolbar
+                if let nudge = sourcesNudge {
+                    HistorySourcesNudgeBanner(
+                        nudge: nudge,
+                        onAdd: addSuggestion,
+                        onManage: openHistoryFolders,
+                        onDismiss: { dismiss(nudge) }
+                    )
+                    .transition(.opacity)
+                }
                 chartCard
                 footerChips
             }
@@ -50,6 +65,20 @@ struct HistoryView: View {
             // the reload runs, so there's no flash of empty state.
             store.reload()
         }
+        .onReceive(accountsStore.$records) { records in
+            // On appear, and whenever a History folder or an account comes
+            // or goes: a folder just added stops being suggested.
+            sources.scan(records: records)
+        }
+        .onDisappear { sources.stop() }
+        .sheet(isPresented: $sources.showsSheet) {
+            HistoryFoldersSheet(
+                accountID: sources.sheetAccount,
+                isPresented: $sources.showsSheet,
+                choosesAccount: sources.sheetChoosesAccount
+            )
+        }
+        .animation(DS.Motion.easeInOut, value: sourcesNudge)
         .onChange(of: settingsStore.activeProviderMode) { _, mode in
             store.providerMode = mode
             syncAccountFilter(modeChanged: true)
@@ -252,8 +281,70 @@ struct HistoryView: View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
             // The account comes from the window bar's mode switcher: a
             // second account picker here used to say the same thing.
-            rangePicker
+            HStack(spacing: DS.Spacing.sm) {
+                rangePicker
+                Spacer(minLength: DS.Spacing.sm)
+                if showsClaude {
+                    HistorySourcesButton(
+                        extraFolders: HistorySources.extraFolderCount(
+                            records: accountsStore.records,
+                            accountFilter: store.accountFilter,
+                            home: ClaudeConfigDirResolver.realHome()
+                        ),
+                        hasSuggestion: !sources.suggestions.isEmpty,
+                        action: openHistoryFolders
+                    )
+                }
+            }
             filterChips
+        }
+    }
+
+    // MARK: - Sources (History folders)
+
+    /// Claude is on screen: All, or Claude mode. Another provider's mode has
+    /// no Claude folder to add.
+    private var showsClaude: Bool {
+        let provider = settingsStore.activeProviderMode.provider
+        return provider == nil || provider == .claude
+    }
+
+    private var sourcesNudge: HistorySources.Nudge? {
+        HistorySources.nudge(
+            showsClaude: showsClaude,
+            hasLoaded: store.hasLoadedOnce && !store.isLoading,
+            sessions: store.summary.sessionsCount,
+            range: store.range,
+            suggestions: sources.suggestions,
+            dismissed: HistorySources.dismissedPaths(from: dismissedSuggestions),
+            fewSessionsDismissed: fewSessionsNudgeDismissed
+        )
+    }
+
+    private var sheetTarget: (account: AccountID, picks: Bool) {
+        HistorySources.sheetTarget(accountFilter: store.accountFilter, accounts: accounts.map(\.id))
+    }
+
+    private func openHistoryFolders() {
+        sources.presentSheet(for: sheetTarget)
+    }
+
+    /// One click when the page reads one account; the sheet, to pick the
+    /// account, when it adds several up. The add reaches `MainAppView`,
+    /// which reloads History.
+    private func addSuggestion(_ suggestion: HistoryFolderSuggestion) {
+        let target = sheetTarget
+        guard !target.picks else { return sources.presentSheet(for: target) }
+        if case .some(.added) = accountsStore.addHistoryFolder(suggestion.path, for: target.account) { return }
+        sources.presentSheet(for: target)
+    }
+
+    private func dismiss(_ nudge: HistorySources.Nudge) {
+        switch nudge {
+        case .suggestion(let suggestion):
+            dismissedSuggestions = HistorySources.dismissing(suggestion.path, in: dismissedSuggestions)
+        case .fewSessions:
+            fewSessionsNudgeDismissed = true
         }
     }
 
@@ -412,6 +503,13 @@ struct HistoryView: View {
             }
             .frame(height: 268)
             .frame(maxWidth: .infinity)
+            .overlay {
+                if let progress = store.parseProgress {
+                    HistoryParseProgressBox(progress: progress)
+                        .transition(.opacity)
+                }
+            }
+            .animation(DS.Motion.easeInOut, value: store.parseProgress == nil)
         }
         .padding(DS.Spacing.md)
         .frame(maxWidth: .infinity)
@@ -555,7 +653,7 @@ struct HistoryView: View {
                 }
             }
 
-            if filteredTotal == 0 {
+            if filteredTotal == 0 && store.parseProgress == nil {
                 filterEmptyOverlay
             }
         }
@@ -818,6 +916,15 @@ struct HistoryView: View {
                 .foregroundStyle(DS.Palette.textTertiary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)
+            // No sessions here does not have to be the end: Claude Code may
+            // run on another machine whose transcripts are synced here.
+            if unsupported == nil && showsClaude {
+                HistoryEmptySourcesPrompt(
+                    suggestion: sources.suggestions.first,
+                    onAdd: addSuggestion,
+                    onManage: openHistoryFolders
+                )
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

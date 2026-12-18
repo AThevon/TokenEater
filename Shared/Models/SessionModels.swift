@@ -189,3 +189,18 @@ enum HistoryFolderSummary: Equatable, Sendable {
     case missing
     case sessions(count: Int, lastActivity: Date?)
 }
+
+/// A folder in the home directory that looks like the synced copy of another
+/// machine's transcripts and that no account reads yet: offered as a
+/// one-click History folder. Found by
+/// `ClaudeConfigDirScanner.historyFolderSuggestions`, from names and dates
+/// only.
+struct HistoryFolderSuggestion: Equatable, Sendable, Identifiable {
+    /// The folder History would read: the copy's `projects` folder.
+    let path: String
+    /// Top-level transcripts in it, as `HistoryFolderSummary` counts them.
+    let sessions: Int
+    let lastActivity: Date?
+
+    var id: String { path }
+}

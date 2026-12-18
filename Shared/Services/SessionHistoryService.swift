@@ -163,6 +163,22 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         // 3. Parse each candidate file in a TaskGroup, hitting the cache when
         //    mtime matches. We collect cache entries so we can persist them
         //    back at the end of the run.
+        //    A load the History page follows (`HistoryParseProgress.current`)
+        //    counts the files it has to parse, the cache misses, and ticks
+        //    each one off as it lands: a big folder added for the first time
+        //    shows how far it is instead of an empty page.
+        let progress = HistoryParseProgress.current
+        let misses: Set<String> = progress == nil ? [] : Set(files.lazy.filter { url in
+            let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            return mtime == nil || cache.entries[url.path]?.mtime != mtime
+        }.map(\.path))
+        progress?.expect(misses.count)
+        let parse: @Sendable (URL) async throws -> HistoryFileCacheEntry? = { url in
+            let entry = try await Self.parseOrReuse(url: url, cache: cache, source: source)
+            if misses.contains(url.path) { progress?.advance() }
+            return entry
+        }
+
         var newEntries: [String: HistoryFileCacheEntry] = [:]
         try await withThrowingTaskGroup(of: HistoryFileCacheEntry?.self) { group in
             var inFlight = 0
@@ -170,7 +186,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
             // Prime the pump up to the concurrency cap.
             while inFlight < Self.concurrencyCap, let url = iterator.next() {
-                group.addTask { try await Self.parseOrReuse(url: url, cache: cache, source: source) }
+                group.addTask { try await parse(url) }
                 inFlight += 1
             }
 
@@ -180,7 +196,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                     newEntries[entry.path] = entry
                 }
                 if let url = iterator.next() {
-                    group.addTask { try await Self.parseOrReuse(url: url, cache: cache, source: source) }
+                    group.addTask { try await parse(url) }
                     inFlight += 1
                 }
                 try Task.checkCancellation()
@@ -642,4 +658,41 @@ struct ProviderTranscriptSource: Sendable, Equatable {
     let provider: ProviderID
     let roots: [URL]
     let format: TranscriptFormat
+}
+
+/// How far the History loads under way are through the transcripts they
+/// have to parse. The History page binds one to its loads through the task
+/// local `current`; `SessionHistoryService` adds its cache misses to
+/// `total` and counts each one off as it is parsed. A load nobody follows
+/// counts nothing. Thread safe: the parses run in parallel off the main actor.
+final class HistoryParseProgress: @unchecked Sendable {
+    struct Snapshot: Equatable, Sendable {
+        let parsed: Int
+        let total: Int
+
+        /// 0 to 1, 0 while nothing is known.
+        var fraction: Double { total > 0 ? min(1, Double(parsed) / Double(total)) : 0 }
+    }
+
+    @TaskLocal static var current: HistoryParseProgress?
+
+    private let lock = NSLock()
+    private var parsed = 0
+    private var total = 0
+
+    func expect(_ count: Int) {
+        guard count > 0 else { return }
+        lock.lock(); defer { lock.unlock() }
+        total += count
+    }
+
+    func advance() {
+        lock.lock(); defer { lock.unlock() }
+        parsed += 1
+    }
+
+    var snapshot: Snapshot {
+        lock.lock(); defer { lock.unlock() }
+        return Snapshot(parsed: parsed, total: total)
+    }
 }
