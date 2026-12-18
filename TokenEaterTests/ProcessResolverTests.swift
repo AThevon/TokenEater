@@ -140,7 +140,7 @@ struct ProcessResolverTests {
     @Test("getProcessTTY returns a valid TTY for the current process")
     func ttyForCurrentProcess() {
         let tty = ProcessResolver.getProcessTTY(pid: ProcessInfo.processInfo.processIdentifier)
-        // In CI or Xcode, the test runner may not have a TTY — that's fine
+        // In CI or Xcode, the test runner may not have a TTY - that's fine
         if let tty {
             #expect(tty.hasPrefix("/dev/tty"))
         }

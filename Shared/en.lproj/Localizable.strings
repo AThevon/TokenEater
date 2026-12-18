@@ -460,7 +460,6 @@
 "settings.theme.thresholds.hint" = "Used in both modes. Smart Color combines these with the pacing zone (max of the two), so a high utilization always escalates even when pacing is on track.";
 "settings.theme.warning" = "Warning";
 "settings.theme.critical" = "Critical";
-"settings.theme.menubar" = "Menu Bar";
 "settings.theme.monochrome" = "Monochrome menu bar";
 "settings.theme.preview" = "Preview";
 "settings.theme.preview.normal" = "Normal";
@@ -705,7 +704,7 @@
 "history.hero.active" = "active";
 "history.hero.cached" = "cached";
 "history.hero.cacheHit" = "cache hit";
-"history.empty.dash" = "—";
+"history.empty.dash" = "--";
 "history.empty.title" = "No sessions yet";
 "history.empty.subtitle" = "Use Claude Code or Codex to populate your history. TokenEater combines token usage from your local sessions.";
 "history.empty.filter.all" = "Nothing logged in the last %@";
@@ -1388,7 +1387,7 @@
 "accounts.historyFolders.refused.other" = "%@ already reads this folder. Adding it here would count its sessions twice.";
 "accounts.historyFolders.choose.prompt" = "Add";
 "accounts.historyFolders.choose.message" = "Choose the synced copy of the other machine's ~/.claude/projects folder.";
-"accounts.historyFolders.note" = "TokenEater never syncs anything: keep the folder up to date with rsync -a, Syncthing or a shared drive. Usage numbers already include the other machine, only History needs this.";
+"accounts.historyFolders.note" = "TokenEater never syncs anything: keep the folder up to date with rsync -a, Syncthing or a shared drive. Usage numbers already include the other machine: this folder only feeds History and the dashboard's week summary, for this account. If the other machine keeps several accounts in one folder, they all count here. Removing the folder doesn't stop the copy: turn it off on the other machine.";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
 
@@ -1444,7 +1443,7 @@
 "settings.providers.installHelp" = "How to install %@";
 "settings.providers.custom.title" = "Add your own source";
 "settings.providers.custom.subtitle" = "Track any other tool: a script of yours fills a small file, TokenEater reads it.";
-"coverage.subtitle.many" = "Every provider is monitored the same way. They do not carry the same features.";
+"coverage.subtitle.many" = "Every provider is tracked the same way, but they don't all offer the same features.";
 "onboarding.providers.rule.many" = "at least one, any of them works on its own";
 "onboarding.provider.generic.source" = "LOCAL LOGIN";
 "onboarding.provider.generic.signin.scene" = "Run this in a terminal to sign in, then re-detect.";
@@ -1565,13 +1564,13 @@
 
 /* Provider Usage widget */
 "widget.gallery.provider" = "Provider Usage";
-"widget.description.provider" = "Codex or one of your own sources. Pick which in Edit Widget.";
+"widget.description.provider" = "Codex, GitHub Copilot, Gemini or one of your own sources. Pick which in Edit Widget.";
 "widget.provider.intent.title" = "Provider";
 "widget.provider.intent.description" = "Choose which provider this widget shows.";
 "widget.provider.intent.parameter" = "Provider";
 "widget.provider.entity" = "Provider";
 "widget.provider.removed.title" = "Removed source";
-"widget.provider.none" = "Nothing to show yet. Track Codex or add your own source in TokenEater.";
+"widget.provider.none" = "Nothing to show yet. Track a provider or add your own source in TokenEater.";
 "widget.provider.removed" = "This source was removed from TokenEater. Pick another one in Edit Widget.";
 "widget.provider.off" = "%@ is off in TokenEater.";
 "widget.provider.late" = "These numbers are late";
@@ -1632,7 +1631,7 @@
 "gemini.card.project.title" = "Google Cloud project";
 "gemini.card.project.placeholder" = "my-project-id";
 "gemini.card.project.hint" = "Only for Standard and Enterprise licences. Leave it empty to use the project Code Assist picks.";
-"gemini.notice.cliLapsed" = "Gemini CLI's login has lapsed, as it does an hour after Gemini CLI last ran. Run gemini once to renew it.";
+"gemini.notice.cliLapsed" = "Gemini CLI's login has expired: it only lasts an hour after each run. Run gemini once to renew it.";
 "gemini.problem.personal" = "This is a personal Google account, and Gemini CLI no longer serves those. Personal accounts go through Antigravity: install it and run agy once to sign in.";
 "gemini.problem.notSetUp" = "Gemini CLI hasn't finished setting up Code Assist for this account. Run gemini once, then check again.";
 "gemini.problem.needsProject" = "Your Code Assist licence needs a Google Cloud project. Add it on the Gemini card in Settings > Providers.";

@@ -1337,7 +1337,7 @@ struct HistoryView: View {
     }
 
     private var heaviestSub: String {
-        guard let bucket = store.summary.heaviestBucket else { return "—" }
+        guard let bucket = store.summary.heaviestBucket else { return String(localized: "history.empty.dash") }
         return String(format: String(localized: "history.chip.heaviest.sub"), TokenFormatter.compact(bucket.totalActive))
     }
 
@@ -1349,7 +1349,7 @@ struct HistoryView: View {
     }
 
     private var topProjectSub: String {
-        guard let project = store.summary.topProject else { return "—" }
+        guard let project = store.summary.topProject else { return String(localized: "history.empty.dash") }
         return String(format: String(localized: "history.chip.topProject.sub"), TokenFormatter.compact(project.tokens))
     }
 
@@ -1361,7 +1361,7 @@ struct HistoryView: View {
     }
 
     private var topModelSub: String {
-        guard let model = store.summary.topModel else { return "—" }
+        guard let model = store.summary.topModel else { return String(localized: "history.empty.dash") }
         let total = store.summary.totalActive
         let pct = total == 0 ? 0 : Int(Double(model.tokens) / Double(total) * 100)
         return String(format: String(localized: "history.chip.topModel.sub"), pct)
