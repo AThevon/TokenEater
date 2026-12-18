@@ -12,6 +12,9 @@ struct MainAppView: View {
     @State private var selectedSettingsSection: SettingsSection = .general
     @State private var selectedStudioSection: StudioSection = .popover
     @State private var showWhatsNew = false
+    /// "Add your own source" from the release screen: the sheet over
+    /// Settings > Providers, where the new source's card will appear.
+    @State private var showsCustomSourceSheet = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // Blur burst transition between spaces. `displayedSpace` lags
@@ -36,7 +39,7 @@ struct MainAppView: View {
             if !settingsStore.hasCompletedOnboarding {
                 onboardingContent
             } else if settingsStore.needsWhatsNew {
-                WhatsNewView()
+                WhatsNewView(onOpen: openFromWhatsNew)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(DS.Palette.bgElevated)
             } else {
@@ -44,6 +47,24 @@ struct MainAppView: View {
             }
         }
         .environment(\.glowIntensity, settingsStore.glowIntensity)
+        // On the Group, which outlives the switch from the release screen to
+        // the dashboard, so the sheet can open as that switch happens.
+        .sheet(isPresented: $showsCustomSourceSheet) {
+            AddCustomSourceSheet(isPresented: $showsCustomSourceSheet)
+        }
+    }
+
+    /// A release screen action: the screen is already marked seen, so land
+    /// on Settings > Providers directly, with no blur between spaces (the
+    /// dashboard was not on screen to blur from).
+    private func openFromWhatsNew(_ destination: WhatsNewDestination) {
+        selectedSettingsSection = .providers
+        selectedSpace = .settings
+        displayedSpace = .settings
+        if destination == .addCustomSource {
+            // Once the dashboard has replaced the release screen.
+            DispatchQueue.main.async { showsCustomSourceSheet = true }
+        }
     }
 
     // MARK: - Main

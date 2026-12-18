@@ -59,6 +59,7 @@ targets:
       - path: Shared
       - path: TokenEaterApp/Onboarding/OnboardingViewModel.swift
       - path: TokenEaterApp/Popover/PopoverMetricResolver.swift
+      - path: TokenEaterApp/Windows/WhatsNewSample.swift
       - path: Tools/contract-check/Sources/ContractCore.swift
     settings:
       base:
