@@ -115,7 +115,7 @@ struct ThemeStoreTests {
 
         store.warningThreshold = 42
 
-        // The debounce delay is 0.3s — wait 500ms to be safe
+        // The debounce delay is 0.3s - wait 500ms to be safe
         try await Task.sleep(for: .milliseconds(500))
 
         #expect(mock.updateThemeCallCount > initialCount)

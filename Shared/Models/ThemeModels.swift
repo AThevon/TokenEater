@@ -165,7 +165,7 @@ struct ThemeColors: Codable, Equatable {
         return NSColor(hex: gaugeNormal)
     }
 
-    // MARK: - Smart (risk-aware) gauge — v2
+    // MARK: - Smart (risk-aware) gauge - v2
 
     /// Continuous risk score [0, 1] surfaced for any UI / logic that
     /// wants the live signal. Combines three components via `max`:

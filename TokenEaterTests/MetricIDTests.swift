@@ -7,7 +7,7 @@ struct MetricIDTests {
     @Test("extraCredits has a stable raw value for persistence")
     func extraCreditsRawValue() {
         // pinnedMetrics persists raw values to UserDefaults, so this string is
-        // a storage contract — changing it would silently drop users' pins.
+        // a storage contract - changing it would silently drop users' pins.
         #expect(MetricID.extraCredits.rawValue == "extraCredits")
         #expect(MetricID(rawValue: "extraCredits") == .extraCredits)
     }

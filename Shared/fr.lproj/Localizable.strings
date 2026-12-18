@@ -360,11 +360,11 @@
 "notif.body.model.red.fallback" = "Pool de ce modèle presque vide";
 "notif.body.model.pace" = "Tu es au-dessus d'un rythme régulier sur ce modèle, pas proche du plafond. Rien d'alarmant si c'est voulu.";
 "notif.title.reset.daily" = "Quota du jour réinitialisé";
-"notif.body.reset.daily" = "Quota de retour, au propre jusqu'à %@";
+"notif.body.reset.daily" = "Quota tout neuf jusqu'à %@";
 "notif.title.reset.monthly" = "Quota mensuel réinitialisé";
 "notif.body.reset.monthly" = "Retour à zéro, nouveau cycle jusqu'à %@";
 "notif.title.reset.model" = "Quota %@ réinitialisé";
-"notif.body.reset.model" = "Retour à zéro, au propre jusqu'à %@";
+"notif.body.reset.model" = "Retour à zéro, tout neuf jusqu'à %@";
 "notif.title.reminder.daily" = "Reset du jour dans %@";
 "notif.body.reminder.daily" = "Dernière ligne droite de la journée";
 "notif.title.reminder.monthly" = "Reset mensuel dans %@";
@@ -460,7 +460,6 @@
 "settings.theme.thresholds.hint" = "Utilisés dans les deux modes. Smart Color les combine avec la zone de rythme (max des deux), donc une forte utilisation alerte toujours même si le rythme est Pile-poil.";
 "settings.theme.warning" = "Attention";
 "settings.theme.critical" = "Critique";
-"settings.theme.menubar" = "Barre des menus";
 "settings.theme.monochrome" = "Barre des menus monochrome";
 "settings.theme.preview" = "Aperçu";
 "settings.theme.preview.normal" = "Normal";
@@ -705,7 +704,7 @@
 "history.hero.active" = "actifs";
 "history.hero.cached" = "en cache";
 "history.hero.cacheHit" = "cache hit";
-"history.empty.dash" = "—";
+"history.empty.dash" = "--";
 "history.empty.title" = "Aucune session pour l'instant";
 "history.empty.subtitle" = "Utilise Claude Code ou Codex pour remplir ton historique. TokenEater additionne les tokens de tes sessions locales.";
 "history.empty.filter.all" = "Rien sur les %@ derniers";
@@ -1388,7 +1387,7 @@
 "accounts.historyFolders.refused.other" = "%@ lit déjà ce dossier. L'ajouter ici compterait ses sessions deux fois.";
 "accounts.historyFolders.choose.prompt" = "Ajouter";
 "accounts.historyFolders.choose.message" = "Choisis la copie synchronisée du dossier ~/.claude/projects de l'autre machine.";
-"accounts.historyFolders.note" = "TokenEater ne synchronise rien : garde le dossier à jour avec rsync -a, Syncthing ou un partage réseau. Les jauges comptent déjà l'autre machine, seul l'historique en a besoin.";
+"accounts.historyFolders.note" = "TokenEater ne synchronise rien : garde le dossier à jour avec rsync -a, Syncthing ou un partage réseau. Les jauges comptent déjà l'autre machine : ce dossier sert seulement à l'historique et au résumé de la semaine du tableau de bord, pour ce compte. Si l'autre machine range plusieurs comptes dans le même dossier, ils comptent tous ici. Retirer le dossier n'arrête pas la copie : coupe-la sur l'autre machine.";
 "onboarding.claude.configDir" = "Tu utilises CLAUDE_CONFIG_DIR ? Choisis son dossier";
 "onboarding.claude.configDir.current" = "Dossier : %@ · Modifier";
 
@@ -1444,7 +1443,7 @@
 "settings.providers.installHelp" = "Comment installer %@";
 "settings.providers.custom.title" = "Ajouter ta propre source";
 "settings.providers.custom.subtitle" = "Suis n'importe quel autre outil : un script à toi remplit un petit fichier, TokenEater le lit.";
-"coverage.subtitle.many" = "Tous les fournisseurs sont surveillés de la même façon. Ils ne portent pas les mêmes fonctionnalités.";
+"coverage.subtitle.many" = "Chaque fournisseur est suivi de la même façon, mais ils n'offrent pas tous les mêmes fonctions.";
 "onboarding.providers.rule.many" = "au moins un, n'importe lequel suffit";
 "onboarding.provider.generic.source" = "CONNEXION LOCALE";
 "onboarding.provider.generic.signin.scene" = "Lance ça dans un terminal pour te connecter, puis relance la détection.";
@@ -1565,13 +1564,13 @@
 
 /* Provider Usage widget */
 "widget.gallery.provider" = "Consommation d'un fournisseur";
-"widget.description.provider" = "Codex ou une de tes propres sources. Choisis laquelle dans Modifier le widget.";
+"widget.description.provider" = "Codex, GitHub Copilot, Gemini ou une de tes propres sources. Choisis lequel dans Modifier le widget.";
 "widget.provider.intent.title" = "Fournisseur";
 "widget.provider.intent.description" = "Choisis le fournisseur que ce widget affiche.";
 "widget.provider.intent.parameter" = "Fournisseur";
 "widget.provider.entity" = "Fournisseur";
 "widget.provider.removed.title" = "Source retirée";
-"widget.provider.none" = "Rien à afficher pour l'instant. Suis Codex ou ajoute ta propre source dans TokenEater.";
+"widget.provider.none" = "Rien à afficher pour l'instant. Suis un fournisseur ou ajoute ta propre source dans TokenEater.";
 "widget.provider.removed" = "Cette source a été retirée de TokenEater. Choisis-en une autre dans Modifier le widget.";
 "widget.provider.off" = "%@ est désactivé dans TokenEater.";
 "widget.provider.late" = "Ces chiffres sont en retard";
@@ -1596,7 +1595,7 @@
 "pacing.monthly.chill.3" = "Mois peinard";
 "pacing.monthly.ontrack.1" = "Mois réglé";
 "pacing.monthly.ontrack.2" = "Bon rythme du mois";
-"pacing.monthly.ontrack.3" = "Fond bien géré";
+"pacing.monthly.ontrack.3" = "Mois bien mené";
 "pacing.monthly.warning.1" = "Mois qui s'accélère";
 "pacing.monthly.warning.2" = "Mois qui chauffe";
 "pacing.monthly.warning.3" = "En avance sur le mois";
@@ -1632,7 +1631,7 @@
 "gemini.card.project.title" = "Projet Google Cloud";
 "gemini.card.project.placeholder" = "mon-projet";
 "gemini.card.project.hint" = "Seulement pour les licences Standard et Enterprise. Laisse vide pour garder le projet choisi par Code Assist.";
-"gemini.notice.cliLapsed" = "La connexion de Gemini CLI a expiré, comme une heure après chaque utilisation. Lance gemini une fois pour la renouveler.";
+"gemini.notice.cliLapsed" = "La connexion de Gemini CLI a expiré : elle ne tient qu'une heure après chaque utilisation. Lance gemini une fois pour la renouveler.";
 "gemini.problem.personal" = "C'est un compte Google personnel, et Gemini CLI ne les prend plus en charge. Les comptes personnels passent par Antigravity : installe-le et lance agy une fois pour te connecter.";
 "gemini.problem.notSetUp" = "Gemini CLI n'a pas fini de configurer Code Assist pour ce compte. Lance gemini une fois, puis vérifie à nouveau.";
 "gemini.problem.needsProject" = "Ta licence Code Assist a besoin d'un projet Google Cloud. Ajoute-le sur la carte Gemini, dans Réglages > Fournisseurs.";
