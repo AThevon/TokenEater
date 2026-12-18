@@ -44,11 +44,11 @@ struct ProviderRegistryTests {
 
     @Test("An unregistered id names itself and supports nothing")
     func unregisteredID() throws {
-        let copilot = try #require(ProviderID(rawValue: "copilot"))
-        #expect(ProviderRegistry.descriptor(for: copilot) == nil)
-        #expect(copilot.displayName == "copilot")
+        let windsurf = try #require(ProviderID(rawValue: "windsurf"))
+        #expect(ProviderRegistry.descriptor(for: windsurf) == nil)
+        #expect(windsurf.displayName == "windsurf")
         for capability in ProviderCapability.allCases {
-            #expect(capability.support(for: copilot) == .none)
+            #expect(capability.support(for: windsurf) == .none)
         }
     }
 
@@ -68,19 +68,19 @@ struct ProviderRegistryTests {
 
     @Test("A valid id no descriptor registers is a mode in code, but not one read back")
     func unregisteredProviderMode() throws {
-        let copilot = try #require(ProviderID(rawValue: "copilot"))
-        let mode = ProviderMode.provider(copilot)
-        #expect(mode.rawValue == "copilot")
-        #expect(mode.storageSuffix == ".copilot")
-        #expect(mode.shows(copilot) && !mode.shows(.claude) && mode.shows(nil))
-        #expect(mode.localizedLabel == "copilot")
+        let windsurf = try #require(ProviderID(rawValue: "windsurf"))
+        let mode = ProviderMode.provider(windsurf)
+        #expect(mode.rawValue == "windsurf")
+        #expect(mode.storageSuffix == ".windsurf")
+        #expect(mode.shows(windsurf) && !mode.shows(.claude) && mode.shows(nil))
+        #expect(mode.localizedLabel == "windsurf")
         // Stored by a newer build and read after a downgrade: no mode.
-        #expect(ProviderMode(rawValue: "copilot") == nil)
+        #expect(ProviderMode(rawValue: "windsurf") == nil)
         #expect(ProviderMode(rawValue: "custom-1") == nil)
     }
 
     @Test("Anything that is neither all nor a registered id is no mode", arguments: [
-        "claudeWork", "Codex", "ALL", "", "main", "acct-work", "co dex", "copilot",
+        "claudeWork", "Codex", "ALL", "", "main", "acct-work", "co dex", "windsurf",
     ])
     func unknownModeIsNil(raw: String) {
         #expect(ProviderMode(rawValue: raw) == nil)
@@ -94,7 +94,7 @@ struct ProviderRegistryTests {
         #expect(ProviderMode.claude == .provider(.claude))
         #expect(ProviderMode.codex == .provider(.codex))
         #expect(ProviderMode.all.provider == nil)
-        #expect(ProviderMode.allCases == [.all, .claude, .codex])
+        #expect(ProviderMode.allCases == [.all, .claude, .codex, .provider(.copilot)])
     }
 
     @Test("A launch reopens a stored mode only while its provider is on")
@@ -106,16 +106,16 @@ struct ProviderRegistryTests {
         #expect(SettingsStore.restorableMode("claude", activeProviders: both) == .claude)
         #expect(SettingsStore.restorableMode("codex", activeProviders: [.claude]) == .all)
         #expect(SettingsStore.restorableMode("claude", activeProviders: [.codex]) == .all)
-        #expect(SettingsStore.restorableMode("copilot", activeProviders: both) == .all)
+        #expect(SettingsStore.restorableMode("windsurf", activeProviders: both) == .all)
         #expect(SettingsStore.restorableMode("claudeWork", activeProviders: both) == .all)
         #expect(SettingsStore.restorableMode("all", activeProviders: []) == .all)
     }
 
     // MARK: - Registry
 
-    @Test("Claude then Codex, ids unique, the old allCases follow the registry")
+    @Test("Claude, Codex, then GitHub Copilot, ids unique, the old allCases follow the registry")
     func registryOrder() {
-        #expect(ProviderRegistry.ids == [.claude, .codex])
+        #expect(ProviderRegistry.ids == [.claude, .codex, .copilot])
         #expect(Set(ProviderRegistry.ids).count == ProviderRegistry.all.count)
         #expect(ProviderID.allCases == ProviderRegistry.ids)
         #expect(ProviderRegistry.descriptor(for: .claude)?.id == .claude)
@@ -191,12 +191,12 @@ struct ProviderRegistryTests {
 
     @Test("A provider added later gets keys derived from its id, clear of every built-in one")
     func namespacedKeys() throws {
-        let copilot = try #require(ProviderID(rawValue: "copilot"))
-        let keys = ProviderStorageKeys.namespaced(copilot)
-        #expect(keys.enabled == "provider.copilot.enabled")
-        #expect(keys.seededInAllMode == "provider.copilot.seededInAllMode")
-        #expect(keys.sharedFile == "provider-copilot.json")
-        #expect(keys.historyCache == "provider-copilot-history-cache.json")
+        let windsurf = try #require(ProviderID(rawValue: "windsurf"))
+        let keys = ProviderStorageKeys.namespaced(windsurf)
+        #expect(keys.enabled == "provider.windsurf.enabled")
+        #expect(keys.seededInAllMode == "provider.windsurf.seededInAllMode")
+        #expect(keys.sharedFile == "provider-windsurf.json")
+        #expect(keys.historyCache == "provider-windsurf-history-cache.json")
         let builtIn = ProviderRegistry.all.flatMap { descriptor -> [String] in
             let s = descriptor.storage
             return [s.enabled, s.sharedFile, s.historyCache, s.notificationsEnabled] + [s.seededInAllMode].compactMap { $0 }

@@ -109,9 +109,9 @@ struct PopoverProviderTests {
             #expect(PopoverMetricResolver.isAvailable(element(.pacing(fakeID, modelWindow), style: .paceBar), usage: usage, providers: providers))
             #expect(!PopoverMetricResolver.isAvailable(element(.usage(fakeID, .cadence(.weekly))), usage: usage, providers: providers))
 
-            let copilot = ProviderID(rawValue: "copilot")!
-            #expect(!PopoverMetricResolver.isAvailable(element(.usage(copilot, .cadence(.monthly))), usage: usage, providers: providers))
-            #expect(PopoverMetricResolver.usageSnapshot(for: element(.usage(copilot, nil)), usage: usage, providers: providers) == nil)
+            let windsurf = ProviderID(rawValue: "windsurf")!
+            #expect(!PopoverMetricResolver.isAvailable(element(.usage(windsurf, .cadence(.monthly))), usage: usage, providers: providers))
+            #expect(PopoverMetricResolver.usageSnapshot(for: element(.usage(windsurf, nil)), usage: usage, providers: providers) == nil)
 
             // Switched off: nothing.
             fake.setEnabled(false)

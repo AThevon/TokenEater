@@ -149,7 +149,7 @@ struct PopoverSectionGroupingTests {
         let composition = PopoverBuiltinTemplate.sideBySide.composition
             .addingAccountSection(Self.work)
         for order in [
-            HomeSectionOrder.defaultOrder(accounts: [.main, Self.work]),
+            HomeSectionOrder.defaultOrder(accounts: [.main, Self.work], providers: [.codex]),
             [.claude(Self.work), .codex, .claude(.main)],
         ] {
             let sections = PopoverSectionGrouping.groups(

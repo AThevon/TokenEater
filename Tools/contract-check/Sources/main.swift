@@ -1,4 +1,4 @@
-// contract-check: the maintainer's weekly canary for the two usage endpoints.
+// contract-check: the maintainer's weekly canary for the usage endpoints.
 //
 // TokenEater decodes both usage responses tolerantly, so a renamed key or a
 // changed type silently empties a card instead of failing. This tool makes
@@ -13,15 +13,16 @@
 // It runs locally under launchd because the Claude usage endpoint only
 // accepts the Claude Code login (a `claude setup-token` token lacks the
 // user:profile scope), and that login cannot be copied to CI without breaking
-// the laptop session. See Tools/contract-check/README.md.
+// the laptop session. GitHub Copilot's endpoint is checked the same way when
+// the GitHub CLI holds a login. See Tools/contract-check/README.md.
 //
 // Usage:
 //   contract-check                 scheduled run: weekly gate, check, publish
 //   contract-check --force         same, ignoring the weekly gate
-//   contract-check --dry-run [--local DIR] [--save DIR] [--provider claude|codex]
+//   contract-check --dry-run [--local DIR] [--save DIR] [--provider claude|codex|copilot]
 //                                  fetch and grade, print the result, write
 //                                  nothing to GitHub or to the local state
-//   contract-check --compare BASE LIVE --provider claude|codex [--local DIR]
+//   contract-check --compare BASE LIVE --provider claude|codex|copilot [--local DIR]
 //                                  grade two signature files offline
 
 import Foundation
@@ -60,10 +61,16 @@ let replayDirectory = environment["CONTRACT_CHECK_REPLAY"]
 let statePath = supportDirectory + "/state.json"
 
 enum ProviderID: String, CaseIterable {
-    case claude, codex
+    case claude, codex, copilot
 
     var key: String { rawValue + "-usage" }
-    var name: String { self == .claude ? "Claude" : "Codex" }
+    var name: String {
+        switch self {
+        case .claude: return "Claude"
+        case .codex: return "Codex"
+        case .copilot: return "Copilot"
+        }
+    }
     var baselinePath: String { "\(toolPath)/baselines/\(key).json" }
 }
 
@@ -325,6 +332,50 @@ func codexLookup() -> CredentialLookup {
     return credential.isFresh ? .usable(credential) : .expired(credential.expiresAt)
 }
 
+/// The GitHub CLI's login for github.com, read like the app's
+/// `CopilotAuthReader` reads it: gh's Keychain item through
+/// `/usr/bin/security` (the account-less active slot first), then
+/// `~/.config/gh/hosts.yml`. Never runs `gh`, never refreshes, and skips a
+/// classic `ghp_` token, which the endpoint refuses. The account name is
+/// passed to `security` and forgotten.
+func copilotLookup() -> CredentialLookup {
+    var notes: [String] = []
+    let service = "gh:github.com"
+    let accounts = keychainAccounts(service: service).sorted { $0.isEmpty && !$1.isEmpty }
+    for account in accounts {
+        guard let result = runProcess("/usr/bin/security", ["find-generic-password", "-s", service, "-a", account, "-w"], timeout: 5) else {
+            notes.append("keychain: security could not launch")
+            continue
+        }
+        guard !result.timedOut, result.status == 0,
+              var value = String(data: result.output, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            notes.append(result.timedOut ? "keychain: timed out" : "keychain: security exited \(result.status)")
+            continue
+        }
+        if value.hasPrefix("go-keyring-base64:"),
+           let data = Data(base64Encoded: String(value.dropFirst("go-keyring-base64:".count))),
+           let decoded = String(data: data, encoding: .utf8) {
+            value = decoded
+        }
+        if !value.isEmpty, !value.hasPrefix("ghp_") {
+            return .usable(Credential(token: value, accountID: nil, expiresAt: nil, source: "gh keychain"))
+        }
+    }
+    if let text = try? String(contentsOfFile: realHome + "/.config/gh/hosts.yml", encoding: .utf8) {
+        var inGitHub = false
+        for line in text.split(separator: "\n") {
+            if !line.hasPrefix(" ") { inGitHub = line.hasPrefix("github.com:") }
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard inGitHub, trimmed.hasPrefix("oauth_token:") else { continue }
+            let token = trimmed.dropFirst("oauth_token:".count).trimmingCharacters(in: CharacterSet(charactersIn: " \"'"))
+            if !token.isEmpty, !token.hasPrefix("ghp_") {
+                return .usable(Credential(token: token, accountID: nil, expiresAt: nil, source: "hosts.yml"))
+            }
+        }
+    }
+    return .missing(notes.isEmpty ? "no-login" : notes.joined(separator: "; "))
+}
+
 // MARK: - Fetch
 
 /// The newest Claude Code installed, for the same User-Agent the app sends.
@@ -358,6 +409,14 @@ func request(for provider: ProviderID, credential: Credential) -> URLRequest {
             request.setValue(account, forHTTPHeaderField: "ChatGPT-Account-Id")
         }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("TokenEater-contract-check", forHTTPHeaderField: "User-Agent")
+        return request
+    case .copilot:
+        var request = URLRequest(url: URL(string: "https://api.github.com/copilot_internal/user")!)
+        request.timeoutInterval = 15
+        request.setValue("token \(credential.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
         request.setValue("TokenEater-contract-check", forHTTPHeaderField: "User-Agent")
         return request
     }
@@ -403,14 +462,18 @@ func lookup(_ provider: ProviderID) -> CredentialLookup {
         let exists = FileManager.default.fileExists(atPath: "\(replayDirectory)/\(provider.key).json")
         return exists ? .usable(Credential(token: "", accountID: nil, expiresAt: nil, source: "replay")) : .missing("no replay file")
     }
-    return provider == .claude ? claudeLookup() : codexLookup()
+    switch provider {
+    case .claude: return claudeLookup()
+    case .codex: return codexLookup()
+    case .copilot: return copilotLookup()
+    }
 }
 
 /// The status of a lookup that leads to no request, nil when a token is usable.
 func offlineStatus(_ provider: ProviderID, _ lookup: CredentialLookup) -> String? {
     switch lookup {
     case .missing(let reason):
-        return provider == .codex ? "no-login" : "no-login: \(reason)"
+        return provider == .claude ? "no-login: \(reason)" : "no-login"
     case .expired(let date):
         return "token-expired" + (date.map { " since \($0.ISO8601Format())" } ?? "")
     case .usable:

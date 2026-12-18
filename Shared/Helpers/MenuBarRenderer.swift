@@ -1213,6 +1213,9 @@ enum MenuBarRenderer {
             case .rosette:
                 path = NSBezierPath(cgPath: RosetteGlyph().path(in: rect).cgPath)
                 path.lineWidth = max(1.1, size * 1.9 / 24)
+            case .tandem:
+                path = NSBezierPath(cgPath: TandemGlyph().path(in: rect).cgPath)
+                path.lineWidth = max(1.0, size * 2.0 / 24)
             case .asterisk:
                 path = NSBezierPath(cgPath: AsteriskGlyph().path(in: rect).cgPath)
                 path.lineWidth = max(1.0, size * 2.1 / 24)

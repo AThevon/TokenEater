@@ -943,6 +943,7 @@
 /* Provider names (ProviderRegistry). Product names, the same in every language. */
 "provider.claude.name" = "Claude";
 "provider.codex.name" = "Codex";
+"provider.copilot.name" = "GitHub Copilot";
 
 "settings.providers.claude.connected" = "Connecté avec Claude Code";
 "settings.providers.lastOne" = "Au moins un fournisseur doit rester actif, sinon il n'y a plus rien à suivre.";
@@ -1582,3 +1583,21 @@
 "pacing.monthly.hot.2" = "Mois en feu";
 "pacing.monthly.hot.3" = "Tu carbures sur le mois";
 "customSource.card.readNow" = "Relire maintenant";
+
+/* GitHub Copilot (CopilotUsageSource, CopilotUsageModels) */
+"copilot.window.credits" = "Crédits IA";
+"copilot.window.premium" = "Requêtes premium";
+"copilot.window.chat" = "Chat";
+"copilot.window.completions" = "Complétions de code";
+"copilot.fact.subscriptionEnded" = "Abonnement terminé";
+"copilot.fact.credits" = "Crédits";
+"copilot.fact.requests" = "Requêtes";
+"copilot.fact.overage" = "Au-delà du quota";
+"copilot.problem.noCopilot" = "GitHub indique que ce compte n'a pas d'abonnement Copilot à lire.";
+"copilot.error.notLoggedIn" = "Aucune connexion GitHub Copilot trouvée. Lance gh auth login.";
+"copilot.error.classicToken" = "Seul un jeton d'accès personnel classique a été trouvé, et GitHub les refuse pour l'usage de Copilot. Lance gh auth login.";
+"copilot.test.success" = "Connecté, %1$@ à %2$d%%";
+"copilot.test.unlimited" = "Connecté. Ton abonnement n'a pas de limite mensuelle à suivre.";
+"copilot.test.refused" = "GitHub a refusé la connexion lue dans %1$@. Lance %2$@ pour te reconnecter.";
+"copilot.test.refused.editor" = "GitHub a refusé la connexion lue dans %@. Reconnecte-toi à Copilot depuis ton éditeur.";
+"copilot.place.ghKeychain" = "l'élément du trousseau de GitHub CLI";

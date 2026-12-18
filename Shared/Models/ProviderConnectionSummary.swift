@@ -101,3 +101,26 @@ struct ProviderConnectionSummary: Equatable {
         return raw.prefix(1).uppercased() + raw.dropFirst()
     }
 }
+
+/// When a provider added after Codex (GitHub Copilot) is offered. Claude,
+/// Codex and the user's own sources are always there; a later built-in
+/// provider shows up only where its tool does, found silently, so nobody
+/// gets a card for a tool they never installed.
+enum ProviderOffer {
+    /// Whether the provider is one of those offered on detection.
+    static func isOfferedOnDetection(_ provider: ProviderID) -> Bool {
+        provider != .claude && provider != .codex && ProviderRegistry.isBuiltIn(provider)
+    }
+
+    /// Settings > Providers, the permanent control: once the tool is
+    /// installed (its card then says how to sign in), or while tracked.
+    static func showsCard(provider: ProviderID, auth: ProviderAuthState, isTracked: Bool) -> Bool {
+        !isOfferedOnDetection(provider) || isTracked || auth.isInstalled
+    }
+
+    /// Onboarding, an offer: once a usable login is detected, or while
+    /// tracked. Nil `auth` is a check that has not answered yet.
+    static func offersSetup(provider: ProviderID, auth: ProviderAuthState?, isTracked: Bool) -> Bool {
+        !isOfferedOnDetection(provider) || isTracked || auth?.isTrackable == true
+    }
+}

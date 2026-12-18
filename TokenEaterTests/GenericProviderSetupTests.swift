@@ -46,12 +46,15 @@ struct GenericProviderSetupTests {
 
     // MARK: - Onboarding
 
-    @Test("the wizard lists the fake after Claude and Codex, in one row of three")
+    @Test("the wizard lists the fake after Claude and Codex, in one row of three; Copilot waits for its login")
     func listedInTheWizard() {
         clean()
         withFake {
-            #expect(ProviderRegistry.ids == [.claude, .codex, Self.fakeID])
-            #expect(OnboardingViewModel.setupRows(ProviderRegistry.ids) == [[.claude, .codex, Self.fakeID]])
+            #expect(ProviderRegistry.ids == [.claude, .codex, .copilot, Self.fakeID])
+            // GitHub Copilot, offered on detection, has no login here.
+            let vm = makeViewModel(fakeState: { .notInstalled })
+            #expect(vm.offeredProviders == [.claude, .codex, Self.fakeID])
+            #expect(OnboardingViewModel.setupRows(vm.offeredProviders) == [[.claude, .codex, Self.fakeID]])
         }
         // Today's two stay side by side, four go two by two.
         #expect(OnboardingViewModel.setupRows([.claude, .codex]) == [[.claude, .codex]])

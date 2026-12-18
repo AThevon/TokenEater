@@ -362,8 +362,8 @@ final class CustomSourcesStore: ObservableObject {
 
     // MARK: - Index
 
-    /// `providers-index.json`: Codex, then every added source, for the
-    /// "Provider Usage" widget's picker.
+    /// `providers-index.json`: Codex, the other built-in providers, then
+    /// every added source, for the "Provider Usage" widget's picker.
     func writeIndex() {
         var entries = [ProviderIndexEntry(
             id: ProviderID.codex.rawValue,
@@ -372,6 +372,15 @@ final class CustomSourcesStore: ObservableObject {
             cacheFile: ProviderRegistry.codex.storage.sharedFile,
             format: .codex
         )]
+        for descriptor in ProviderRegistry.builtIn where descriptor.id != .claude && descriptor.id != .codex {
+            entries.append(ProviderIndexEntry(
+                id: descriptor.id.rawValue,
+                name: descriptor.fallbackName,
+                glyph: descriptor.glyph.indexValue,
+                cacheFile: descriptor.storage.sharedFile,
+                format: .payload
+            ))
+        }
         for record in activeRecords {
             let descriptor = ProviderRegistry.descriptor(for: record.id) ?? .customSource(record)
             entries.append(ProviderIndexEntry(

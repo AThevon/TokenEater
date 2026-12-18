@@ -247,8 +247,25 @@ final class OnboardingViewModel: ObservableObject {
     /// wizard never outlives them, and must not keep them alive if it did.
     func useProviders(_ providers: ProvidersStore) {
         guard !readerWasInjected else { return }
+        let firstUse = providerAuthReader == nil
         providerAuthReader = { [weak providers] id in
             providers?.store(for: id)?.detectAuthState()
+        }
+        // A provider offered on detection has no card until its login is
+        // found, so nothing else would ask: look for each one now.
+        if firstUse {
+            for descriptor in ProviderRegistry.others where ProviderOffer.isOfferedOnDetection(descriptor.id) {
+                checkProvider(descriptor.id)
+            }
+        }
+    }
+
+    /// The providers that get a setup card: Claude, Codex and the user's
+    /// own sources always, a later built-in provider (GitHub Copilot) once
+    /// its login is detected or it is tracked.
+    var offeredProviders: [ProviderID] {
+        ProviderRegistry.ids.filter {
+            ProviderOffer.offersSetup(provider: $0, auth: providerStatuses[$0], isTracked: isTracked($0))
         }
     }
 
