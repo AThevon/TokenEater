@@ -99,7 +99,7 @@ struct ProvidersSectionView: View {
                                     lockedReason: lockedReason(for: descriptor.id)
                                 )
                             } else {
-                                OfferedProviderStoreCard(
+                                ProviderStoreCard(
                                     store: store,
                                     lockedReason: lockedReason(for: descriptor.id),
                                     showsSupport: showsCoverage
@@ -403,24 +403,3 @@ func providerCheckButton(
     }
 }
 
-/// A provider's card, shown while there is something to offer: always for
-/// Codex, and for a provider added after it (GitHub Copilot) once its tool
-/// is on this Mac or the user tracks it, so a tool nobody installed takes
-/// no room. Observes the store, whose login state decides it.
-private struct OfferedProviderStoreCard: View {
-    @ObservedObject var store: ProviderUsageStore
-    let lockedReason: String
-    let showsSupport: Bool
-
-    @EnvironmentObject private var settingsStore: SettingsStore
-
-    var body: some View {
-        if ProviderOffer.showsCard(
-            provider: store.descriptor.id,
-            auth: store.auth,
-            isTracked: settingsStore.isProviderEnabled(store.descriptor.id)
-        ) {
-            ProviderStoreCard(store: store, lockedReason: lockedReason, showsSupport: showsSupport)
-        }
-    }
-}

@@ -19,6 +19,10 @@ final class ProviderUsageStore: ObservableObject {
     /// while this is false.
     @Published private(set) var isEnabled: Bool = false
     @Published private(set) var auth: ProviderAuthState = .notInstalled
+    /// Whether the provider's own tool is on this Mac, enough to offer
+    /// tracking unasked (`UsageSource.suggestsTracking()`): the dashboard's
+    /// invitation and onboarding's card ask for it on top of a usable login.
+    @Published private(set) var suggestsTracking = false
     @Published var hasConfig = false
     @Published var isLoading = false
     @Published var errorState: AppErrorState = .none
@@ -283,7 +287,7 @@ final class ProviderUsageStore: ObservableObject {
     func detectAuthState() -> ProviderAuthState {
         authReadTicket += 1
         let state = source.authState()
-        if state != auth { auth = state }
+        publish(auth: state, suggests: source.suggestsTracking())
         return state
     }
 
@@ -293,8 +297,8 @@ final class ProviderUsageStore: ObservableObject {
         authReadTicket += 1
         let ticket = authReadTicket
         let source = self.source
-        let state = await Self.offMain { source.authState() }
-        if ticket == authReadTicket, state != auth { auth = state }
+        let (state, suggests) = await Self.offMain { (source.authState(), source.suggestsTracking()) }
+        if ticket == authReadTicket { publish(auth: state, suggests: suggests) }
         return state
     }
 
@@ -414,10 +418,15 @@ final class ProviderUsageStore: ObservableObject {
         let ticket = authReadTicket
         let source = self.source
         Task { [weak self] in
-            let state = await Self.offMain { source.authState() }
-            guard let self, ticket == self.authReadTicket, state != self.auth else { return }
-            self.auth = state
+            let (state, suggests) = await Self.offMain { (source.authState(), source.suggestsTracking()) }
+            guard let self, ticket == self.authReadTicket else { return }
+            self.publish(auth: state, suggests: suggests)
         }
+    }
+
+    private func publish(auth state: ProviderAuthState, suggests: Bool) {
+        if state != auth { auth = state }
+        if suggests != suggestsTracking { suggestsTracking = suggests }
     }
 
     /// Whether a login read that started at `generation` may still be

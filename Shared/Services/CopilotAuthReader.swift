@@ -26,10 +26,17 @@ final class CopilotAuthReader: CopilotAuthReaderProtocol, @unchecked Sendable {
 
     private let home: URL
     private let keychain: CopilotKeychainReaderProtocol
+    /// Where a system-wide `copilot` binary may sit.
+    private let binDirectories: [String]
 
-    init(home: URL? = nil, keychain: CopilotKeychainReaderProtocol = CopilotKeychainReader()) {
+    init(
+        home: URL? = nil,
+        keychain: CopilotKeychainReaderProtocol = CopilotKeychainReader(),
+        binDirectories: [String] = ["/opt/homebrew/bin", "/usr/local/bin"]
+    ) {
         self.home = home ?? URL(fileURLWithPath: ClaudeConfigDirResolver.realHome())
         self.keychain = keychain
+        self.binDirectories = binDirectories
     }
 
     // MARK: - Paths
@@ -126,6 +133,27 @@ final class CopilotAuthReader: CopilotAuthReaderProtocol, @unchecked Sendable {
             parts.append("\(url.lastPathComponent)|\(date)|\(size)")
         }
         return UsageCredential.identity(ofToken: parts.joined(separator: "\n"))
+    }
+
+    func hasCopilotSign() -> Bool {
+        let fm = FileManager.default
+        return Self.signPaths(home: home, binDirectories: binDirectories).contains { fm.fileExists(atPath: $0) }
+    }
+
+    /// Where a Copilot-specific tool leaves a trace: the Copilot CLI's
+    /// folder and its binary where installers put it, the `gh copilot`
+    /// extension, the editor plugins' login files.
+    static func signPaths(home: URL, binDirectories: [String]) -> [String] {
+        let h = home.path
+        return binDirectories.map { $0 + "/copilot" } + [
+            h + "/.copilot",
+            h + "/.config/github-copilot/apps.json",
+            h + "/.config/github-copilot/hosts.json",
+            h + "/.local/share/gh/extensions/gh-copilot",
+            h + "/.local/bin/copilot",
+            h + "/.npm-global/bin/copilot",
+            h + "/.volta/bin/copilot",
+        ]
     }
 
     /// The kind `untrackableLogin` carries for a classic personal access

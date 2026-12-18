@@ -61,6 +61,11 @@ final class OnboardingViewModel: ObservableObject {
     /// (`checkProvider(_:)`): silently, through its source's `authState()`.
     /// A provider missing here has not answered yet.
     @Published var providerStatuses: [ProviderID: ProviderAuthState] = [:]
+    /// Whether each such provider's own tool was found on this Mac
+    /// (`UsageSource.suggestsTracking()`), asked with its login. Missing
+    /// reads as found, so a provider whose source makes no difference is
+    /// offered on its login alone.
+    @Published var providerSigns: [ProviderID: Bool] = [:]
     @Published var claudeCodeStatus: ClaudeCodeStatus = .checking
     @Published var connectionStatus: ConnectionStatus = .idle
     @Published var notificationStatus: NotificationStatus = .unknown
@@ -190,7 +195,10 @@ final class OnboardingViewModel: ObservableObject {
     private var providerAuthReader: ((ProviderID) -> ProviderAuthState?)?
     /// The app's reader, bound by `useProviders(_:)`: each provider's store,
     /// asked off the main actor.
-    private var backgroundAuthReader: (@MainActor (ProviderID) async -> ProviderAuthState?)?
+    private var backgroundAuthReader: (@MainActor (ProviderID) async -> (ProviderAuthState, Bool)?)?
+    /// A test's answer to "is the provider's own tool here"; nil reads as
+    /// yes. The app's comes with each store's login (`backgroundAuthReader`).
+    private let providerSignReader: ((ProviderID) -> Bool)?
     private let readerWasInjected: Bool
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
@@ -214,8 +222,10 @@ final class OnboardingViewModel: ObservableObject {
         notificationService: NotificationServiceProtocol = NotificationService(),
         settingsStore: SettingsStore? = nil,
         codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
-        providerAuthReader: ((ProviderID) -> ProviderAuthState?)? = nil
+        providerAuthReader: ((ProviderID) -> ProviderAuthState?)? = nil,
+        providerSignReader: ((ProviderID) -> Bool)? = nil
     ) {
+        self.providerSignReader = providerSignReader
         let factory: () -> TokenProviderProtocol = tokenProviderFactory
             ?? tokenProvider.map { pinned in { pinned } }
             ?? { TokenProvider.forMainAccount() }
@@ -254,7 +264,9 @@ final class OnboardingViewModel: ObservableObject {
         // The app's stores read off the main actor: a source may ask the
         // Keychain, and the wizard must not freeze while it answers.
         backgroundAuthReader = { [weak providers] id in
-            await providers?.store(for: id)?.detectAuthStateInBackground()
+            guard let store = providers?.store(for: id) else { return nil }
+            let state = await store.detectAuthStateInBackground()
+            return (state, store.suggestsTracking)
         }
         // A provider offered on detection has no card until its login is
         // found, so nothing else would ask: look for each one now.
@@ -267,10 +279,15 @@ final class OnboardingViewModel: ObservableObject {
 
     /// The providers that get a setup card: Claude, Codex and the user's
     /// own sources always, a later built-in provider (GitHub Copilot) once
-    /// its login is detected or it is tracked.
+    /// its login and its own tool are found, or while it is tracked.
     var offeredProviders: [ProviderID] {
         ProviderRegistry.ids.filter {
-            ProviderOffer.offersSetup(provider: $0, auth: providerStatuses[$0], isTracked: isTracked($0))
+            ProviderOffer.offersSetup(
+                provider: $0,
+                auth: providerStatuses[$0],
+                suggests: providerSigns[$0] ?? true,
+                isTracked: isTracked($0)
+            )
         }
     }
 
@@ -285,17 +302,21 @@ final class OnboardingViewModel: ObservableObject {
             // the app can tell: say so rather than spin forever.
             if let providerAuthReader {
                 let state = providerAuthReader(provider) ?? .notInstalled
-                if providerStatuses[provider] != state { providerStatuses[provider] = state }
+                publish(provider, state: state, sign: providerSignReader?(provider) ?? true)
             } else if let backgroundAuthReader {
                 Task { @MainActor [weak self] in
-                    let state = await backgroundAuthReader(provider) ?? .notInstalled
-                    guard let self, self.providerStatuses[provider] != state else { return }
-                    self.providerStatuses[provider] = state
+                    let found = await backgroundAuthReader(provider)
+                    self?.publish(provider, state: found?.0 ?? .notInstalled, sign: found?.1 ?? true)
                 }
-            } else if providerStatuses[provider] != .notInstalled {
-                providerStatuses[provider] = .notInstalled
+            } else {
+                publish(provider, state: .notInstalled, sign: true)
             }
         }
+    }
+
+    private func publish(_ provider: ProviderID, state: ProviderAuthState, sign: Bool) {
+        if providerStatuses[provider] != state { providerStatuses[provider] = state }
+        if providerSigns[provider] != sign { providerSigns[provider] = sign }
     }
 
     /// Whether the user might see a Keychain dialog (first connection attempt)

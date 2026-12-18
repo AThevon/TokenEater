@@ -4,6 +4,7 @@ final class MockCopilotAuthReader: CopilotAuthReaderProtocol, @unchecked Sendabl
     var stubbedAuthState: ProviderAuthState = .signedIn(accountID: nil, planType: nil, expiresAt: nil)
     var credentials: CopilotCredentials? = CopilotCredentials(token: "gho_fixture", source: .ghKeychain)
     var stubbedFingerprint = "1"
+    var stubbedCopilotSign = true
     var watchedPaths: [URL] = [URL(fileURLWithPath: "/tmp/mock-gh/hosts.yml")]
     private(set) var readCount = 0
 
@@ -15,4 +16,6 @@ final class MockCopilotAuthReader: CopilotAuthReaderProtocol, @unchecked Sendabl
     }
 
     func fingerprint() -> String { stubbedFingerprint }
+
+    func hasCopilotSign() -> Bool { stubbedCopilotSign }
 }

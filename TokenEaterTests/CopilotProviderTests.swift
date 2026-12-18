@@ -233,7 +233,7 @@ struct CopilotAuthReaderTests {
     private final class Home {
         let url: URL
         let keychain = MockCopilotKeychainReader()
-        lazy var reader = CopilotAuthReader(home: url, keychain: keychain)
+        lazy var reader = CopilotAuthReader(home: url, keychain: keychain, binDirectories: [url.appendingPathComponent("bin").path])
 
         init() {
             url = FileManager.default.temporaryDirectory.appendingPathComponent("copilot-home-\(UUID().uuidString)")
@@ -639,17 +639,134 @@ struct CopilotDescriptorTests {
         #expect(ProviderGlyphShape(indexValue: "tandem") == .tandem)
     }
 
-    @Test("Offered on detection: Settings once installed, onboarding once signed in, both while tracked")
-    func offer() {
-        #expect(!ProviderOffer.showsCard(provider: .copilot, auth: .notInstalled, isTracked: false))
-        #expect(ProviderOffer.showsCard(provider: .copilot, auth: .noCredentials, isTracked: false))
-        #expect(ProviderOffer.showsCard(provider: .copilot, auth: .notInstalled, isTracked: true))
-        #expect(ProviderOffer.showsCard(provider: .codex, auth: .notInstalled, isTracked: false))
+    @Test("The offer rules: a login alone never invites; a sign of Copilot does; tracking is tracking")
+    func offerRules() {
+        let signedIn = ProviderAuthState.signedIn(accountID: nil, planType: nil, expiresAt: nil)
+        // gh only: a login, no sign of Copilot.
+        #expect(!ProviderOffer.invites(auth: signedIn, suggests: false, isTracked: false))
+        #expect(!ProviderOffer.offersSetup(provider: .copilot, auth: signedIn, suggests: false, isTracked: false))
+        // A Copilot tool on this Mac.
+        #expect(ProviderOffer.invites(auth: signedIn, suggests: true, isTracked: false))
+        #expect(ProviderOffer.offersSetup(provider: .copilot, auth: signedIn, suggests: true, isTracked: false))
+        #expect(!ProviderOffer.invites(auth: .noCredentials, suggests: true, isTracked: false))
+        #expect(!ProviderOffer.offersSetup(provider: .copilot, auth: nil, suggests: true, isTracked: false))
+        // Tracked: no invitation, the setup card stays.
+        #expect(!ProviderOffer.invites(auth: signedIn, suggests: true, isTracked: true))
+        #expect(ProviderOffer.offersSetup(provider: .copilot, auth: nil, suggests: false, isTracked: true))
+        // Claude and Codex are always offered; Codex is invited on its login alone.
+        #expect(ProviderOffer.offersSetup(provider: .claude, auth: nil, suggests: false, isTracked: false))
+        #expect(ProviderOffer.offersSetup(provider: .codex, auth: nil, suggests: false, isTracked: false))
+        #expect(MockUsageSource(descriptor: ProviderRegistry.codex).suggestsTracking())
+    }
+}
 
-        #expect(!ProviderOffer.offersSetup(provider: .copilot, auth: nil, isTracked: false))
-        #expect(!ProviderOffer.offersSetup(provider: .copilot, auth: .noCredentials, isTracked: false))
-        #expect(ProviderOffer.offersSetup(provider: .copilot, auth: .signedIn(accountID: nil, planType: nil, expiresAt: nil), isTracked: false))
-        #expect(ProviderOffer.offersSetup(provider: .copilot, auth: nil, isTracked: true))
-        #expect(ProviderOffer.offersSetup(provider: .claude, auth: nil, isTracked: false))
+// MARK: - Offered only with a sign of Copilot
+
+/// A gh login is something most developers have without any Copilot plan,
+/// so it alone never makes the app offer Copilot: the dashboard's invitation
+/// and onboarding's card wait for the Copilot CLI or an editor plugin.
+/// Settings always lists the card, so a gh-only Copilot user can still turn
+/// it on by hand.
+@Suite("Copilot is offered only with a sign of Copilot")
+@MainActor
+struct CopilotOfferTests {
+
+    private final class Home {
+        let url: URL
+        let keychain = MockCopilotKeychainReader()
+
+        init() {
+            url = FileManager.default.temporaryDirectory.appendingPathComponent("copilot-offer-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            // A gh login, as almost every developer has.
+            write(".config/gh/hosts.yml", "github.com:\n    user: octocat\n")
+            keychain.store(service: "gh:github.com", account: "", value: "gho_gh")
+        }
+
+        deinit { try? FileManager.default.removeItem(at: url) }
+
+        func write(_ path: String, _ text: String) {
+            let file = url.appendingPathComponent(path)
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data(text.utf8).write(to: file)
+        }
+
+        var reader: CopilotAuthReader {
+            CopilotAuthReader(home: url, keychain: keychain, binDirectories: [url.appendingPathComponent("bin").path])
+        }
+
+        @MainActor
+        func store() -> ProviderUsageStore {
+            ProviderUsageStore(
+                source: CopilotUsageSource(reader: reader, apiClient: MockCopilotAPIClient(), sharedFile: MockProviderSharedFileService()),
+                notificationService: MockNotificationService()
+            )
+        }
+    }
+
+    private func onboarding(_ store: ProviderUsageStore) -> OnboardingViewModel {
+        OnboardingViewModel(
+            tokenProvider: MockTokenProvider(),
+            repository: MockUsageRepository(),
+            notificationService: MockNotificationService(),
+            settingsStore: SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider()),
+            codexAuthStateProvider: { .notInstalled },
+            providerAuthReader: { id in id == .copilot ? store.auth : nil },
+            providerSignReader: { id in id == .copilot ? store.suggestsTracking : true }
+        )
+    }
+
+    @Test("gh only: signed in for the Settings card, but no invitation and no onboarding card")
+    func ghOnly() async {
+        let home = Home()
+        let store = home.store()
+        await store.detectAuthStateInBackground()
+
+        #expect(store.auth.isTrackable)
+        #expect(!store.suggestsTracking)
+        // The card Settings always lists says signed in, ready to switch on.
+        let summary = ProviderConnectionSummary(descriptor: ProviderRegistry.copilot, auth: store.auth)
+        #expect(summary.state == .signedIn)
+        #expect(!ProviderOffer.invites(auth: store.auth, suggests: store.suggestsTracking, isTracked: false))
+        let vm = onboarding(store)
+        #expect(!vm.offeredProviders.contains(.copilot))
+        #expect(vm.offeredProviders.prefix(2) == [.claude, .codex])
+        // Nothing was read out of the Keychain to decide.
+        #expect(home.keychain.reads.isEmpty)
+    }
+
+    @Test("The Copilot CLI's folder, its binary or an editor plugin's file is a sign", arguments: [
+        ".copilot/config.json", "bin/copilot", ".config/github-copilot/apps.json", ".config/github-copilot/hosts.json",
+        ".local/share/gh/extensions/gh-copilot/manifest.yml",
+    ])
+    func copilotSign(path: String) async {
+        let home = Home()
+        home.write(path, path.hasSuffix(".json") ? "{}" : "x")
+        let store = home.store()
+        await store.detectAuthStateInBackground()
+
+        #expect(store.auth.isTrackable)
+        #expect(store.suggestsTracking)
+        #expect(ProviderOffer.invites(auth: store.auth, suggests: store.suggestsTracking, isTracked: false))
+        let vm = onboarding(store)
+        #expect(vm.offeredProviders.contains(.copilot))
+        #expect(vm.setupState(for: .copilot) == .ready)
+        #expect(home.keychain.reads.isEmpty)
+    }
+
+    @Test("Tracking on: no invitation, the onboarding card stays, numbers flow as usual")
+    func trackingOn() async {
+        let home = Home()
+        let store = home.store()
+        store.setEnabled(true)
+        await store.refresh(force: true)
+        await store.detectAuthStateInBackground()
+
+        #expect(!store.suggestsTracking)
+        #expect(!ProviderOffer.invites(auth: store.auth, suggests: store.suggestsTracking, isTracked: true))
+        #expect(ProviderOffer.offersSetup(provider: .copilot, auth: store.auth, suggests: store.suggestsTracking, isTracked: true))
+        #expect(store.errorState == .none)
+        #expect(store.windowSnapshots.map(\.id) == ["premium"])
+        store.setEnabled(false)
     }
 }

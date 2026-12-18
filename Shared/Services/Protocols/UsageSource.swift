@@ -42,6 +42,12 @@ protocol UsageSource: AnyObject, Sendable {
     func credentialsChanged() -> Bool
     /// The files whose change means the login changed, for the file watcher.
     var watchedPaths: [URL] { get }
+    /// Whether the provider's own tool is on this Mac, judged from files
+    /// alone (no secret, no process): enough, with a usable login, for the
+    /// app to offer tracking unasked. A login another tool shares (gh's,
+    /// for GitHub Copilot) is not such a sign. True by default: for most
+    /// providers a usable login is the sign.
+    func suggestsTracking() -> Bool
 
     // MARK: Usage
 
@@ -92,6 +98,7 @@ protocol UsageSource: AnyObject, Sendable {
 }
 
 extension UsageSource {
+    func suggestsTracking() -> Bool { true }
     var transcriptFormat: TranscriptFormat? { nil }
     var readsLocally: Bool { false }
 }

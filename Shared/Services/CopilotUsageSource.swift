@@ -89,6 +89,10 @@ final class CopilotUsageSource: UsageSource, @unchecked Sendable {
 
     var watchedPaths: [URL] { reader.watchedPaths }
 
+    /// Only a Copilot-specific tool: a gh login alone is shared by every
+    /// GitHub user, most of whom have no Copilot plan to track.
+    func suggestsTracking() -> Bool { reader.hasCopilotSign() }
+
     func fetch(with credential: UsageCredential, proxy: ProxyConfig?) async throws -> UsageReading {
         guard let credentials = credential.material as? CopilotCredentials else { throw APIError.noToken }
         let usage = try await apiClient.fetchUsage(credentials: credentials, proxyConfig: proxy)

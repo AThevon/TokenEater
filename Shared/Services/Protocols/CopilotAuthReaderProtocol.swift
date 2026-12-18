@@ -13,6 +13,11 @@ protocol CopilotAuthReaderProtocol: Sendable {
     /// Changes when a login may have changed (a Keychain item rewritten, a
     /// file saved), computed from attributes and file dates alone.
     func fingerprint() -> String
+    /// Whether a Copilot-specific tool is on this Mac: the Copilot CLI
+    /// (`~/.copilot` or its binary), the `gh copilot` extension, or an
+    /// editor plugin's `apps.json` / `hosts.json`. File existence only. A
+    /// bare gh login is not a sign: most gh users have no Copilot plan.
+    func hasCopilotSign() -> Bool
     /// The files whose change means the login changed.
     var watchedPaths: [URL] { get }
 }

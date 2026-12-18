@@ -149,7 +149,7 @@ In **Edit Widgets > TokenEater**, choose **Codex Usage** (small or medium) along
 
 ## GitHub Copilot
 
-TokenEater can also track GitHub Copilot's monthly quotas: premium requests (or AI credits on plans billed in credits since June 2026), plus chat and code completions on the Free plan. It is off until you turn it on in **Settings > Providers**, which lists it once one of the tools below is on your Mac; the onboarding and the dashboard offer it once a Copilot login is found.
+TokenEater can also track GitHub Copilot's monthly quotas: premium requests (or AI credits on plans billed in credits since June 2026), plus chat and code completions on the Free plan. It is off until you turn it on in **Settings > Providers**, which always lists it. The onboarding and the dashboard only suggest it when a Copilot tool is on your Mac (the Copilot CLI or an editor plugin), not for a bare GitHub CLI login, since most GitHub users have no Copilot plan; if yours comes through `gh` alone, turn it on in Settings and the first refresh says plainly whether the account has a Copilot plan.
 
 The login is read, never created or refreshed, in this order: the GitHub CLI's Keychain item (`gh auth login`), read through `/usr/bin/security` like Claude Code's, then `~/.config/gh/hosts.yml` (`--insecure-storage`), then the editor plugins' `~/.config/github-copilot/apps.json` or `hosts.json`, then `~/.copilot/config.json` when the Copilot CLI stores its token in plain text. TokenEater never runs `gh` and never touches the Copilot CLI's own Keychain item or VS Code's storage. Classic `ghp_` personal access tokens are skipped, since GitHub refuses them for this.
 
