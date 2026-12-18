@@ -35,6 +35,11 @@ final class ProviderUsageStore: ObservableObject {
     @Published private(set) var lastReading: UsageReading?
     /// Snapshot of the most recent API failure, for the diagnostic report.
     @Published private(set) var lastAPIError: LastAPIError?
+    /// What the source itself said went wrong (`UsageSourceProblem`), in
+    /// words the screens show as they are: a custom source's missing or
+    /// malformed file, or the error its script wrote. Nil otherwise; the
+    /// error state then says what kind of failure it was.
+    @Published private(set) var sourceProblem: String?
 
     // MARK: - Public Properties
 
@@ -55,12 +60,25 @@ final class ProviderUsageStore: ObservableObject {
     /// once the numbers on screen are the old ones of a login that stopped
     /// answering, nil while they are live and through the first hour of calm.
     var lastNumbersDate: Date? {
-        UsageStore.lastNumbersDate(
+        if let date = UsageStore.lastNumbersDate(
             isAwaitingRefresh: isAwaitingRefresh,
             lastUpdate: lastUpdate,
             loginExpiredSince: TokenExpiryPolicy.staleSince(expiresAt: auth.expiresAt),
             now: Date()
-        )
+        ) {
+            return date
+        }
+        return lateSince(now: Date())
+    }
+
+    /// When the numbers on screen were measured, once that is longer ago
+    /// than the reading allows (`UsageReading.staleAfter`, which only a
+    /// source that does not measure itself sets). Nil while they are on
+    /// time.
+    func lateSince(now: Date = Date()) -> Date? {
+        guard let staleAfter = lastReading?.staleAfter, let lastUpdate,
+              now.timeIntervalSince(lastUpdate) > staleAfter else { return nil }
+        return lastUpdate
     }
 
     /// Same meaning as `UsageStore.hasNoNumbers`: the provider failed with
@@ -229,6 +247,7 @@ final class ProviderUsageStore: ObservableObject {
     }
 
     func switchToFastMode() {
+        guard !source.readsLocally else { return }
         currentSpeed = .fast
         fastModeStart = Date()
     }
@@ -268,7 +287,8 @@ final class ProviderUsageStore: ObservableObject {
         return ProviderWindowResolver.snapshot(
             for: window,
             margin: Double(pacingMargin),
-            schedule: pacingSchedule
+            schedule: pacingSchedule,
+            wordedPools: DashboardWindowWords.applies(to: descriptor.id)
         )
     }
 
@@ -276,7 +296,7 @@ final class ProviderUsageStore: ObservableObject {
         source.invalidateCache()
         guard let cached = source.cachedReading() else { return }
         updateUI(from: cached.reading)
-        lastUpdate = cached.fetchDate
+        lastUpdate = cached.reading.measuredAt ?? cached.fetchDate
     }
 
     /// The provider's half of the connection reset (#268). Same contract as
@@ -371,6 +391,17 @@ final class ProviderUsageStore: ObservableObject {
             default:
                 errorState = .networkError
             }
+        } catch let problem as UsageSourceProblem {
+            guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
+            sourceProblem = problem.message
+            lastAPIError = LastAPIError(
+                httpStatusCode: nil,
+                retryAfterHeader: nil,
+                endpoint: source.usageEndpoint,
+                timestamp: Date(),
+                underlyingError: problem.message
+            )
+            errorState = .networkError
         } catch {
             guard generation == refreshGeneration, isEnabled, !Task.isCancelled else { return }
             lastAPIError = LastAPIError(
@@ -388,7 +419,8 @@ final class ProviderUsageStore: ObservableObject {
         updateUI(from: reading)
         errorState = .none
         lastAPIError = nil
-        lastUpdate = Date()
+        sourceProblem = nil
+        lastUpdate = reading.measuredAt ?? Date()
         if currentSpeed == .slow {
             currentSpeed = .normal
         }
@@ -412,7 +444,9 @@ final class ProviderUsageStore: ObservableObject {
         windowSnapshots = ProviderWindowResolver.windows(
             in: payload,
             margin: Double(pacingMargin),
-            schedule: pacingSchedule
+            schedule: pacingSchedule,
+            keepOrder: descriptor.windowPolicy.keepsListedOrder,
+            wordedPools: DashboardWindowWords.applies(to: descriptor.id)
         )
     }
 
@@ -423,6 +457,7 @@ final class ProviderUsageStore: ObservableObject {
         lastReading = nil
         lastUpdate = nil
         lastAPIError = nil
+        sourceProblem = nil
         errorState = .none
         hasConfig = false
     }
@@ -454,7 +489,12 @@ final class ProviderUsageStore: ObservableObject {
         guard descriptor.supports(.perModel), let payload else { return windowSnapshots }
         let models = payload.windows
             .filter { $0.modelID != nil }
-            .map { ProviderWindowResolver.snapshot(for: $0, margin: Double(pacingMargin), schedule: pacingSchedule) }
+            .map {
+                ProviderWindowResolver.snapshot(
+                    for: $0, margin: Double(pacingMargin), schedule: pacingSchedule,
+                    wordedPools: DashboardWindowWords.applies(to: descriptor.id)
+                )
+            }
         return windowSnapshots + models
     }
 

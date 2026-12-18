@@ -108,4 +108,10 @@ final class MockNotificationService: NotificationServiceProtocol {
     func purge(account: AccountID, includingDelivered: Bool) {
         purges.append((account, includingDelivered))
     }
+
+    var providerPurges: [(provider: ProviderID, windowIDs: [String])] = []
+
+    func purge(provider: ProviderID, windowIDs: [String]) {
+        providerPurges.append((provider, windowIDs))
+    }
 }

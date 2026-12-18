@@ -502,8 +502,7 @@ struct MonitoringView: View {
         case .hero:
             ProviderHeroCard(store: store)
                 .contextMenu {
-                    heroWindowMenu(for: provider, options: heroCandidates(of: store)
-                        .sorted { $0.windowDuration < $1.windowDuration }
+                    heroWindowMenu(for: provider, options: ProviderHeroWindow.ordered(heroCandidates(of: store), provider: provider)
                         .map { (id: ProviderHeroWindow.optionID($0, provider: provider),
                                 label: $0.dashboardName(for: provider)) })
                 }
@@ -570,8 +569,7 @@ struct MonitoringView: View {
     @ViewBuilder
     private func providerPacing(of store: ProviderUsageStore, abreast: Bool) -> some View {
         let provider = store.descriptor.id
-        let windows = store.windowSnapshots
-            .sorted { $0.windowDuration < $1.windowDuration }
+        let windows = ProviderHeroWindow.ordered(store.windowSnapshots, provider: provider)
             .filter { $0.pacing != nil }
         if abreast {
             HStack(spacing: DS.Spacing.sm) {
@@ -630,12 +628,12 @@ struct MonitoringView: View {
     }
 
     /// A provider's small cards: every window but the hero's, shortest
-    /// first, then each model's windows for a provider that declares them
+    /// first (as listed, for a custom source), then each model's windows for a provider that declares them
     /// (Claude's Sonnet and Fable cards, for any provider).
     private func providerGridTiles(of store: ProviderUsageStore) -> [TileDescriptor] {
         let provider = store.descriptor.id
         let heroID = heroWindow(of: store)?.id
-        let accountWide = store.windowSnapshots.sorted { $0.windowDuration < $1.windowDuration }
+        let accountWide = ProviderHeroWindow.ordered(store.windowSnapshots, provider: provider)
         let models = store.dashboardModelWindows
         return (accountWide + models)
             .filter { $0.id != heroID }

@@ -26,9 +26,10 @@ struct ProvidersSectionView: View {
     /// providers' cards there would be a second subject on a screen that
     /// has one.
     var showsOtherProviders: Bool = true
-    /// Off until the custom source's guided screen exists (see the slot at
-    /// the end of the provider list).
-    static let offersCustomSource = false
+    /// The "Add your own source" slot at the end of the provider list, and
+    /// the guided screen behind it. Settings only: onboarding and the
+    /// what's-new step have a subject of their own.
+    static let offersCustomSource = true
     /// The Settings page: the title, subtitle and margins every other
     /// settings page has, so switching tabs no longer makes the page jump.
     var isSettingsPage: Bool = true
@@ -38,12 +39,16 @@ struct ProvidersSectionView: View {
     @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    @EnvironmentObject private var customSourcesStore: CustomSourcesStore
 
     @State private var isRedetecting = false
     @State private var claudeMessage: String?
     @State private var claudeSucceeded = false
     @State private var isResettingClaude = false
     @State private var showsAddAccount = false
+    @State private var showsCustomSource = false
+    /// The pending source the guided screen picks up again, nil for a new one.
+    @State private var resumedSource: ProviderID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
@@ -87,11 +92,19 @@ struct ProvidersSectionView: View {
                     // the card its own store and descriptor fill in.
                     ForEach(ProviderRegistry.others) { descriptor in
                         if let store = providersStore.store(for: descriptor.id) {
-                            ProviderStoreCard(
-                                store: store,
-                                lockedReason: lockedReason(for: descriptor.id),
-                                showsSupport: showsCoverage
-                            )
+                            if let record = customSourcesStore.record(for: descriptor.id) {
+                                CustomSourceCard(
+                                    store: store,
+                                    record: record,
+                                    lockedReason: lockedReason(for: descriptor.id)
+                                )
+                            } else {
+                                ProviderStoreCard(
+                                    store: store,
+                                    lockedReason: lockedReason(for: descriptor.id),
+                                    showsSupport: showsCoverage
+                                )
+                            }
                         }
                     }
 
@@ -101,8 +114,17 @@ struct ProvidersSectionView: View {
                     // screen behind it exists (the custom source step), so
                     // that step only has to switch it on and give it its
                     // sheet, at the end of the list where it belongs.
-                    if Self.offersCustomSource {
-                        AddCustomSourceRow {}
+                    if Self.offersCustomSource, isSettingsPage {
+                        ForEach(customSourcesStore.pendingRecords) { record in
+                            PendingCustomSourceRow(record: record) {
+                                resumedSource = record.id
+                                showsCustomSource = true
+                            }
+                        }
+                        AddCustomSourceRow {
+                            resumedSource = nil
+                            showsCustomSource = true
+                        }
                     }
                 }
 
@@ -139,6 +161,9 @@ struct ProvidersSectionView: View {
         .padding(isSettingsPage ? 24 : 0)
         .sheet(isPresented: $showsAddAccount) {
             AddClaudeAccountSheet(isPresented: $showsAddAccount)
+        }
+        .sheet(isPresented: $showsCustomSource) {
+            AddCustomSourceSheet(isPresented: $showsCustomSource, resuming: resumedSource)
         }
     }
 
@@ -349,13 +374,17 @@ func providerResetButton(isRunning: Bool, action: @escaping () -> Void) -> some 
 }
 
 @ViewBuilder
-func providerCheckButton(isRunning: Bool, action: @escaping () -> Void) -> some View {
+func providerCheckButton(
+    isRunning: Bool,
+    title: LocalizedStringKey = "settings.providers.check",
+    action: @escaping () -> Void
+) -> some View {
     HStack(spacing: 6) {
         if isRunning {
             ProgressView().controlSize(.small).tint(DS.Palette.textSecondary)
         }
         Button(action: action) {
-            Text("settings.providers.check")
+            Text(title)
                 .font(.system(size: 12, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

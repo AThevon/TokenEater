@@ -28,7 +28,11 @@ final class StatusBarController: NSObject {
     private let sessionStore: SessionStore
     private let vendorStatusStore: VendorStatusStore
     private let accountsStore: AccountsStore
+    private let customSourcesStore: CustomSourcesStore
     private let tokenFileMonitor: TokenFileMonitorProtocol
+    /// The provider stores already given their settings, so a store
+    /// registered later (a custom source added) is configured once.
+    private var configuredProviderStores = Set<ProviderID>()
 
     init(
         usageStore: UsageStore,
@@ -39,8 +43,10 @@ final class StatusBarController: NSObject {
         sessionStore: SessionStore,
         vendorStatusStore: VendorStatusStore,
         accountsStore: AccountsStore,
+        customSourcesStore: CustomSourcesStore,
         tokenFileMonitor: TokenFileMonitorProtocol = TokenFileMonitor()
     ) {
+        self.customSourcesStore = customSourcesStore
         self.providersStore = providersStore
         self.usageStore = usageStore
         self.themeStore = themeStore
@@ -142,6 +148,7 @@ final class StatusBarController: NSObject {
             .environmentObject(updateStore)
             .environmentObject(vendorStatusStore)
             .environmentObject(accountsStore)
+            .environmentObject(customSourcesStore)
         popover.contentViewController = NSHostingController(rootView: popoverView)
     }
 
@@ -423,15 +430,56 @@ final class StatusBarController: NSObject {
         }
     }
 
-    private func bootstrapRefresh() {
-        forEachProviderStore { store in
-            store.proxyConfig = settingsStore.proxyConfig
-            store.pacingMargin = settingsStore.pacingMargin
-            store.pacingSchedule = settingsStore.pacingSchedule
-            store.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
-            store.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
+    /// Gives a provider's store the settings it consumes, once: at launch
+    /// for every store there, later for a store registered at run time.
+    private func configureProviderStore(_ store: ProviderUsageStore) {
+        guard configuredProviderStores.insert(store.descriptor.id).inserted else { return }
+        store.proxyConfig = settingsStore.proxyConfig
+        store.pacingMargin = settingsStore.pacingMargin
+        store.pacingSchedule = settingsStore.pacingSchedule
+        store.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
+        store.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
+    }
+
+    /// Every provider but Claude and Codex follows its switch
+    /// (`SettingsStore.isProviderEnabled`); Codex keeps its own sink on
+    /// `codexEnabled`.
+    private func applyOtherProvidersEnabled() {
+        guard settingsStore.hasCompletedOnboarding else { return }
+        for store in providersStore.orderedStores where store.descriptor.id != .codex {
+            configureProviderStore(store)
+            store.setEnabled(settingsStore.isProviderEnabled(store.descriptor.id), thresholds: themeStore.thresholds)
         }
+    }
+
+    private func observeRuntimeProviders() {
+        // A store registered later (a custom source just added), or one gone.
+        providersStore.$stores
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] stores in
+                guard let self else { return }
+                self.configuredProviderStores.formIntersection(stores.keys)
+                self.applyOtherProvidersEnabled()
+            }
+            .store(in: &cancellables)
+        settingsStore.$otherProvidersEnabled
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.applyOtherProvidersEnabled() }
+            .store(in: &cancellables)
+        customSourcesStore.sourceRemoved
+            .sink { [weak self] id in self?.settingsStore.purgeProvider(id) }
+            .store(in: &cancellables)
+    }
+
+    private func bootstrapRefresh() {
+        forEachProviderStore(configureProviderStore)
         codexStore.setEnabled(settingsStore.codexEnabled, thresholds: themeStore.thresholds)
+        applyOtherProvidersEnabled()
+        observeRuntimeProviders()
+        customSourcesStore.start()
         usageStore.proxyConfig = settingsStore.proxyConfig
         usageStore.pacingMargin = settingsStore.pacingMargin
         usageStore.pacingSchedule = settingsStore.pacingSchedule
@@ -979,6 +1027,7 @@ final class StatusBarController: NSObject {
             .environmentObject(sessionStore)
             .environmentObject(vendorStatusStore)
             .environmentObject(accountsStore)
+            .environmentObject(customSourcesStore)
 
         let isOnboarding = !settingsStore.hasCompletedOnboarding
         let onboardingSize = NSSize(

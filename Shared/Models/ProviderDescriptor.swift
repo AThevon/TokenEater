@@ -121,11 +121,55 @@ struct ProviderSeeds: Sendable, Equatable {
 /// The provider's mark (see `ProviderGlyph`). One construction on a shared
 /// grid, told apart by the order of symmetry, so a new provider is a new case
 /// here and a new `Shape`, never an official logo.
-enum ProviderGlyphShape: Sendable {
+///
+/// A custom source carries the mark its user picked instead: an SF Symbol,
+/// a small picture copied into the shared folder, or the first letter of its
+/// name. Those are the user's own, so they are not drawn on the grid.
+enum ProviderGlyphShape: Sendable, Equatable, Hashable {
     /// Claude: an eight-fold asterisk.
     case asterisk
     /// Codex: a six-fold rosette.
     case rosette
+    /// An SF Symbol, by name.
+    case symbol(String)
+    /// A PNG in the shared folder, by file name (`CustomSourceIcon.image`).
+    case image(file: String)
+    /// A letter (or two) in a ring.
+    case initial(String)
+
+    /// The glyph as one string, for `providers-index.json`.
+    var indexValue: String {
+        switch self {
+        case .asterisk: return "asterisk"
+        case .rosette: return "rosette"
+        case .symbol(let name): return "sf:" + name
+        case .image(let file): return "png:" + file
+        case .initial(let letter): return "initial:" + letter
+        }
+    }
+
+    init?(indexValue: String) {
+        switch indexValue {
+        case "asterisk": self = .asterisk
+        case "rosette": self = .rosette
+        default:
+            if indexValue.hasPrefix("sf:"), indexValue.count > 3 {
+                self = .symbol(String(indexValue.dropFirst(3)))
+            } else if indexValue.hasPrefix("png:"), let file = CustomSourceIcon.safeFileName(String(indexValue.dropFirst(4))) {
+                self = .image(file: file)
+            } else if indexValue.hasPrefix("initial:") {
+                self = .initial(String(indexValue.dropFirst(8).prefix(2)))
+            } else {
+                return nil
+            }
+        }
+    }
+
+    /// The picture's URL in the shared folder, for `.image`.
+    var imageURL: URL? {
+        guard case .image(let file) = self else { return nil }
+        return ProviderSharedFileService.sharedDirectory().appendingPathComponent(file)
+    }
 }
 
 /// How a provider's usage windows are told apart. A placeholder for the
@@ -138,6 +182,13 @@ enum ProviderWindowPolicy: Sendable {
     /// A list of windows classified by their declared duration, never by
     /// their position in the payload (`CodexWindowKind.classify`).
     case classifiedByDuration
+    /// Classified by declared duration like Codex's, but shown in the order
+    /// the provider listed them: a custom source's file says which limit
+    /// matters most by putting it first.
+    case classifiedAsListed
+
+    /// Whether the screens keep the provider's own order of windows.
+    var keepsListedOrder: Bool { self == .classifiedAsListed }
 }
 
 /// What a user runs to give the app a login to read. TokenEater never logs
@@ -342,6 +393,24 @@ final class ProviderRegistry: @unchecked Sendable {
             return false
         }
         added.append(descriptor)
+        lock.unlock()
+        subject.send()
+        return true
+    }
+
+    /// Swaps the descriptor of a provider registered at run time for one with
+    /// the same id: a custom source renamed, or given another mark. Its place
+    /// in the list, its store and its layouts stay. Refused (false) for a
+    /// built-in provider and an id that is not registered.
+    @MainActor
+    @discardableResult
+    func replace(_ descriptor: ProviderDescriptor) -> Bool {
+        lock.lock()
+        guard let index = added.firstIndex(where: { $0.id == descriptor.id }) else {
+            lock.unlock()
+            return false
+        }
+        added[index] = descriptor
         lock.unlock()
         subject.send()
         return true

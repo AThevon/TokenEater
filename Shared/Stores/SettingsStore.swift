@@ -464,6 +464,74 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Forgets everything stored for a provider that is gone (a custom
+    /// source removed): its own mode's layouts, every segment and element
+    /// that read it (saved layouts and templates included), its place in the
+    /// section order and its glance card choice. Its switch and every other
+    /// key carrying its id are the caller's to delete
+    /// (`CustomSourcesStore.remove`). Claude and the built-in providers stay.
+    func purgeProvider(_ id: ProviderID) {
+        guard !ProviderRegistry.isBuiltIn(id) else { return }
+        let defaults = UserDefaults.standard
+        let ownSuffix = ProviderMode.provider(id).storageSuffix
+        for base in ["popoverComposition", "menuBarComposition", "dashboardComposition"] {
+            defaults.removeObject(forKey: base + ownSuffix)
+        }
+
+        for key in defaults.dictionaryRepresentation().keys {
+            if key == "popoverComposition" || key.hasPrefix("popoverComposition.") {
+                guard let data = defaults.data(forKey: key),
+                      var decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
+                      decoded.elements.contains(where: { $0.provider == id }) else { continue }
+                decoded.elements.removeAll { $0.provider == id }
+                if let encoded = try? JSONEncoder().encode(decoded) { defaults.set(encoded, forKey: key) }
+            } else if key == "menuBarComposition" || key.hasPrefix("menuBarComposition.") {
+                guard let data = defaults.data(forKey: key),
+                      var decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
+                      decoded.segments.contains(where: { $0.provider == id }) else { continue }
+                decoded.segments.removeAll { $0.provider == id }
+                if let encoded = try? JSONEncoder().encode(decoded) { defaults.set(encoded, forKey: key) }
+            }
+        }
+
+        if popoverComposition.elements.contains(where: { $0.provider == id }) {
+            var next = popoverComposition
+            next.elements.removeAll { $0.provider == id }
+            popoverComposition = Self.reconcile(next)
+        }
+        if menuBarComposition.segments.contains(where: { $0.provider == id }) {
+            var next = menuBarComposition
+            next.segments.removeAll { $0.provider == id }
+            menuBarComposition = next
+        }
+        if popoverUserTemplates.contains(where: { $0.composition.elements.contains { $0.provider == id } }) {
+            popoverUserTemplates = popoverUserTemplates.map { template in
+                var template = template
+                template.composition.elements.removeAll { $0.provider == id }
+                return template
+            }
+        }
+        if menuBarUserTemplates.contains(where: { $0.composition.segments.contains { $0.provider == id } }) {
+            menuBarUserTemplates = menuBarUserTemplates.map { template in
+                var template = template
+                template.composition.segments.removeAll { $0.provider == id }
+                return template
+            }
+        }
+
+        if sectionOrder.contains(id.rawValue) {
+            sectionOrder.removeAll { $0 == id.rawValue }
+        }
+
+        let heroKey = heroWindowKey(id)
+        if heroWindows[heroKey] != nil {
+            var next = heroWindows
+            next.removeValue(forKey: heroKey)
+            heroWindows = next
+        }
+        providersDidChange()
+    }
+
     /// The dashboard's block order and visibility, per provider mode.
     ///
     /// Same key scheme as the popover and the menu bar, so All keeps the bare

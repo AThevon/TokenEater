@@ -78,6 +78,19 @@ enum WindowCadence: String, Codable, CaseIterable, Sendable {
     /// Which pacing quip family the window draws from.
     var messagePool: PacingMessagePool { self == .session ? .session : .weekly }
 
+    /// The same, with a family of its own for a day and a month ("Steady
+    /// month" rather than a week's words). Codex keeps the week's for its
+    /// daily and monthly windows, as `DashboardWindowWords` keeps its "30d".
+    func messagePool(worded: Bool) -> PacingMessagePool {
+        guard worded else { return messagePool }
+        switch self {
+        case .session: return .session
+        case .daily: return .daily
+        case .monthly: return .monthly
+        case .weekly, .other: return .weekly
+        }
+    }
+
     /// Sort rank: session, then weekly, then everything else by duration. Daily
     /// and monthly share the last rank on purpose: that is where Codex puts a
     /// 24 h or 30-day window today, and the resolver must order Codex's windows

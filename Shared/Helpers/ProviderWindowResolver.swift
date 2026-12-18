@@ -14,13 +14,23 @@ enum ProviderWindowResolver {
     /// The account-wide windows of a payload, sorted. Model and additional
     /// pools are left out, as `CodexWindowResolver` leaves out Codex's
     /// `additional_rate_limits`: they are not the provider's own gauges.
+    ///
+    /// - Parameters:
+    ///   - keepOrder: the payload's order instead, for a provider whose order
+    ///     means something (`ProviderWindowPolicy.classifiedAsListed`).
+    ///   - wordedPools: daily and monthly windows draw their pacing message
+    ///     from their own families (`WindowCadence.messagePool(worded:)`);
+    ///     every provider but Codex (`DashboardWindowWords.applies`).
     static func windows(
         in payload: ProviderPayload,
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
-        now: Date = Date()
+        now: Date = Date(),
+        keepOrder: Bool = false,
+        wordedPools: Bool = false
     ) -> [ProviderWindowSnapshot] {
-        windows(payload.accountWideWindows, margin: margin, schedule: schedule, now: now)
+        windows(payload.accountWideWindows, margin: margin, schedule: schedule, now: now,
+                keepOrder: keepOrder, wordedPools: wordedPools)
     }
 
     /// Any list of windows (one model's pool, say), sorted the same way.
@@ -28,10 +38,15 @@ enum ProviderWindowResolver {
         _ windows: [ProviderWindow],
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
-        now: Date = Date()
+        now: Date = Date(),
+        keepOrder: Bool = false,
+        wordedPools: Bool = false
     ) -> [ProviderWindowSnapshot] {
-        windows
-            .map { snapshot(for: $0, margin: margin, schedule: schedule, now: now) }
+        let snapshots = windows.map {
+            snapshot(for: $0, margin: margin, schedule: schedule, now: now, wordedPools: wordedPools)
+        }
+        guard !keepOrder else { return snapshots }
+        return snapshots
             .sorted { lhs, rhs in
                 if lhs.cadence.displayOrder != rhs.cadence.displayOrder {
                     return lhs.cadence.displayOrder < rhs.cadence.displayOrder
@@ -44,7 +59,8 @@ enum ProviderWindowResolver {
         for window: ProviderWindow,
         margin: Double = 10,
         schedule: PacingSchedule = .rolling,
-        now: Date = Date()
+        now: Date = Date(),
+        wordedPools: Bool = false
     ) -> ProviderWindowSnapshot {
         let cadence = window.cadence
         let resetDate = window.resetsAt
@@ -61,7 +77,7 @@ enum ProviderWindowResolver {
                 resetsAt: reset,
                 windowDuration: window.duration,
                 isIntraday: cadence.isIntraday,
-                messagePool: cadence.messagePool,
+                messagePool: cadence.messagePool(worded: wordedPools),
                 margin: margin,
                 now: now,
                 activeDays: schedule.effectiveActiveDays,

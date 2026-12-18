@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// The provider marks.
 ///
@@ -31,25 +32,90 @@ struct ProviderGlyph: View {
             // The shape is declared by the provider's descriptor. An id no
             // descriptor knows draws a plain ring on the same grid: a mark
             // that belongs to nobody rather than another provider's.
-            switch ProviderRegistry.descriptor(for: provider)?.glyph {
+            ProviderGlyphMark(glyph: ProviderRegistry.descriptor(for: provider)?.glyph, size: size)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A glyph drawn from its shape alone, for the places that have no
+/// registered provider to look up: the widget, which reads the mark from
+/// `providers-index.json`, and the guided screen's preview of a source not
+/// added yet.
+struct ProviderGlyphMark: View {
+    let glyph: ProviderGlyphShape?
+    var size: CGFloat = 16
+
+    var body: some View {
+        Group {
+            switch glyph {
             case .asterisk:
                 AsteriskGlyph()
                     .stroke(style: StrokeStyle(lineWidth: lineWidth(2.1, floor: 1.0), lineCap: .round))
             case .rosette:
                 RosetteGlyph()
                     .stroke(lineWidth: lineWidth(1.9, floor: 1.2))
+            case .symbol(let name):
+                Image(systemName: name)
+                    .resizable()
+                    .scaledToFit()
+                    .fontWeight(.semibold)
+                    .padding(size * 1.6 / 24)
+            case .image:
+                if let image = ProviderGlyphImages.image(for: glyph) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .renderingMode(.template)
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .padding(size * 1.6 / 24)
+                } else {
+                    ring
+                }
+            case .initial(let letter):
+                ZStack {
+                    ring
+                    Text(letter)
+                        .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                }
             case nil:
-                Circle()
-                    .inset(by: size * 2.4 / 24)
-                    .stroke(lineWidth: lineWidth(2.0, floor: 1.0))
+                ring
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
+    private var ring: some View {
+        Circle()
+            .inset(by: size * 2.4 / 24)
+            .stroke(lineWidth: lineWidth(2.0, floor: 1.0))
+    }
+
     private func lineWidth(_ units: CGFloat, floor: CGFloat) -> CGFloat {
         max(floor, size * units / 24)
+    }
+}
+
+/// The pictures of custom sources' marks, loaded once per file. A picture
+/// is re-encoded under a new name whenever it changes, so a file name never
+/// needs reloading.
+enum ProviderGlyphImages {
+    private static let lock = NSLock()
+    private static var cache: [String: NSImage] = [:]
+
+    static func image(for glyph: ProviderGlyphShape?) -> NSImage? {
+        guard case .image(let file) = glyph, let url = glyph?.imageURL else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = cache[file] { return cached }
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        image.isTemplate = true
+        cache[file] = image
+        return image
     }
 }
 

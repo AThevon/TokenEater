@@ -102,8 +102,8 @@ private struct ProviderStoreNotice: View {
         switch store.errorState {
         case .tokenUnavailable: return ProviderNoticeText.loginProblem(of: store)
         case .rateLimited:      return ProviderNoticeText.rateLimited(store.descriptor)
-        case .networkError:     return String(localized: "error.network.generic")
-        case .none:             return nil
+        case .networkError:     return store.sourceProblem ?? String(localized: "error.network.generic")
+        case .none:             return ProviderNoticeText.lateNumbers(of: store)
         }
     }
 
@@ -139,6 +139,15 @@ enum ProviderNoticeText {
         case .signedIn:
             return withCommand(descriptor, "provider.notice.expired", "provider.notice.expired.noCommand")
         }
+    }
+
+    /// A source whose numbers have not moved in a day (a custom source whose
+    /// script stopped): said once, gently. Before that the greyed, dated
+    /// numbers say it on their own.
+    @MainActor
+    static func lateNumbers(of store: ProviderUsageStore, now: Date = Date()) -> String? {
+        guard let since = store.lateSince(now: now), now.timeIntervalSince(since) >= 86_400 else { return nil }
+        return String(format: String(localized: "customSource.notice.late"), store.descriptor.displayName)
     }
 
     static func rateLimited(_ descriptor: ProviderDescriptor) -> String {

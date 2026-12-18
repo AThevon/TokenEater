@@ -379,7 +379,11 @@ struct PopoverProviderErrorBanner: View {
             if isCalm { return String(format: String(localized: "popover.provider.waiting"), name) }
             return loginMessage
         case .rateLimited: return String(format: String(localized: "popover.provider.rateLimited"), name)
-        case .networkError: return String(format: String(localized: "popover.provider.network"), name)
+        case .networkError:
+            if let problem = store.sourceProblem {
+                return String(format: String(localized: "popover.provider.problem"), name, problem)
+            }
+            return String(format: String(localized: "popover.provider.network"), name)
         case .none: return ""
         }
     }

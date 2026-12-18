@@ -45,11 +45,38 @@ struct UsageReading {
     /// through the provider's typed accessors on `ProviderUsageStore`, which
     /// go away once the screens read `payload` alone.
     let raw: Any?
+    /// When the provider measured these numbers, when that is not the moment
+    /// the app read them: a custom source's `updatedAt`. The store dates its
+    /// numbers with it.
+    let measuredAt: Date?
+    /// Past this age the numbers read as late, greyed and dated like the
+    /// last numbers of a login that stopped answering. Nil for a provider
+    /// the app asks itself, whose numbers are as fresh as the last call.
+    let staleAfter: TimeInterval?
 
-    init(payload: ProviderPayload, plan: String? = nil, raw: Any? = nil) {
+    init(
+        payload: ProviderPayload,
+        plan: String? = nil,
+        raw: Any? = nil,
+        measuredAt: Date? = nil,
+        staleAfter: TimeInterval? = nil
+    ) {
         self.payload = payload
         self.plan = plan
         self.raw = raw
+        self.measuredAt = measuredAt
+        self.staleAfter = staleAfter
+    }
+}
+
+/// A source that could not read, in words the user can act on, already
+/// localized: the screens show `message` as it is. A custom source throws
+/// it for a missing or malformed file and for the error its script wrote.
+struct UsageSourceProblem: Error, Equatable, Sendable {
+    let message: String
+
+    init(_ message: String) {
+        self.message = message
     }
 }
 
