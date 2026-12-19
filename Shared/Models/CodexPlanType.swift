@@ -41,8 +41,10 @@ enum CodexPlanType: Equatable {
         case "promax": self = .proMax
         case "team", "free_workspace": self = .team
         case "business", "self_serve_business_prolite", "self_serve_business_usage_based": self = .business
-        // `hc` is an alias upstream maps to Enterprise (protocol/src/auth.rs).
-        case "enterprise", "hc", "ent26", "enterprise_cbp_automation", "enterprise_cbp_usage_based": self = .enterprise
+        // Upstream labels `hc`, `hc_consumption`, `law` and `finserv` as
+        // Enterprise (protocol/src/auth.rs).
+        case "enterprise", "hc", "hc_consumption", "law", "finserv", "ent26",
+             "enterprise_cbp_automation", "enterprise_cbp_usage_based": self = .enterprise
         case "edu", "education", "edu_plus", "edu_pro", "k12": self = .edu
         default: self = .other(raw)
         }
@@ -67,17 +69,4 @@ enum CodexPlanType: Equatable {
         }
     }
 
-    var badgeColor: Color {
-        switch self {
-        case .pro, .proLite, .proMax: return .purple
-        case .plus: return .blue
-        case .go: return .mint
-        case .team: return .teal
-        case .business, .enterprise: return .orange
-        case .edu: return .green
-        case .free: return .gray
-        case .other: return .gray
-        case .unknown: return .clear
-        }
-    }
 }

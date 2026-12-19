@@ -84,13 +84,28 @@ struct OnboardingViewModelTests {
         vm.claudeCodeStatus = .detected
         vm.connectionStatus = .idle
         vm.watcherEnabled = true
-        // Detected but not authorized is half of one card, not one of two:
-        // only the watcher toggle is ready.
-        #expect(vm.readyCount == 1)
+        // Detected but not authorized is half of one card, not one of two.
+        #expect(vm.readyCount == 0)
         vm.connectionStatus = .success(UsageResponse())
-        #expect(vm.readyCount == 2)
-        // One tracked provider plus the two feature cards.
-        #expect(vm.totalSteps == 3)
+        #expect(vm.readyCount == 1)
+        #expect(vm.totalSteps == 1)
+    }
+
+    @Test("The counter counts only what the setup needs")
+    func optionalCardsAreNotCounted() {
+        let vm = makeViewModel()
+        vm.claudeEnabled = true
+        vm.codexEnabled = false
+        vm.claudeCodeStatus = .detected
+        vm.connectionStatus = .success(UsageResponse())
+        vm.watcherEnabled = false
+        vm.notificationStatus = .denied
+        // The optional cards left off do not hold the bar short of full.
+        #expect(vm.readyCount == vm.totalSteps)
+        vm.watcherEnabled = true
+        vm.notificationStatus = .authorized
+        #expect(vm.readyCount == 1)
+        #expect(vm.totalSteps == 1)
     }
 
     @Test("A provider switched off is not an unfinished step")
@@ -98,11 +113,30 @@ struct OnboardingViewModelTests {
         let vm = makeViewModel(codexAuthStateProvider: { .chatgpt(accountId: "a", planType: "plus", expiresAt: Date().addingTimeInterval(86_400)) })
         vm.claudeEnabled = true
         vm.codexEnabled = true
-        #expect(vm.totalSteps == 4)
+        #expect(vm.totalSteps == 2)
         vm.codexEnabled = false
         // The bar used to count a provider the user had turned off, so it
         // could never fill for anyone who uses only one of the two.
-        #expect(vm.totalSteps == 3)
+        #expect(vm.totalSteps == 1)
+    }
+
+    @Test("Finish stands out only once every tracked provider is ready")
+    func finishProminence() {
+        let vm = makeViewModel(codexAuthStateProvider: { .chatgpt(accountId: "a", planType: "plus", expiresAt: Date().addingTimeInterval(86_400)) })
+        vm.claudeEnabled = true
+        vm.codexEnabled = true
+        vm.claudeCodeStatus = .detected
+        vm.connectionStatus = .idle
+        // Codex is ready, Claude still waits for Authorize: Finish works but
+        // stays discreet, so Authorize is the button that stands out.
+        #expect(vm.canFinish)
+        #expect(vm.finishIsProminent == false)
+        vm.connectionStatus = .success(UsageResponse())
+        #expect(vm.finishIsProminent)
+        // Turning the waiting provider off makes the rest complete.
+        vm.connectionStatus = .idle
+        vm.claudeEnabled = false
+        #expect(vm.finishIsProminent)
     }
 
     @Test("Both providers speak the same five setup states")

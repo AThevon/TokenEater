@@ -46,7 +46,7 @@ struct CoverageMatrixView: View {
             }
             Spacer(minLength: DS.Spacing.sm)
 
-            ForEach(MetricProvider.allCases) { provider in
+            ForEach(ProviderRegistry.ids) { provider in
                 VStack(spacing: 4) {
                     ProviderGlyph(provider: provider, size: 15)
                         .foregroundStyle(DS.Palette.textPrimary)
@@ -72,7 +72,7 @@ struct CoverageMatrixView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            ForEach(MetricProvider.allCases) { provider in
+            ForEach(ProviderRegistry.ids) { provider in
                 mark(capability.support(for: provider))
                     .frame(width: columnWidth)
             }

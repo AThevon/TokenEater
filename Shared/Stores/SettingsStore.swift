@@ -19,6 +19,9 @@ final class SettingsStore: ObservableObject {
     var launchInBackground: Bool {
         get { display.launchInBackground } set { display.launchInBackground = newValue }
     }
+    var showMenuBarAccountRings: Bool {
+        get { display.showMenuBarAccountRings } set { display.showMenuBarAccountRings = newValue }
+    }
     var pinnedMetrics: Set<MetricID> {
         get { display.pinnedMetrics } set { display.pinnedMetrics = newValue }
     }
@@ -87,17 +90,72 @@ final class SettingsStore: ObservableObject {
     /// simple, and `activeProviders` reports the truth either way.
     @Published var claudeEnabled: Bool = true {
         didSet {
-            UserDefaults.standard.set(claudeEnabled, forKey: "claudeEnabled")
+            UserDefaults.standard.set(claudeEnabled, forKey: ProviderRegistry.claude.storage.enabled)
             reconcileProviderMode()
         }
     }
 
     /// Providers the user is actually tracking, in display order.
     var activeProviders: [MetricProvider] {
-        var providers: [MetricProvider] = []
-        if claudeEnabled { providers.append(.claude) }
-        if codexEnabled { providers.append(.codex) }
-        return providers
+        ProviderRegistry.ids.filter(isProviderEnabled)
+    }
+
+    /// The tracking switch of any provider: `claudeEnabled` and
+    /// `codexEnabled` for the two built in, the descriptor's
+    /// `storage.enabled` key for a provider registered after them.
+    func isProviderEnabled(_ provider: ProviderID) -> Bool {
+        switch provider {
+        case .claude: return claudeEnabled
+        case .codex: return codexEnabled
+        default: return otherProvidersEnabled.contains(provider)
+        }
+    }
+
+    /// Turns any provider's tracking on or off. Claude and Codex go through
+    /// their own switch (and its side effects); any other provider gets the
+    /// same ones here: its key written, the mode reconciled, its place in
+    /// the All layouts given once (`seedInAllMode`).
+    func setProviderEnabled(_ provider: ProviderID, _ enabled: Bool) {
+        switch provider {
+        case .claude: claudeEnabled = enabled
+        case .codex: codexEnabled = enabled
+        default:
+            guard let descriptor = ProviderRegistry.descriptor(for: provider),
+                  enabled != otherProvidersEnabled.contains(provider) else { return }
+            UserDefaults.standard.set(enabled, forKey: descriptor.storage.enabled)
+            if enabled {
+                otherProvidersEnabled.insert(provider)
+            } else {
+                otherProvidersEnabled.remove(provider)
+            }
+            reconcileProviderMode()
+            if enabled { seedInAllMode(provider) }
+        }
+    }
+
+    /// The switches of the providers registered after Claude and Codex that
+    /// are on, read from their `storage.enabled` key. Follows the registry:
+    /// a provider registered or removed at run time is picked up by
+    /// `providersDidChange()`.
+    @Published private(set) var otherProvidersEnabled: Set<ProviderID> = []
+
+    private var registryChanges: AnyCancellable?
+
+    private static func loadOtherProvidersEnabled() -> Set<ProviderID> {
+        Set(ProviderRegistry.all
+            .filter { !ProviderRegistry.isBuiltIn($0.id) && UserDefaults.standard.bool(forKey: $0.storage.enabled) }
+            .map(\.id))
+    }
+
+    /// Picks up a provider registered or removed at run time: its switch,
+    /// then a mode that pointed at a provider no longer there goes back to
+    /// All. Runs on every `ProviderRegistry.changes`; call it directly after
+    /// registering in a registry bound by a test.
+    func providersDidChange() {
+        let next = Self.loadOtherProvidersEnabled()
+        if next != otherProvidersEnabled { otherProvidersEnabled = next }
+        objectWillChange.send()
+        reconcileProviderMode()
     }
 
     @Published var activeProviderMode: ProviderMode = .all {
@@ -158,20 +216,25 @@ final class SettingsStore: ObservableObject {
     static let homeLayoutKey = "dashboardLayout"
     static let sectionOrderKey = "sectionOrder"
 
-    /// Every tracked account and Codex, in the order the user gave them,
-    /// running or not, so a paused account keeps its place.
+    /// Every tracked account and every registered provider but Claude, in
+    /// the order the user gave them, running or not, so a paused account or
+    /// a provider switched off keeps its place.
     var orderedSections: [HomeSection] {
-        HomeSectionOrder.reconciled(sectionOrder, accounts: claudeAccounts.map(\.id))
+        HomeSectionOrder.reconciled(
+            sectionOrder,
+            accounts: claudeAccounts.map(\.id),
+            providers: ProviderRegistry.others.map(\.id)
+        )
     }
 
     /// The sections that run, in order: the running Claude accounts and
-    /// Codex while it is on. What All shows on the home page.
+    /// every other provider while it is on. What All shows on the home page.
     var runningSections: [HomeSection] {
         let running = runningClaudeAccountIDs
         return orderedSections.filter { section in
             switch section {
             case .claude(let id): return running.contains(id)
-            case .codex: return codexEnabled
+            case .provider(let id): return isProviderEnabled(id)
             }
         }
     }
@@ -192,7 +255,7 @@ final class SettingsStore: ObservableObject {
         let choices = runningSections.map { section -> ModeChoice in
             switch section {
             case .claude(let id): return ModeChoice(mode: .claude, account: id)
-            case .codex: return ModeChoice(mode: .codex)
+            case .provider(let id): return ModeChoice(mode: .provider(id))
             }
         }
         guard choices.count > 1 else { return [] }
@@ -401,6 +464,74 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Forgets everything stored for a provider that is gone (a custom
+    /// source removed): its own mode's layouts, every segment and element
+    /// that read it (saved layouts and templates included), its place in the
+    /// section order and its glance card choice. Its switch and every other
+    /// key carrying its id are the caller's to delete
+    /// (`CustomSourcesStore.remove`). Claude and the built-in providers stay.
+    func purgeProvider(_ id: ProviderID) {
+        guard !ProviderRegistry.isBuiltIn(id) else { return }
+        let defaults = UserDefaults.standard
+        let ownSuffix = ProviderMode.provider(id).storageSuffix
+        for base in ["popoverComposition", "menuBarComposition", "dashboardComposition"] {
+            defaults.removeObject(forKey: base + ownSuffix)
+        }
+
+        for key in defaults.dictionaryRepresentation().keys {
+            if key == "popoverComposition" || key.hasPrefix("popoverComposition.") {
+                guard let data = defaults.data(forKey: key),
+                      var decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
+                      decoded.elements.contains(where: { $0.provider == id }) else { continue }
+                decoded.elements.removeAll { $0.provider == id }
+                if let encoded = try? JSONEncoder().encode(decoded) { defaults.set(encoded, forKey: key) }
+            } else if key == "menuBarComposition" || key.hasPrefix("menuBarComposition.") {
+                guard let data = defaults.data(forKey: key),
+                      var decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
+                      decoded.segments.contains(where: { $0.provider == id }) else { continue }
+                decoded.segments.removeAll { $0.provider == id }
+                if let encoded = try? JSONEncoder().encode(decoded) { defaults.set(encoded, forKey: key) }
+            }
+        }
+
+        if popoverComposition.elements.contains(where: { $0.provider == id }) {
+            var next = popoverComposition
+            next.elements.removeAll { $0.provider == id }
+            popoverComposition = Self.reconcile(next)
+        }
+        if menuBarComposition.segments.contains(where: { $0.provider == id }) {
+            var next = menuBarComposition
+            next.segments.removeAll { $0.provider == id }
+            menuBarComposition = next
+        }
+        if popoverUserTemplates.contains(where: { $0.composition.elements.contains { $0.provider == id } }) {
+            popoverUserTemplates = popoverUserTemplates.map { template in
+                var template = template
+                template.composition.elements.removeAll { $0.provider == id }
+                return template
+            }
+        }
+        if menuBarUserTemplates.contains(where: { $0.composition.segments.contains { $0.provider == id } }) {
+            menuBarUserTemplates = menuBarUserTemplates.map { template in
+                var template = template
+                template.composition.segments.removeAll { $0.provider == id }
+                return template
+            }
+        }
+
+        if sectionOrder.contains(id.rawValue) {
+            sectionOrder.removeAll { $0 == id.rawValue }
+        }
+
+        let heroKey = heroWindowKey(id)
+        if heroWindows[heroKey] != nil {
+            var next = heroWindows
+            next.removeValue(forKey: heroKey)
+            heroWindows = next
+        }
+        providersDidChange()
+    }
+
     /// The dashboard's block order and visibility, per provider mode.
     ///
     /// Same key scheme as the popover and the menu bar, so All keeps the bare
@@ -459,9 +590,70 @@ final class SettingsStore: ObservableObject {
     /// Providers card offers the toggle instead.
     @Published var codexEnabled: Bool {
         didSet {
-            UserDefaults.standard.set(codexEnabled, forKey: "codexEnabled")
+            UserDefaults.standard.set(codexEnabled, forKey: ProviderRegistry.codex.storage.enabled)
             reconcileProviderMode()
+            if codexEnabled { seedInAllMode(.codex) }
         }
+    }
+
+    /// Set once Codex has had its place in the All layouts, so removing it
+    /// from them is final: turning Codex off and on again does not put it
+    /// back.
+    /// The name 6.0 shipped, which Codex's descriptor declares too
+    /// (`ProviderStorageKeys.seededInAllMode`, held equal by the registry tests).
+    static let codexSeededInAllKey = "codexSeededInAllMode"
+
+    /// Gives Codex its place in the All layouts (see `seedInAllMode(_:)`).
+    func seedCodexInAllMode() {
+        seedInAllMode(.codex)
+    }
+
+    /// Gives a provider its place in the All layouts the first time it is
+    /// on, as an added account gets its own (`seedAccount`): a compact
+    /// section in the popover and its first two windows in the menu bar,
+    /// built from its descriptor's seeds. Once per provider, under the
+    /// descriptor's `seededInAllMode` key (`codexSeededInAllMode` for
+    /// Codex), so removing them is final. Nothing happens when a layout
+    /// already shows the provider, for Claude, or for a provider that is off.
+    func seedInAllMode(_ provider: ProviderID) {
+        let defaults = UserDefaults.standard
+        guard provider != .claude, isProviderEnabled(provider),
+              let descriptor = ProviderRegistry.descriptor(for: provider),
+              let flag = descriptor.storage.seededInAllMode,
+              !defaults.bool(forKey: flag) else { return }
+        defaults.set(true, forKey: flag)
+        if activeProviderMode == .all {
+            let popover = popoverComposition.addingSection(for: descriptor)
+            if popover != popoverComposition { popoverComposition = popover }
+            let menuBar = menuBarComposition.addingSegments(for: descriptor)
+            if menuBar != menuBarComposition { menuBarComposition = menuBar }
+            return
+        }
+        let popoverKey = "popoverComposition" + ProviderMode.all.storageSuffix
+        let storedPopover = defaults.data(forKey: popoverKey)
+            .flatMap { try? JSONDecoder().decode(PopoverComposition.self, from: $0) }
+            .map(Self.reconcile) ?? Self.seededPopover(for: .all)
+        if let data = try? JSONEncoder().encode(storedPopover.addingSection(for: descriptor)) {
+            defaults.set(data, forKey: popoverKey)
+        }
+        let menuBarKey = "menuBarComposition" + ProviderMode.all.storageSuffix
+        if let data = try? JSONEncoder().encode(allModeMenuBarComposition.addingSegments(for: descriptor)) {
+            defaults.set(data, forKey: menuBarKey)
+        }
+    }
+
+    /// Codex mode used to start from Side by side with its Claude half taken
+    /// out (a bare ring, a chip, a lone pace tile). A stored Codex layout
+    /// that is still exactly that moves to `codexClassic`; one the user
+    /// changed stays as it is.
+    private static func migrateLegacyCodexSeed() {
+        let defaults = UserDefaults.standard
+        let key = "popoverComposition" + ProviderMode.codex.storageSuffix
+        guard let data = defaults.data(forKey: key),
+              let stored = try? JSONDecoder().decode(PopoverComposition.self, from: data),
+              stored.isEquivalent(to: .legacyCodexSeed),
+              let encoded = try? JSONEncoder().encode(PopoverComposition.codexClassic) else { return }
+        defaults.set(encoded, forKey: key)
     }
 
     /// Whether the popover shows the provider switcher.
@@ -488,31 +680,34 @@ final class SettingsStore: ObservableObject {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    /// Compared on major.minor only: a patch release has nothing to announce,
-    /// and putting a full-screen takeover in front of a bug fix is how a
-    /// what's-new screen turns into something people learn to dismiss blind.
+    /// The release line whose what's-new screen ships in this build, and the
+    /// only place that names it: the screen never writes a version in its
+    /// copy. Bump it only with a new screen: a release with nothing to show
+    /// (6.2 was one) leaves it alone, so its users are not shown the previous
+    /// screen again.
+    static let whatsNewLine = "7.0"
+
+    /// A patch release has nothing to announce, and putting a full-screen
+    /// takeover in front of a bug fix is how a what's-new screen turns into
+    /// something people learn to dismiss blind. Neither does a release line
+    /// without a screen of its own.
     var needsWhatsNew: Bool {
         guard hasCompletedOnboarding else { return false }
-        return Self.isNewRelease(lastSeen: lastSeenVersion, current: Self.currentVersion)
+        return Self.missesWhatsNew(lastSeen: lastSeenVersion)
     }
 
-    /// Whether `current` is a release line (major.minor) the user has not
-    /// seen yet. Pure, so the 6.0.x to 6.1.x upgrade can be tested without a
+    /// Whether the user last saw the app before the release line of the
+    /// current what's-new screen. Pure, so upgrades can be tested without a
     /// bundle carrying that version. An empty `lastSeen` (an install older
     /// than the key, or the Settings button that replays the screen) always
-    /// counts as new.
-    static func isNewRelease(lastSeen: String, current: String) -> Bool {
-        releaseLine(of: lastSeen) != releaseLine(of: current)
-    }
-
-    /// Whether `lastSeen` comes from before 6.0, the release that brought
-    /// Codex, so this screen is also the user's first word about it. An empty
-    /// value counts: the key arrived with 6.0, so an install that never
-    /// wrote it upgraded from 5.x (the Settings replay empties it too, where
-    /// one more line does no harm).
-    static func predatesCodex(lastSeen: String) -> Bool {
-        guard let major = lastSeen.split(separator: ".").first.flatMap({ Int($0) }) else { return true }
-        return major < 6
+    /// counts.
+    static func missesWhatsNew(lastSeen: String, screen: String = whatsNewLine) -> Bool {
+        guard !lastSeen.isEmpty else { return true }
+        func parts(_ version: String) -> [Int] {
+            let numbers = version.split(separator: ".").prefix(2).map { Int($0) ?? 0 }
+            return numbers + Array(repeating: 0, count: max(0, 2 - numbers.count))
+        }
+        return parts(lastSeen).lexicographicallyPrecedes(parts(screen))
     }
 
     /// "6.1.2" -> "6.1". Anything after major.minor is a patch.
@@ -521,7 +716,16 @@ final class SettingsStore: ObservableObject {
     }
 
     func markWhatsNewSeen() {
-        lastSeenVersion = Self.currentVersion
+        lastSeenVersion = Self.seenMark(current: Self.currentVersion)
+    }
+
+    /// What seeing the screen records: the running version, or the screen's
+    /// own line when the build predates it. The screen lands before the
+    /// version bump that ships it, and a build still numbered for the
+    /// previous release would otherwise record a version the screen's line
+    /// is after, and show the screen again on every Done.
+    static func seenMark(current: String, screen: String = whatsNewLine) -> String {
+        missesWhatsNew(lastSeen: current, screen: screen) ? screen : current
     }
 
     /// Which window each provider's glance card shows, keyed by provider.
@@ -631,6 +835,9 @@ final class SettingsStore: ObservableObject {
     }
     var watcherVisibility: WatcherVisibility {
         get { overlay.watcherVisibility } set { overlay.watcherVisibility = newValue }
+    }
+    var watchersKeepAwake: Bool {
+        get { overlay.watchersKeepAwake } set { overlay.watchersKeepAwake = newValue }
     }
     var watcherAnimationsEnabled: Bool {
         get { overlay.watcherAnimationsEnabled } set { overlay.watcherAnimationsEnabled = newValue }
@@ -823,10 +1030,10 @@ final class SettingsStore: ObservableObject {
     /// Codex CLI refreshes it. Auto-enabling on a stale credential would poll,
     /// fail, and notify about a login the user never asked us to watch.
     private static func resolveCodexEnabled(authStateProvider: () -> CodexAuthState) -> Bool {
-        if let stored = UserDefaults.standard.object(forKey: "codexEnabled") as? Bool { return stored }
+        if let stored = UserDefaults.standard.object(forKey: ProviderRegistry.codex.storage.enabled) as? Bool { return stored }
         let state = authStateProvider()
         let detected = state.isTrackable && !state.isExpired()
-        UserDefaults.standard.set(detected, forKey: "codexEnabled")
+        UserDefaults.standard.set(detected, forKey: ProviderRegistry.codex.storage.enabled)
         return detected
     }
 
@@ -856,7 +1063,7 @@ final class SettingsStore: ObservableObject {
         self.hasSeenStudioIntro = UserDefaults.standard.bool(forKey: "hasSeenStudioIntro")
         self.codexEnabled = Self.resolveCodexEnabled(authStateProvider: codexAuthStateProvider)
         // Defaults to true so every existing install keeps tracking Claude.
-        self.claudeEnabled = UserDefaults.standard.object(forKey: "claudeEnabled") as? Bool ?? true
+        self.claudeEnabled = UserDefaults.standard.object(forKey: ProviderRegistry.claude.storage.enabled) as? Bool ?? true
         self.lastSeenVersion = UserDefaults.standard.string(forKey: "lastSeenVersion") ?? ""
         self.dashboardComposition = Self.loadDashboard(for: .all)
         self.popoverShowsProviderSwitch =
@@ -964,7 +1171,7 @@ final class SettingsStore: ObservableObject {
             self.menuBarUserTemplates = []
         }
 
-        // The piège: a @Published child only emits the parent's objectWillChange
+        // The trap: a @Published child only emits the parent's objectWillChange
         // when reassigned, not when one of ITS @Published changes. Relay it so a
         // view observing `settings` re-renders on `settings.pacing.*` changes.
         // Wired after all stored properties are initialized so the closure can
@@ -994,6 +1201,31 @@ final class SettingsStore: ObservableObject {
             saveMenuBarComposition()
         }
 
+        // Each provider's place in the All layouts, for an install that had
+        // it on before the popover and the bar gave it one (Codex before 6.0's
+        // seeding). Still in All here, so the published layouts are the All
+        // ones; didSet does not run in init, hence the explicit saves.
+        self.otherProvidersEnabled = Self.loadOtherProvidersEnabled()
+        for descriptor in ProviderRegistry.others where isProviderEnabled(descriptor.id) {
+            guard let flag = descriptor.storage.seededInAllMode,
+                  !UserDefaults.standard.bool(forKey: flag) else { continue }
+            UserDefaults.standard.set(true, forKey: flag)
+            let popover = popoverComposition.addingSection(for: descriptor)
+            if popover != popoverComposition {
+                popoverComposition = popover
+                savePopoverComposition()
+            }
+            let menuBar = menuBarComposition.addingSegments(for: descriptor)
+            if menuBar != menuBarComposition {
+                menuBarComposition = menuBar
+                saveMenuBarComposition()
+            }
+        }
+        Self.migrateLegacyCodexSeed()
+        self.registryChanges = ProviderRegistry.current.changes.sink { [weak self] in
+            MainActor.assumeIsolated { self?.providersDidChange() }
+        }
+
         // Last, and after those one-shot saves on purpose: they persist the
         // migrated layout, and until this point the mode is still `.all`, so
         // they land under the pre-modes keys where they belong. Restoring
@@ -1007,8 +1239,18 @@ final class SettingsStore: ObservableObject {
         // The focused account is restored the same way, and only while it is
         // still running: a paused or removed one leaves Claude mode on the
         // main account, whose layout lives under the plain `.claude` key.
-        let restoredMode = UserDefaults.standard.string(forKey: "activeProviderMode")
-            .flatMap(ProviderMode.init(rawValue:)) ?? .all
+        //
+        // The mode is reconciled against the providers on, as a switch does
+        // at run time (`reconcileProviderMode`): a stored mode whose provider
+        // is off, unknown to this build, or a string that is no mode at all
+        // comes back as All and is written back as such, rather than
+        // reopening a mode with nothing to show and leaving the stale value
+        // for the next launch.
+        let storedMode = UserDefaults.standard.string(forKey: "activeProviderMode")
+        let restoredMode = Self.restorableMode(storedMode, activeProviders: activeProviders)
+        if let storedMode, storedMode != restoredMode.rawValue {
+            UserDefaults.standard.set(restoredMode.rawValue, forKey: "activeProviderMode")
+        }
         let restoredAccount = UserDefaults.standard.string(forKey: Self.focusedAccountKey)
             .map(AccountID.init(rawValue:))
             .flatMap { id in claudeAccounts.contains { $0.id == id && !$0.isPaused } ? id : nil }
@@ -1020,6 +1262,14 @@ final class SettingsStore: ObservableObject {
             self._activeProviderMode = Published(initialValue: restoredMode)
             loadCompositions(suffix: compositionSuffix, mode: restoredMode, account: focusedClaudeAccount)
         }
+    }
+
+    /// The mode a launch reopens: the stored one while it parses and its
+    /// provider is on, All otherwise. Nothing stored is All too.
+    nonisolated static func restorableMode(_ stored: String?, activeProviders: [MetricProvider]) -> ProviderMode {
+        guard let mode = stored.flatMap(ProviderMode.init(rawValue:)) else { return .all }
+        guard let provider = mode.provider else { return mode }
+        return activeProviders.contains(provider) ? mode : .all
     }
 
     // MARK: - Popover persistence
@@ -1082,7 +1332,7 @@ final class SettingsStore: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: popoverKey),
            let decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
            decoded.elements.contains(where: { element in
-               guard let provider = element.kind.provider else { return false }
+               guard let provider = element.provider else { return false }
                return mode.shows(provider)
            }) {
             popoverComposition = Self.reconcile(decoded)
@@ -1099,7 +1349,7 @@ final class SettingsStore: ObservableObject {
         let menuBarKey = "menuBarComposition" + suffix
         if let data = UserDefaults.standard.data(forKey: menuBarKey),
            let decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
-           decoded.segments.contains(where: { mode.shows($0.kind.provider) }) {
+           decoded.segments.contains(where: { mode.shows($0.provider) }) {
             menuBarComposition = decoded
         } else {
             menuBarComposition = Self.seededMenuBar(for: mode, account: account)
@@ -1122,10 +1372,10 @@ final class SettingsStore: ObservableObject {
         if mode == .claude, !account.isMain,
            let data = UserDefaults.standard.data(forKey: "popoverComposition" + mode.storageSuffix),
            let decoded = try? JSONDecoder().decode(PopoverComposition.self, from: data),
-           decoded.elements.contains(where: { $0.kind.provider == .claude }) {
+           decoded.elements.contains(where: { $0.provider == .claude }) {
             var seeded = reconcile(decoded)
             seeded.elements = seeded.elements
-                .filter { mode.shows($0.kind.provider) && keepsInClaudeMode($0.account, focused: .main) }
+                .filter { mode.shows($0.provider) && keepsInClaudeMode($0.account, focused: .main) }
                 .map { var element = $0; element.account = nil; return element }
             return seeded.elements.isEmpty ? .default : seeded
         }
@@ -1137,20 +1387,30 @@ final class SettingsStore: ObservableObject {
         }()
         var seeded = base
         seeded.elements = base.elements.filter {
-            mode.shows($0.kind.provider)
+            mode.shows($0.provider)
                 && (mode != .claude || keepsInClaudeMode($0.account, focused: .main))
         }
         if mode == .claude {
             seeded.elements = seeded.elements.map { var element = $0; element.account = nil; return element }
         }
+        // Every other provider's mode starts from Classic, as Claude does:
+        // two rings, then both paces, read from its seed windows
+        // (`PopoverComposition.modeSeed(for:)`, `codexClassic` for Codex). A
+        // filtered All layout gave it whatever cells the All popover happened
+        // to hold, a compact section of two chips once it has its place there.
+        if let provider = mode.provider, provider != .claude,
+           let descriptor = ProviderRegistry.descriptor(for: provider),
+           !descriptor.seeds.isEmpty {
+            return PopoverComposition.modeSeed(for: descriptor)
+        }
         // A provider the user has never placed leaves only chrome behind.
         // Start from the built-in instead of handing them an empty popover.
-        // Both single-provider modes need this: an All layout built entirely
-        // out of Codex elements strands Claude mode exactly the same way.
-        let hasMetric = seeded.elements.contains { $0.kind.provider != nil }
+        // Claude mode needs this: an All layout built entirely out of Codex
+        // elements would strand it with nothing but chrome.
+        let hasMetric = seeded.elements.contains { $0.provider != nil }
         if !hasMetric, mode.provider != nil {
             seeded.elements = PopoverBuiltinTemplate.sideBySide.composition.elements
-                .filter { mode.shows($0.kind.provider) }
+                .filter { mode.shows($0.provider) }
         }
         return seeded.elements.isEmpty ? .default : seeded
     }
@@ -1159,10 +1419,10 @@ final class SettingsStore: ObservableObject {
         if mode == .claude, !account.isMain,
            let data = UserDefaults.standard.data(forKey: "menuBarComposition" + mode.storageSuffix),
            let decoded = try? JSONDecoder().decode(MenuBarComposition.self, from: data),
-           decoded.segments.contains(where: { $0.kind.provider == .claude }) {
+           decoded.segments.contains(where: { $0.provider == .claude }) {
             var seeded = decoded
             seeded.segments = decoded.segments
-                .filter { mode.shows($0.kind.provider) && keepsInClaudeMode($0.account, focused: .main) }
+                .filter { mode.shows($0.provider) && keepsInClaudeMode($0.account, focused: .main) }
                 .map { var segment = $0; segment.account = nil; return segment }
             return seeded.segments.isEmpty ? .default : seeded
         }
@@ -1174,17 +1434,17 @@ final class SettingsStore: ObservableObject {
         }()
         var seeded = base
         seeded.segments = base.segments.filter {
-            mode.shows($0.kind.provider)
+            mode.shows($0.provider)
                 && (mode != .claude || keepsInClaudeMode($0.account, focused: .main))
         }
         if mode == .claude {
             seeded.segments = seeded.segments.map { var segment = $0; segment.account = nil; return segment }
         }
-        if seeded.segments.isEmpty, mode == .codex {
-            seeded.segments = [
-                MenuBarSegment(kind: .codexSession, style: .labelValue),
-                MenuBarSegment(kind: .codexWeekly, style: .labelValue),
-            ]
+        // Another provider's mode with nothing of its own in the All bar
+        // starts from its seed windows, label and value.
+        if seeded.segments.isEmpty, let provider = mode.provider, provider != .claude,
+           let descriptor = ProviderRegistry.descriptor(for: provider) {
+            seeded.segments = MenuBarComposition.modeSeed(for: descriptor).segments
         }
         return seeded.segments.isEmpty ? .default : seeded
     }

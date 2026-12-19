@@ -140,7 +140,7 @@ struct ProcessResolverTests {
     @Test("getProcessTTY returns a valid TTY for the current process")
     func ttyForCurrentProcess() {
         let tty = ProcessResolver.getProcessTTY(pid: ProcessInfo.processInfo.processIdentifier)
-        // In CI or Xcode, the test runner may not have a TTY — that's fine
+        // In CI or Xcode, the test runner may not have a TTY - that's fine
         if let tty {
             #expect(tty.hasPrefix("/dev/tty"))
         }
@@ -192,6 +192,41 @@ struct ProcessResolverTests {
     @Test("terminalBundles includes Kitty")
     func includesKitty() {
         #expect(ProcessResolver.terminalBundles.contains("net.kovidgoyal.kitty"))
+    }
+
+    // MARK: - tmux setup
+
+    @Test("the tmux line starts the script the app installs, and stays silent without it")
+    func tmuxSnippetStartsTheWatcher() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("te-tmux-\(UUID().uuidString)")
+        let shared = home.appendingPathComponent("Library/Application Support/com.tokeneater.shared")
+        try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+
+        // What tmux hands to the shell: the line between the single quotes.
+        let snippet = ProcessResolver.tmuxConfigSnippet
+        #expect(snippet.hasPrefix("run-shell -b '"))
+        let command = snippet.split(separator: "'")[1]
+
+        func run() throws -> (status: Int32, output: String) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", String(command)]
+            process.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            try process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        }
+
+        let missing = try run()
+        #expect(missing.status == 0 && missing.output.isEmpty)
+
+        try "echo started".write(to: shared.appendingPathComponent("tmux-watcher.sh"), atomically: true, encoding: .utf8)
+        #expect(try run().output == "started\n")
     }
 
     @Test("terminalBundles includes iTerm2")

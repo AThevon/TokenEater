@@ -4,7 +4,8 @@ import SwiftUI
 /// Finish CTA at the bottom-right. Title and subtitle are left-aligned in
 /// reading flow; the progress + Finish anchor to the trailing edge so the
 /// CTA sits naturally bottom-right of the page.
-/// Finish is disabled until both gates (Claude Code + Connect) are green.
+/// Finish is enabled once one tracked provider is ready, and stands out
+/// only once all of them are.
 struct OnboardingHero: View {
     @ObservedObject var viewModel: OnboardingViewModel
     @EnvironmentObject private var settingsStore: SettingsStore
@@ -115,11 +116,11 @@ struct OnboardingHero: View {
                 .background(finishBackground)
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .stroke(Color.white.opacity(viewModel.canFinish ? 0.18 : 0.04), lineWidth: 1)
+                        .stroke(Color.white.opacity(viewModel.finishIsProminent ? 0.18 : (viewModel.canFinish ? 0.12 : 0.04)), lineWidth: 1)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .shadow(
-                    color: viewModel.canFinish ? accent.opacity(0.5) : .clear,
+                    color: viewModel.finishIsProminent ? accent.opacity(0.5) : .clear,
                     radius: 14
                 )
         }
@@ -127,11 +128,12 @@ struct OnboardingHero: View {
         .disabled(!viewModel.canFinish)
         .opacity(viewModel.canFinish ? 1 : 0.55)
         .animation(DS.Motion.springSnap, value: viewModel.canFinish)
+        .animation(DS.Motion.springSnap, value: viewModel.finishIsProminent)
     }
 
     @ViewBuilder
     private var finishBackground: some View {
-        if viewModel.canFinish {
+        if viewModel.finishIsProminent {
             LinearGradient(
                 colors: [DS.Palette.brandPrimary, DS.Palette.brandPressed],
                 startPoint: .top, endPoint: .bottom

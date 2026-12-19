@@ -40,10 +40,11 @@ enum DS {
         static let glassBorderHi = Color.white.opacity(0.14)
         static let glassBorderLo = Color.white.opacity(0.04)
 
-        // Text -> exact site values
+        // Text -> the site's values, tertiary raised to read at 4.5:1 or
+        // more on every surface it sits on (#63636E reached 2.5 to 3.1).
         static let textPrimary   = Color(hex: "#F5F5F7")
         static let textSecondary = Color(hex: "#A1A1AA")
-        static let textTertiary  = Color(hex: "#63636E")
+        static let textTertiary  = Color(hex: "#92929C")
         static let textDisabled  = Color(hex: "#63636E").opacity(0.4)
 
         // Module accents -> hues native to the site plus the Studio violet.
@@ -54,6 +55,10 @@ enum DS {
         static let accentHistory  = Color(hex: "#60A5FA") // info blue -> time, narrative
         static let accentStudio   = Color(hex: "#A78BFA") // violet -> craft, customization
         static let accentSettings = Color(hex: "#FFB347") // warm orange -> config, control
+
+        /// A plan badge (MAX, PLUS...) on every surface: neutral, since a
+        /// plan is not a state and green or orange already mean risk.
+        static let planBadge      = Color(hex: "#A1A1AA")
 
         // Brand green variants (for pressed / light states on primary actions)
         static let brandPrimary  = Color(hex: "#32CE6A")
@@ -199,10 +204,10 @@ enum DS {
 
     // MARK: - Typography
 
-    /// Scale typographique. On s'appuie sur `.system` (SF Pro / SF Pro Display /
-    /// SF Mono) pour zéro dépendance. Inter Display reste l'ambition long-terme
-    /// mentionnée dans le MASTER.md -> on ship le font avec le bundle quand on
-    /// veut le basculer, sans toucher aux call sites.
+    /// Type scale. Relies on `.system` (SF Pro / SF Pro Display / SF Mono) for
+    /// zero dependencies. Inter Display remains the long-term goal mentioned in
+    /// MASTER.md: ship the font in the bundle when it is time to switch, without
+    /// touching the call sites.
     enum Typography {
         static let display      = Font.system(size: 34, weight: .bold).leading(.tight)
         static let title1       = Font.system(size: 22, weight: .semibold)
@@ -227,6 +232,12 @@ enum DS {
 
 extension View {
     /// Apply a `DS.Shadow` / `DS.Glow` token directly.
+    ///
+    /// On a card, put it on the shape that fills the background, never on the
+    /// card itself: a shadow on a container is drawn for each text, icon and
+    /// bar inside it, one off-screen pass each. macOS composes the active
+    /// window live, so those passes slow the whole desktop down (Mission
+    /// Control, window moves) without showing in the app's own CPU use.
     func dsShadow(_ token: DS.ShadowToken) -> some View {
         self.shadow(color: token.color, radius: token.radius, x: 0, y: token.y)
     }
@@ -238,11 +249,12 @@ extension View {
 
     /// Standard glass surface : `bgElevated` at partial alpha, `.ultraThinMaterial`
     /// underneath for the blur, a soft inner border on top.
-    func dsGlass(radius: CGFloat = DS.Radius.card) -> some View {
+    func dsGlass(radius: CGFloat = DS.Radius.card, shadow: DS.ShadowToken = DS.Shadow.flat) -> some View {
         self
             .background(
                 RoundedRectangle(cornerRadius: radius)
                     .fill(DS.Palette.bgElevated.opacity(0.72))
+                    .dsShadow(shadow)
                     .background(
                         .ultraThinMaterial,
                         in: RoundedRectangle(cornerRadius: radius)

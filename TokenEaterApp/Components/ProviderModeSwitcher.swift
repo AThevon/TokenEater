@@ -28,9 +28,10 @@ struct ProviderModeSwitcher: View {
         /// than its neighbour read as an afterthought rather than as app-level
         /// chrome.
         case regular
-        /// Marks and dots, no words. For the popover, where 300 points of
-        /// width are already spoken for and the pills would eat a whole row to
-        /// say something the glyphs say on their own.
+        /// Marks and dots, and the one word "All", which has no mark. For the
+        /// popover, where 300 points of width are already spoken for and the
+        /// pills would eat a whole row to say something the glyphs say on
+        /// their own.
         case dots
 
         var font: CGFloat {
@@ -60,6 +61,11 @@ struct ProviderModeSwitcher: View {
     /// Coverage page in Settings is where that answer lives. The 6.0
     /// what's-new step was the place it was worth saying out loud.
     var showsCaption: Bool = false
+    /// The selected pill in the module's accent (the dashboard's green,
+    /// History's blue), like every other selection of the window. Nil keeps
+    /// it neutral, white on grey: the popover, where colour is left to the
+    /// usage levels.
+    var accent: Color? = nil
 
     private var choices: [ModeChoice] { settingsStore.modeChoices }
 
@@ -112,7 +118,7 @@ struct ProviderModeSwitcher: View {
                 case .choice(let choice):
                     pill(choice)
                 case .claudeMenu:
-                    ClaudeAccountsMenuPill(size: size)
+                    ClaudeAccountsMenuPill(size: size, accent: accent)
                 }
             }
         }
@@ -131,12 +137,10 @@ struct ProviderModeSwitcher: View {
                 if let provider = choice.mode.provider {
                     ProviderGlyph(provider: provider, size: size.font + 2)
                 } else if !size.showsLabel {
-                    // "All" has no mark of its own, so in the wordless variant
-                    // it becomes the one thing that is not a provider mark:
-                    // a filled dot standing for every provider at once.
-                    Circle()
-                        .fill(isActive ? DS.Palette.bgElevated : DS.Palette.textSecondary)
-                        .frame(width: size.font - 1, height: size.font - 1)
+                    // "All" has no mark of its own, so even the wordless
+                    // variant writes its name: a filled dot in its place read
+                    // as a record button.
+                    Text(choice.mode.localizedLabel)
                 }
                 if let account {
                     AccountDot(colorHex: account.colorHex, size: size.dot)
@@ -149,7 +153,7 @@ struct ProviderModeSwitcher: View {
                     Text(choice.mode.localizedLabel)
                 }
             }
-            .modifier(ModePillChrome(size: size, isActive: isActive))
+            .modifier(ModePillChrome(size: size, isActive: isActive, accent: accent))
         }
         .buttonStyle(.plain)
         // The tooltip used to repeat the pill's own label, which answers the
@@ -206,6 +210,7 @@ struct ProviderModeSwitcher: View {
 private struct ModePillChrome: ViewModifier {
     let size: ProviderModeSwitcher.Size
     let isActive: Bool
+    var accent: Color? = nil
 
     func body(content: Content) -> some View {
         content
@@ -213,12 +218,20 @@ private struct ModePillChrome: ViewModifier {
             // The active pill used to be a 12% white wash and a semibold
             // weight, which at this size is not a state, it is a suggestion.
             // Knowing which mode you are in is the whole job of this control.
-            .foregroundStyle(isActive ? DS.Palette.bgElevated : DS.Palette.textSecondary)
+            .foregroundStyle(isActive ? (accent == nil ? DS.Palette.bgElevated : DS.Palette.textPrimary) : DS.Palette.textSecondary)
             .padding(.horizontal, size.horizontalPadding)
             .padding(.vertical, size.verticalPadding)
-            .background(
-                Capsule().fill(isActive ? DS.Palette.textPrimary.opacity(0.92) : .clear)
-            )
+            .background {
+                if isActive, let accent {
+                    // The window's tabs' highlight, without their halo.
+                    Capsule()
+                        .fill(LinearGradient(colors: [accent.opacity(0.28), accent.opacity(0.12)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .overlay(Capsule().stroke(accent.opacity(0.5), lineWidth: 1))
+                } else {
+                    Capsule().fill(isActive ? DS.Palette.textPrimary.opacity(0.92) : .clear)
+                }
+            }
             // A clear fill is not hit-testable, so an inactive pill only
             // answered to a click that landed exactly on its text.
             .contentShape(Capsule())
@@ -235,6 +248,7 @@ private struct ClaudeAccountsMenuPill: View {
     @EnvironmentObject private var settingsStore: SettingsStore
 
     let size: ProviderModeSwitcher.Size
+    var accent: Color? = nil
 
     @State private var showsList = false
 
@@ -264,7 +278,7 @@ private struct ClaudeAccountsMenuPill: View {
                     .font(.system(size: size.font - 4, weight: .bold))
                     .opacity(0.7)
             }
-            .modifier(ModePillChrome(size: size, isActive: isActive))
+            .modifier(ModePillChrome(size: size, isActive: isActive, accent: accent))
         }
         .buttonStyle(.plain)
         .help(String(localized: "mode.claudeMenu.help"))

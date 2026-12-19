@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Watch the openai/codex files that define the Codex usage payload.
+"""Watch the upstream files that define a usage payload TokenEater decodes.
+
+One lock per upstream (`upstream/*.lock.json`): `codex.lock.json`, the default,
+for openai/codex, and `gemini.lock.json` for google-gemini/gemini-cli, whose
+Code Assist types define the two calls Gemini's enterprise source makes. A lock
+may name its own read-set providers (`readSet`) and display name (`name`);
+without them it is Codex's.
 
 The Codex CLI decodes `GET /backend-api/wham/usage` with models that live in
 the public openai/codex repo. When one of them changes, the payload TokenEater
@@ -15,6 +21,7 @@ shows up here. The local checker is what catches those, with a live login.
 
 Run by .github/workflows/contract-upstream.yml. Locally:
     python3 Tools/contract-check/upstream-check.py --body /tmp/body.md
+    python3 Tools/contract-check/upstream-check.py --lock gemini --body /tmp/body.md
 No dependencies beyond the standard library and an authenticated `gh`.
 """
 
@@ -29,7 +36,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-LOCK = HERE / "upstream" / "codex.lock.json"
+UPSTREAM = HERE / "upstream"
 READ_SET = HERE / "read-set.json"
 PLAN_TYPES = ROOT / "Shared" / "Models" / "CodexPlanType.swift"
 
@@ -82,6 +89,12 @@ def wire_names(path: str, text: str) -> set[str]:
         except ValueError:
             pass
         return names
+    if path.endswith(".ts"):
+        # Interface fields (`modelId?: string;`) and the string literals of
+        # unions and enums (`'GEMINI'`, `= 'UNSUPPORTED_CLIENT'`).
+        fields = set(re.findall(r"^\s*(?:readonly\s+)?(\w+)\??\s*:", text, re.M))
+        literals = set(re.findall(r"'([A-Za-z0-9_.-]+)'", text))
+        return fields | literals
     renamed = set(re.findall(r'rename\s*=\s*"([^"]+)"', text))
     fields = set(re.findall(r"^\s*pub(?:\(crate\))?\s+(\w+)\s*:", text, re.M))
     return renamed | fields
@@ -103,9 +116,10 @@ def snake(name: str) -> str:
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
 
 
-def tokeneater_names() -> tuple[set[str], set[str]]:
-    paths = json.loads(READ_SET.read_text())["providers"]["codex-usage"]["paths"]
-    decoded = {path.split(".")[-1].replace("[]", "") for path in paths}
+def tokeneater_names(read_sets: list[str]) -> tuple[set[str], set[str]]:
+    providers = json.loads(READ_SET.read_text())["providers"]
+    decoded = {path.split(".")[-1].replace("[]", "")
+               for name in read_sets for path in providers[name]["paths"]}
     mapped = set()
     for line in PLAN_TYPES.read_text().splitlines():
         if line.strip().startswith('case "'):
@@ -126,9 +140,13 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--body", required=True, help="where to write the PR body")
     parser.add_argument("--output", help="a $GITHUB_OUTPUT file to append changed=/missing= to")
+    parser.add_argument("--lock", default="codex", help="which upstream: codex (default) or gemini")
     args = parser.parse_args()
 
+    LOCK = UPSTREAM / f"{args.lock}.lock.json"
     lock = json.loads(LOCK.read_text())
+    name = lock.get("name", "Codex")
+    read_sets = lock.get("readSet", ["codex-usage"])
     repo, old = lock["repo"], lock["commit"]
     head = gh_json(f"repos/{repo}/commits/main")["sha"]
 
@@ -147,10 +165,10 @@ def main() -> int:
         output(changed=False, missing=False)
         return 0
 
-    decoded, mapped = tokeneater_names()
+    decoded, mapped = tokeneater_names(read_sets)
     since = gh_json(f"repos/{repo}/commits/{old}")["commit"]["committer"]["date"]
     lines = [
-        f"The openai/codex files that define the Codex usage payload changed since the last acknowledged commit "
+        f"The {repo} files that define the {name} usage payload changed since the last acknowledged commit "
         f"([`{old[:9]}...{head[:9]}`](https://github.com/{repo}/compare/{old}...{head})). "
         "The CLI changes its models when the backend payload changes, so TokenEater's decoder may need to follow.",
         "",
@@ -176,11 +194,12 @@ def main() -> int:
                     "`CodexPlanType` does not map it, so it shows as a raw badge."
                 impact.append(f"- `{item}`: new plan type in `{name}`. {note}")
             else:
-                note = f"TokenEater already decodes `{snake(item)}`." if snake(item) in decoded else \
+                known = item if item in decoded else snake(item)
+                note = f"TokenEater already decodes `{known}`." if known in decoded else \
                     "TokenEater does not decode it."
                 impact.append(f"- `{item}`: new in `{name}`. {note}")
         for item in removed:
-            note = " TokenEater reads it: check the live payload." if snake(item) in decoded else ""
+            note = " TokenEater reads it: check the live payload." if item in decoded or snake(item) in decoded else ""
             impact.append(f"- `{item}`: gone from `{name}`.{note}")
 
     lines += ["", "### TokenEater impact", ""]
@@ -188,8 +207,8 @@ def main() -> int:
                         "Skim the commits above, then merge to acknowledge."]
     lines += [
         "",
-        "Merging this PR moves `Tools/contract-check/upstream/codex.lock.json` forward. "
-        "Fix `Shared/Models/CodexUsageModels.swift` or `CodexPlanType.swift` first if the impact calls for it.",
+        f"Merging this PR moves `Tools/contract-check/upstream/{LOCK.name}` forward. "
+        + lock.get("fixHint", "Fix `Shared/Models/CodexUsageModels.swift` or `CodexPlanType.swift` first if the impact calls for it."),
         "",
         "_Opened by `.github/workflows/contract-upstream.yml`._",
     ]

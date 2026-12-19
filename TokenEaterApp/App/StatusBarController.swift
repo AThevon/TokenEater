@@ -16,9 +16,11 @@ final class StatusBarController: NSObject {
     /// resign the fullscreen menu-bar auto-hide causes.
     private var popoverOriginAppPID: pid_t?
     private var cancellables = Set<AnyCancellable>()
-    private var countdownCancellable: AnyCancellable?
 
-    private let codexStore: CodexUsageStore
+    private let providersStore: ProvidersStore
+    /// Codex's store, for what is still Codex's alone: its switch, its
+    /// login file, and the `CodexUsageStore` the screens read.
+    private var codexStore: CodexUsageStore { providersStore.codex }
     private let usageStore: UsageStore
     private let themeStore: ThemeStore
     private let settingsStore: SettingsStore
@@ -26,20 +28,26 @@ final class StatusBarController: NSObject {
     private let sessionStore: SessionStore
     private let vendorStatusStore: VendorStatusStore
     private let accountsStore: AccountsStore
+    private let customSourcesStore: CustomSourcesStore
     private let tokenFileMonitor: TokenFileMonitorProtocol
+    /// The provider stores already given their settings, so a store
+    /// registered later (a custom source added) is configured once.
+    private var configuredProviderStores = Set<ProviderID>()
 
     init(
         usageStore: UsageStore,
-        codexStore: CodexUsageStore,
+        providersStore: ProvidersStore,
         themeStore: ThemeStore,
         settingsStore: SettingsStore,
         updateStore: UpdateStore,
         sessionStore: SessionStore,
         vendorStatusStore: VendorStatusStore,
         accountsStore: AccountsStore,
+        customSourcesStore: CustomSourcesStore,
         tokenFileMonitor: TokenFileMonitorProtocol = TokenFileMonitor()
     ) {
-        self.codexStore = codexStore
+        self.customSourcesStore = customSourcesStore
+        self.providersStore = providersStore
         self.usageStore = usageStore
         self.themeStore = themeStore
         self.settingsStore = settingsStore
@@ -65,6 +73,7 @@ final class StatusBarController: NSObject {
 
         setupStatusItem()
         setupPopover()
+        observeProviderSources()
         observeStoreChanges()
         observeDashboardRequest()
         observeAppActivation()
@@ -133,11 +142,13 @@ final class StatusBarController: NSObject {
         let popoverView = MenuBarPopoverView()
             .environmentObject(usageStore)
             .environmentObject(codexStore)
+            .environmentObject(providersStore)
             .environmentObject(themeStore)
             .environmentObject(settingsStore)
             .environmentObject(updateStore)
             .environmentObject(vendorStatusStore)
             .environmentObject(accountsStore)
+            .environmentObject(customSourcesStore)
         popover.contentViewController = NSHostingController(rootView: popoverView)
     }
 
@@ -146,6 +157,13 @@ final class StatusBarController: NSObject {
     /// with the same margin, schedule, interval and proxy as the main one.
     private func forEachClaudeStore(_ body: (UsageStore) -> Void) {
         accountsStore.allStores.forEach(body)
+    }
+
+    /// Every other provider's store, in registry order: the settings they
+    /// consume (margin, schedule, interval, proxy, notification switches)
+    /// reach them all through here, as the Claude ones do above.
+    private func forEachProviderStore(_ body: (ProviderUsageStore) -> Void) {
+        providersStore.orderedStores.forEach(body)
     }
 
     private func observeStoreChanges() {
@@ -159,8 +177,18 @@ final class StatusBarController: NSObject {
             }
             .switchToLatest()
             .eraseToAnyPublisher()
+        // The other providers' stores, the same way: merged one by one, and
+        // re-merged when the set changes, never relayed by `ProvidersStore`.
+        let providerStores = providersStore.$stores
+            .map { stores in
+                Publishers.MergeMany(stores.values.map { $0.objectWillChange.map { _ in () } })
+            }
+            .switchToLatest()
+            .eraseToAnyPublisher()
         Publishers.MergeMany(
             usageStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            providerStores,
+            providersStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             themeStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             settingsStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             vendorStatusStore.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
@@ -170,14 +198,13 @@ final class StatusBarController: NSObject {
         .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
         .sink { [weak self] _ in
             self?.updateMenuBarIcon()
-            self?.updateCountdownTimer()
         }
         .store(in: &cancellables)
 
         Timer.publish(every: 60, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in
                 guard let self else { return }
-                self.codexStore.refreshResetCountdown()
+                self.forEachProviderStore { $0.refreshResetCountdown() }
                 guard self.settingsStore.menuBarComposition.visibleSegments.contains(where: { $0.kind == .sessionReset }) else { return }
                 self.forEachClaudeStore { $0.refreshResetCountdown() }
             }
@@ -186,8 +213,10 @@ final class StatusBarController: NSObject {
         settingsStore.pacing.$margin
             .removeDuplicates()
             .sink { [weak self] newMargin in
-                self?.codexStore.pacingMargin = newMargin
-                self?.codexStore.recalculatePacing()
+                self?.forEachProviderStore { store in
+                    store.pacingMargin = newMargin
+                    store.recalculatePacing()
+                }
                 self?.forEachClaudeStore { store in
                     store.pacingMargin = newMargin
                     store.recalculatePacing()
@@ -210,9 +239,11 @@ final class StatusBarController: NSObject {
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in
             guard let self else { return }
-            self.codexStore.pacingSchedule = self.settingsStore.pacingSchedule
-            self.codexStore.recalculatePacing()
             let schedule = self.settingsStore.pacingSchedule
+            self.forEachProviderStore { store in
+                store.pacingSchedule = schedule
+                store.recalculatePacing()
+            }
             self.forEachClaudeStore { store in
                 store.pacingSchedule = schedule
                 store.recalculatePacing()
@@ -225,8 +256,10 @@ final class StatusBarController: NSObject {
             .removeDuplicates()
             .sink { [weak self] newInterval in
                 self?.forEachClaudeStore { $0.refreshIntervalSeconds = TimeInterval(newInterval) }
-                self?.codexStore.refreshIntervalSeconds = TimeInterval(newInterval)
-                self?.codexStore.startAutoRefresh()
+                self?.forEachProviderStore { store in
+                    store.refreshIntervalSeconds = TimeInterval(newInterval)
+                    store.startAutoRefresh()
+                }
             }
             .store(in: &cancellables)
 
@@ -268,14 +301,14 @@ final class StatusBarController: NSObject {
         .sink { [weak self] _ in
             guard let self else { return }
             let proxy = self.settingsStore.proxyConfig
-            self.codexStore.proxyConfig = proxy
+            self.forEachProviderStore { $0.proxyConfig = proxy }
             self.forEachClaudeStore { $0.proxyConfig = proxy }
         }
         .store(in: &cancellables)
 
         settingsStore.notification.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.codexStore.refreshNotificationSettings() }
+            .sink { [weak self] _ in self?.forEachProviderStore { $0.refreshNotificationSettings() } }
             .store(in: &cancellables)
 
         settingsStore.$statusPollInterval
@@ -367,13 +400,86 @@ final class StatusBarController: NSObject {
         })
     }
 
+    /// Points the file watcher and History at what each provider's source
+    /// names: its login files and its transcript folders. Runs at launch,
+    /// before anything reads History, and again whenever a provider's store
+    /// comes or goes.
+    private func observeProviderSources() {
+        providersStore.$stores
+            .receive(on: RunLoop.main)
+            // `$stores` fires before the new set is stored; the hop to the
+            // run loop reads it once it is.
+            .sink { [weak self] _ in self?.applyProviderSources() }
+            .store(in: &cancellables)
+        applyProviderSources()
+    }
+
+    private func applyProviderSources() {
+        let stores = providersStore.orderedStores
+        tokenFileMonitor.setProviderFiles(Dictionary(
+            stores.map { ($0.descriptor.id, $0.watchedPaths) },
+            uniquingKeysWith: { first, _ in first }
+        ))
+        ProviderTranscriptSources.shared.update(stores.compactMap { $0.transcriptSource })
+    }
+
+    /// The wake refresh of every other provider, one after the other.
+    private func refreshProviderStoresIfStale() async {
+        for store in providersStore.orderedStores {
+            await store.refreshIfStale()
+        }
+    }
+
+    /// Gives a provider's store the settings it consumes, once: at launch
+    /// for every store there, later for a store registered at run time.
+    private func configureProviderStore(_ store: ProviderUsageStore) {
+        guard configuredProviderStores.insert(store.descriptor.id).inserted else { return }
+        store.proxyConfig = settingsStore.proxyConfig
+        store.pacingMargin = settingsStore.pacingMargin
+        store.pacingSchedule = settingsStore.pacingSchedule
+        store.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
+        store.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
+    }
+
+    /// Every provider but Claude and Codex follows its switch
+    /// (`SettingsStore.isProviderEnabled`); Codex keeps its own sink on
+    /// `codexEnabled`.
+    private func applyOtherProvidersEnabled() {
+        guard settingsStore.hasCompletedOnboarding else { return }
+        for store in providersStore.orderedStores where store.descriptor.id != .codex {
+            configureProviderStore(store)
+            store.setEnabled(settingsStore.isProviderEnabled(store.descriptor.id), thresholds: themeStore.thresholds)
+        }
+    }
+
+    private func observeRuntimeProviders() {
+        // A store registered later (a custom source just added), or one gone.
+        providersStore.$stores
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] stores in
+                guard let self else { return }
+                self.configuredProviderStores.formIntersection(stores.keys)
+                self.applyOtherProvidersEnabled()
+            }
+            .store(in: &cancellables)
+        settingsStore.$otherProvidersEnabled
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.applyOtherProvidersEnabled() }
+            .store(in: &cancellables)
+        customSourcesStore.sourceRemoved
+            .sink { [weak self] id in self?.settingsStore.purgeProvider(id) }
+            .store(in: &cancellables)
+    }
+
     private func bootstrapRefresh() {
-        codexStore.proxyConfig = settingsStore.proxyConfig
-        codexStore.pacingMargin = settingsStore.pacingMargin
-        codexStore.pacingSchedule = settingsStore.pacingSchedule
-        codexStore.refreshIntervalSeconds = TimeInterval(settingsStore.refreshInterval)
-        codexStore.notifTogglesProvider = { [weak self] in self?.makeNotificationToggles() }
+        forEachProviderStore(configureProviderStore)
         codexStore.setEnabled(settingsStore.codexEnabled, thresholds: themeStore.thresholds)
+        applyOtherProvidersEnabled()
+        observeRuntimeProviders()
+        customSourcesStore.start()
         usageStore.proxyConfig = settingsStore.proxyConfig
         usageStore.pacingMargin = settingsStore.pacingMargin
         usageStore.pacingSchedule = settingsStore.pacingSchedule
@@ -415,12 +521,12 @@ final class StatusBarController: NSObject {
             }
             .store(in: &cancellables)
 
-        tokenFileMonitor.codexAuthChanged
+        tokenFileMonitor.providerAuthChanged
             .receive(on: RunLoop.main)
-            .sink { [weak self] in
-                guard let self else { return }
-                self.codexStore.handleAuthChange()
-                Task { await self.codexStore.refresh(force: true) }
+            .sink { [weak self] id in
+                guard let store = self?.providersStore.store(for: id) else { return }
+                store.handleAuthChange()
+                Task { await store.refresh(force: true) }
             }
             .store(in: &cancellables)
 
@@ -433,8 +539,8 @@ final class StatusBarController: NSObject {
             guard let self else { return }
             Task { @MainActor in
                 async let claude: Void = self.usageStore.refreshIfStale()
-                async let codex: Void = self.codexStore.refreshIfStale()
-                _ = await (claude, codex)
+                async let providers: Void = self.refreshProviderStoresIfStale()
+                _ = await (claude, providers)
                 guard self.settingsStore.claudeEnabled else { return }
                 for id in self.accountsStore.activeAccountIDs where !id.isMain {
                     await self.accountsStore.usageStore(for: id)?.refreshIfStale()
@@ -518,7 +624,8 @@ final class StatusBarController: NSObject {
             thresholds: themeStore.thresholds,
             vendorDegraded: settingsStore.notifVendorDegraded,
             vendorRestored: settingsStore.notifVendorRestored,
-            codex: settingsStore.notification.codexToggles
+            codex: settingsStore.notification.codexToggles,
+            providers: settingsStore.notification.otherProviderToggles()
         )
     }
 
@@ -584,30 +691,16 @@ final class StatusBarController: NSObject {
         }
         let data = MenuBarRenderer.RenderData.live(
             usage: usageStore, theme: themeStore, settings: settingsStore, vendor: vendorStatusStore,
-            codex: codexStore, accounts: accountsStore
+            providers: providersStore, accounts: accountsStore
         )
         statusItem.button?.image = MenuBarRenderer.render(data)
         // The bar marks accounts by colour only; hovering it names every
-        // account it marks, in full and in the bar's order.
-        let toolTip = MenuBarRenderer.accountsToolTip(data)
+        // account it marks, in full and in the bar's order, and the providers
+        // it marks once there are two of them. During an outage
+        // it also says when the next check is, which the bar no longer
+        // counts down.
+        let toolTip = MenuBarRenderer.toolTip(data)
         if statusItem.button?.toolTip != toolTip { statusItem.button?.toolTip = toolTip }
-    }
-
-    /// Run a 1-second redraw ONLY while an outage badge is visible, so the
-    /// menu-bar countdown ticks without waking the CPU every second otherwise.
-    private func updateCountdownTimer() {
-        let badgeCountdown = settingsStore.statusShowMenuBarBadge && vendorStatusStore.isDegraded
-        let hasStatusSegment = settingsStore.menuBarComposition.visibleSegments.contains { $0.kind == .serviceStatus }
-        let pinCountdown = hasStatusSegment && vendorStatusStore.worstHealth == .down
-        let active = badgeCountdown || pinCountdown
-        if active, countdownCancellable == nil {
-            countdownCancellable = Timer.publish(every: 1, on: .main, in: .common)
-                .autoconnect()
-                .sink { [weak self] _ in self?.updateMenuBarIcon() }
-        } else if !active {
-            countdownCancellable?.cancel()
-            countdownCancellable = nil
-        }
     }
 
     // MARK: - Click handling
@@ -773,7 +866,9 @@ final class StatusBarController: NSObject {
 
     @objc private func contextRefresh() {
         Task { await usageStore.refresh(force: true) }
-        Task { await codexStore.refresh(force: true) }
+        forEachProviderStore { store in
+            Task { await store.refresh(force: true) }
+        }
         // Every running added account too: the bar shows them all.
         guard settingsStore.claudeEnabled else { return }
         for store in accountsStore.runningExtraStores {
@@ -925,12 +1020,14 @@ final class StatusBarController: NSObject {
         let appView = MainAppView()
             .environmentObject(usageStore)
             .environmentObject(codexStore)
+            .environmentObject(providersStore)
             .environmentObject(themeStore)
             .environmentObject(settingsStore)
             .environmentObject(updateStore)
             .environmentObject(sessionStore)
             .environmentObject(vendorStatusStore)
             .environmentObject(accountsStore)
+            .environmentObject(customSourcesStore)
 
         let isOnboarding = !settingsStore.hasCompletedOnboarding
         let onboardingSize = NSSize(
@@ -953,6 +1050,10 @@ final class StatusBarController: NSObject {
         )
         window.isOpaque = false
         window.backgroundColor = .clear
+        // The window is drawn for a dark appearance only: on a Mac in light
+        // mode, its materials, menus and system greys turned light behind
+        // white text.
+        window.appearance = NSAppearance(named: .darkAqua)
         window.hasShadow = true
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden

@@ -31,6 +31,11 @@ enum CodexAuthState: Equatable {
         return CodexPlanType(rawPlan: plan)
     }
 
+    var expiresAt: Date? {
+        guard case .chatgpt(_, _, let expiresAt) = self else { return nil }
+        return expiresAt
+    }
+
     func isExpired(now: Date = Date()) -> Bool {
         guard case .chatgpt(_, _, let expiresAt) = self, let expiresAt else { return false }
         return expiresAt <= now

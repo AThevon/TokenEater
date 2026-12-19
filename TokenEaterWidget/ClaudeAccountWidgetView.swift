@@ -58,12 +58,18 @@ struct AccountWidgetHeaderTitle: View {
                         .layoutPriority(1)
                 }
             } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 4) {
-                        name.fixedSize()
-                        styled(Text(label), opacity: WidgetTokens.tertiary).fixedSize()
-                    }
+                // The main account is named "Claude" until it is renamed, and
+                // the label next to it says "Claude" too: once is enough.
+                if account.name.caseInsensitiveCompare(MetricProvider.claude.displayName) == .orderedSame {
                     name
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 4) {
+                            name.fixedSize()
+                            styled(Text(label), opacity: WidgetTokens.tertiary).fixedSize()
+                        }
+                        name
+                    }
                 }
             }
         }

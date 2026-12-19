@@ -76,21 +76,28 @@ final class MockNotificationService: NotificationServiceProtocol {
         lastReminderSchedule = (sessionResetsAt, weeklyResetsAt, toggles)
     }
 
-    var codexEvaluations: [(windows: [CodexWindowSnapshot], toggles: NotificationToggles)] = []
-    var codexTokenExpiredFires = 0
-    var codexRemindersCancelled = 0
+    var providerEvaluations: [(provider: ProviderID, windows: [ProviderWindowSnapshot], toggles: NotificationToggles)] = []
+    var providerTokenExpiredFires: [ProviderID] = []
+    var providerRemindersCancelled: [ProviderID] = []
 
-    func evaluateCodex(windows: [CodexWindowSnapshot], toggles: NotificationToggles) {
-        codexEvaluations.append((windows, toggles))
+    func evaluate(provider: ProviderID, windows: [ProviderWindowSnapshot], toggles: NotificationToggles) {
+        providerEvaluations.append((provider, windows, toggles))
     }
 
-    func notifyCodexTokenExpired(toggles: NotificationToggles) {
-        codexTokenExpiredFires += 1
+    func notifyTokenExpired(provider: ProviderID, toggles: NotificationToggles) {
+        providerTokenExpiredFires.append(provider)
     }
 
-    func cancelCodexReminders() {
-        codexRemindersCancelled += 1
+    func cancelReminders(provider: ProviderID) {
+        providerRemindersCancelled.append(provider)
     }
+
+    /// Codex's share of the calls above, for the tests written against it.
+    var codexEvaluations: [(windows: [ProviderWindowSnapshot], toggles: NotificationToggles)] {
+        providerEvaluations.filter { $0.provider == .codex }.map { (windows: $0.windows, toggles: $0.toggles) }
+    }
+    var codexTokenExpiredFires: Int { providerTokenExpiredFires.filter { $0 == .codex }.count }
+    var codexRemindersCancelled: Int { providerRemindersCancelled.filter { $0 == .codex }.count }
 
     func checkVendorHealth(_ status: VendorStatus, toggles: NotificationToggles) {
         vendorHealthChecks.append((status, toggles))
@@ -100,5 +107,11 @@ final class MockNotificationService: NotificationServiceProtocol {
 
     func purge(account: AccountID, includingDelivered: Bool) {
         purges.append((account, includingDelivered))
+    }
+
+    var providerPurges: [(provider: ProviderID, windowIDs: [String])] = []
+
+    func purge(provider: ProviderID, windowIDs: [String]) {
+        providerPurges.append((provider, windowIDs))
     }
 }

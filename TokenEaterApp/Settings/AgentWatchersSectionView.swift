@@ -25,7 +25,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.overlay.toggle"),
                         icon: settingsStore.overlayEnabled ? "checkmark" : "eye.slash",
                         isActive: settingsStore.overlayEnabled,
-                        accent: .blue,
+                        accent: DS.Palette.accentSettings,
                         style: .compact
                     ) {
                         settingsStore.overlayEnabled.toggle()
@@ -34,6 +34,7 @@ struct AgentWatchersSectionView: View {
 
                 styleGroup
                 behaviorGroup
+                keepAwakeGroup
                 legendGroup
                 terminalSetupRow
 
@@ -56,10 +57,26 @@ struct AgentWatchersSectionView: View {
 
     private var styleGroup: some View {
         groupSection(title: "settings.watchers.style", subtitle: "settings.watchers.style.hint") {
-            HStack(spacing: 12) {
-                stylePreviewCard(.frost)
-                stylePreviewCard(.neon)
+            // The previews are drawn at the overlay's real width, so a narrow
+            // window stacks them rather than pushing the page out of itself.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    stylePreviewCard(.frost)
+                    stylePreviewCard(.neon)
+                }
+                VStack(spacing: 12) {
+                    stylePreviewCard(.frost)
+                    stylePreviewCard(.neon)
+                }
             }
+        }
+    }
+
+    private func displayModeIcon(_ mode: WatcherDisplayMode) -> String {
+        switch mode {
+        case .branchPriority: return "arrow.triangle.branch"
+        case .projectAndBranch: return "folder.fill"
+        case .sessionTitle: return "text.quote"
         }
     }
 
@@ -74,8 +91,9 @@ struct AgentWatchersSectionView: View {
                     ForEach(WatcherDisplayMode.allCases, id: \.self) { mode in
                         BinaryChoiceChip(
                             label: mode.label,
-                            icon: mode == .branchPriority ? "arrow.triangle.branch" : "folder.fill",
-                            isActive: settingsStore.watcherDisplayMode == mode
+                            icon: displayModeIcon(mode),
+                            isActive: settingsStore.watcherDisplayMode == mode,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherDisplayMode = mode
                         }
@@ -90,7 +108,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: zone.localizedLabel,
                             icon: triggerIcon(zone),
-                            isActive: settingsStore.overlayTriggerZone == zone
+                            isActive: settingsStore.overlayTriggerZone == zone,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.overlayTriggerZone = zone
                         }
@@ -105,7 +124,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: interval.label,
                             icon: "arrow.clockwise",
-                            isActive: settingsStore.watcherScanInterval == interval
+                            isActive: settingsStore.watcherScanInterval == interval,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherScanInterval = interval
                         }
@@ -120,7 +140,8 @@ struct AgentWatchersSectionView: View {
                         BinaryChoiceChip(
                             label: visibility.label,
                             icon: "eye",
-                            isActive: settingsStore.watcherVisibility == visibility
+                            isActive: settingsStore.watcherVisibility == visibility,
+                            accent: DS.Palette.accentSettings
                         ) {
                             settingsStore.watcherVisibility = visibility
                         }
@@ -133,7 +154,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.dock"),
                         icon: "arrow.down.left.arrow.up.right.square",
                         isActive: settingsStore.overlayDockEffect,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.overlayDockEffect.toggle()
                     }
@@ -141,7 +162,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.leftside"),
                         icon: "rectangle.lefthalf.filled",
                         isActive: settingsStore.overlayLeftSide,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.overlayLeftSide.toggle()
                     }
@@ -149,7 +170,7 @@ struct AgentWatchersSectionView: View {
                         label: String(localized: "settings.watchers.animations"),
                         icon: "wand.and.sparkles",
                         isActive: settingsStore.watcherAnimationsEnabled,
-                        accent: .blue
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watcherAnimationsEnabled.toggle()
                     }
@@ -203,6 +224,27 @@ struct AgentWatchersSectionView: View {
         }
     }
 
+    // MARK: - Keep awake group
+
+    private var keepAwakeGroup: some View {
+        groupSection(title: "settings.watchers.keepAwake", subtitle: "settings.watchers.keepAwake.hint") {
+            VStack(alignment: .leading, spacing: 8) {
+                darkToggle(String(localized: "settings.watchers.keepAwake.toggle"), isOn: $settingsStore.overlay.watchersKeepAwake)
+                if settingsStore.watchersKeepAwake {
+                    let working = sessionStore.workingSessions().count
+                    Label(
+                        working == 0
+                            ? String(localized: "settings.watchers.keepAwake.idle")
+                            : String(localized: "settings.watchers.keepAwake.active"),
+                        systemImage: working == 0 ? "moon.zzz" : "cup.and.saucer.fill"
+                    )
+                    .font(.system(size: 11))
+                    .foregroundStyle(working == 0 ? .white.opacity(0.5) : DS.Palette.brandPrimary)
+                }
+            }
+        }
+    }
+
     // MARK: - Legend group
 
     private var legendGroup: some View {
@@ -212,14 +254,16 @@ struct AgentWatchersSectionView: View {
                     BinaryChoiceChip(
                         label: String(localized: "settings.watchers.legend.simple"),
                         icon: "circle.lefthalf.filled",
-                        isActive: !settingsStore.watchersDetailedMode
+                        isActive: !settingsStore.watchersDetailedMode,
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watchersDetailedMode = false
                     }
                     BinaryChoiceChip(
                         label: String(localized: "settings.watchers.legend.detailed"),
                         icon: "circle.hexagongrid.fill",
-                        isActive: settingsStore.watchersDetailedMode
+                        isActive: settingsStore.watchersDetailedMode,
+                        accent: DS.Palette.accentSettings
                     ) {
                         settingsStore.watchersDetailedMode = true
                     }
@@ -227,16 +271,11 @@ struct AgentWatchersSectionView: View {
 
                 Divider().opacity(0.12)
 
-                if settingsStore.watchersDetailedMode {
-                    statusRow(color: Color(red: 0.3, green: 0.78, blue: 0.52), label: String(localized: "settings.watchers.idle"))
-                    statusRow(color: Color(red: 0.95, green: 0.62, blue: 0.22), label: String(localized: "settings.watchers.thinking"))
-                    statusRow(color: Color(red: 0.38, green: 0.58, blue: 0.95), label: String(localized: "settings.watchers.executing"))
-                    statusRow(color: Color(red: 0.7, green: 0.45, blue: 0.95), label: String(localized: "settings.watchers.waiting"))
-                    statusRow(color: Color(red: 0.25, green: 0.85, blue: 0.85), label: String(localized: "settings.watchers.subagent"))
-                    statusRow(color: Color(red: 0.55, green: 0.55, blue: 0.60), label: String(localized: "settings.watchers.compacting"))
-                } else {
-                    statusRow(color: Color(red: 0.3, green: 0.78, blue: 0.52), label: String(localized: "settings.watchers.simple.idle"))
-                    statusRow(color: Color(red: 0.95, green: 0.62, blue: 0.22), label: String(localized: "settings.watchers.simple.working"))
+                ForEach(WatcherStatus.legend(detailed: settingsStore.watchersDetailedMode), id: \.self) { status in
+                    statusRow(
+                        color: settingsStore.watcherStyle == .neon ? status.neonColor : status.frostColor,
+                        label: status.legendLabel
+                    )
                 }
             }
             .animation(.spring(response: 0.32, dampingFraction: 0.85), value: settingsStore.watchersDetailedMode)
@@ -328,6 +367,7 @@ struct AgentWatchersSectionView: View {
         settingsStore.watcherScanInterval = .twoSeconds
         settingsStore.watcherVisibility = .thirtyMinutes
         settingsStore.watcherAnimationsEnabled = true
+        settingsStore.watchersKeepAwake = false
     }
 
     // MARK: - Style preview cards
@@ -358,7 +398,7 @@ struct AgentWatchersSectionView: View {
                 HStack(spacing: 6) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(isSelected ? .blue : .white.opacity(0.3))
+                        .foregroundStyle(isSelected ? DS.Palette.accentSettings : .white.opacity(0.3))
                     Text(style.label)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(isSelected ? .white : .white.opacity(0.6))
@@ -369,10 +409,10 @@ struct AgentWatchersSectionView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(isSelected ? Color.blue.opacity(0.12) : Color.white.opacity(0.03))
+                    .fill(isSelected ? DS.Palette.accentSettings.opacity(0.12) : Color.white.opacity(0.03))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12)
-                            .stroke(isSelected ? Color.blue.opacity(0.5) : Color.white.opacity(0.07), lineWidth: 1)
+                            .stroke(isSelected ? DS.Palette.accentSettings.opacity(0.5) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
             .scaleEffect(isSelected ? 1.0 : 0.99)
@@ -466,9 +506,6 @@ private struct TerminalSetupSheet: View {
     @State private var activeTab: Tab = .tmux
     @State private var copied: Tab? = nil
 
-    private let tmuxSnippet = """
-    set-option -g update-environment "TERM_PROGRAM"
-    """
     private let weztermSnippet = """
     wezterm.on('gui-startup', function()
       local script = os.getenv('HOME') .. '/Library/Application Support/com.tokeneater.shared/wezterm-watcher.sh'
@@ -487,7 +524,8 @@ private struct TerminalSetupSheet: View {
                     BinaryChoiceChip(
                         label: tab.displayName,
                         icon: tab.icon,
-                        isActive: activeTab == tab
+                        isActive: activeTab == tab,
+                        accent: DS.Palette.accentSettings
                     ) {
                         withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
                             activeTab = tab
@@ -506,6 +544,15 @@ private struct TerminalSetupSheet: View {
         .frame(width: 520)
         .background(.ultraThinMaterial)
         .background(Color.black.opacity(0.55))
+        .onAppear {
+            // Both snippets start a script that a first click would otherwise
+            // be the one to write: it has to be there before the user reloads
+            // their terminal's config.
+            DispatchQueue.global(qos: .utility).async {
+                ProcessResolver.installTmuxWatcherIfNeeded()
+                ProcessResolver.installWezTermWatcherIfNeeded()
+            }
+        }
     }
 
     private var header: some View {
@@ -589,7 +636,7 @@ private struct TerminalSetupSheet: View {
 
     private var activeSnippet: String {
         switch activeTab {
-        case .tmux:    return tmuxSnippet
+        case .tmux:    return ProcessResolver.tmuxConfigSnippet
         case .wezterm: return weztermSnippet
         case .kitty:   return kittySnippet
         }

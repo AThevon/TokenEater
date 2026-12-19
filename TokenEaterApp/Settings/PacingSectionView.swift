@@ -54,7 +54,7 @@ struct PacingSectionView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer()
-                        Toggle("", isOn: $settingsStore.display.smartColorEnabled)
+                        Toggle(String(localized: "settings.smartcolor.title"), isOn: $settingsStore.display.smartColorEnabled)
                             .toggleStyle(.switch)
                             .tint(DS.Palette.accentSettings)
                             .labelsHidden()
@@ -160,7 +160,7 @@ struct PacingSectionView: View {
                         }
                     }
                     Spacer()
-                    Toggle("", isOn: $settingsStore.pacing.workweekEnabled)
+                    Toggle(String(localized: "settings.pacing.workweek"), isOn: $settingsStore.pacing.workweekEnabled)
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }
@@ -176,7 +176,7 @@ struct PacingSectionView: View {
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.white.opacity(0.65))
                         Spacer()
-                        Toggle("", isOn: $settingsStore.pacing.hoursEnabled)
+                        Toggle(String(localized: "settings.pacing.workweek.hours"), isOn: $settingsStore.pacing.hoursEnabled)
                             .labelsHidden()
                             .toggleStyle(.switch)
                     }
@@ -289,12 +289,12 @@ struct PacingSectionView: View {
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .frame(width: 30, height: 30)
                 .background(
-                    Circle().fill(selected ? DS.Palette.brandPrimary.opacity(0.22) : Color.white.opacity(0.06))
+                    Circle().fill(selected ? DS.Palette.accentSettings.opacity(0.22) : Color.white.opacity(0.06))
                 )
                 .overlay(
-                    Circle().stroke(selected ? DS.Palette.brandPrimary.opacity(0.6) : Color.white.opacity(0.12), lineWidth: 1)
+                    Circle().stroke(selected ? DS.Palette.accentSettings.opacity(0.6) : Color.white.opacity(0.12), lineWidth: 1)
                 )
-                .foregroundStyle(selected ? DS.Palette.brandPrimary : Color.white.opacity(0.5))
+                .foregroundStyle(selected ? DS.Palette.accentSettings : Color.white.opacity(0.5))
         }
         .buttonStyle(.plain)
     }
@@ -322,12 +322,14 @@ struct PacingSectionView: View {
                     profileCard(profile)
                 }
             }
+            // The three cards share the tallest one's height.
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func profileCard(_ profile: SmartColorProfile) -> some View {
         let isActive = settingsStore.smartColorProfile == profile
-        let accent = DS.Palette.brandPrimary
+        let accent = DS.Palette.accentSettings
         return Button {
             withAnimation(DS.Motion.springSnap) {
                 settingsStore.smartColorProfile = profile
@@ -341,14 +343,11 @@ struct PacingSectionView: View {
                         .frame(width: 16)
                     Text(profileDisplayLabel(profile))
                         .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        // Clear of the checkmark in the corner.
+                        .padding(.trailing, isActive ? 6 : 0)
                         .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textSecondary)
-                    Spacer(minLength: 0)
-                    if isActive {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(accent)
-                            .transition(.scale.combined(with: .opacity))
-                    }
                 }
                 Text(profileHint(for: profile))
                     .font(.system(size: 10))
@@ -359,7 +358,7 @@ struct PacingSectionView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity, alignment: .topLeading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(isActive ? accent.opacity(0.14) : Color.white.opacity(0.03))
@@ -368,6 +367,15 @@ struct PacingSectionView: View {
                             .stroke(isActive ? accent.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
+            .overlay(alignment: .topTrailing) {
+                if isActive {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(accent)
+                        .padding(5)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -611,10 +619,14 @@ struct PacingSectionView: View {
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(range)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundStyle(.white.opacity(0.6))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 8)

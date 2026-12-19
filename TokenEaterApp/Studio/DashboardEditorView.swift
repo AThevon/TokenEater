@@ -106,7 +106,7 @@ struct DashboardEditorView: View {
                 // Marks, not prose. "Claude only" becomes "Claude, OpenAI and
                 // Gemini only" at four providers; a row of glyphs stays a row
                 // of glyphs however many there are.
-                if entry.block.providers.count < MetricProvider.allCases.count {
+                if entry.block.providers.count < ProviderRegistry.ids.count {
                     ProviderSupportBadge(
                         providers: entry.block.providers,
                         describes: entry.block.localizedName,
@@ -189,17 +189,29 @@ private struct HomeSectionsEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                caption("dashboard.layout.label")
-                HStack(spacing: 6) {
-                    ForEach(HomeLayout.allCases) { layout in
-                        layoutPill(layout)
+            // The arrangement only lays out two sections: from three, All
+            // folds every section into a row (`MonitoringColumns.usesRows`).
+            if order.count < MonitoringColumns.rowsFromSections {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    HStack(spacing: 6) {
+                        ForEach(HomeLayout.allCases) { layout in
+                            layoutPill(layout)
+                        }
                     }
+                    Text(settingsStore.homeLayout.localizedHelp)
+                        .font(.system(size: 10))
+                        .foregroundStyle(DS.Palette.textTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(settingsStore.homeLayout.localizedHelp)
-                    .font(.system(size: 10))
-                    .foregroundStyle(DS.Palette.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    caption("dashboard.layout.label")
+                    Text("dashboard.layout.rows")
+                        .font(.system(size: 11))
+                        .foregroundStyle(DS.Palette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -278,15 +290,15 @@ private struct HomeSectionsEditor: View {
                     .lineLimit(1)
             }
             .font(.system(size: 12, weight: isActive ? .semibold : .medium))
-            .foregroundStyle(isActive ? DS.Palette.accentHistory : DS.Palette.textSecondary)
+            .foregroundStyle(isActive ? DS.Palette.accentStudio : DS.Palette.textSecondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(isActive ? DS.Palette.accentHistory.opacity(0.14) : Color.white.opacity(0.05))
+                    .fill(isActive ? DS.Palette.accentStudio.opacity(0.14) : Color.white.opacity(0.05))
                     .overlay(
                         Capsule().stroke(
-                            isActive ? DS.Palette.accentHistory.opacity(0.5) : Color.white.opacity(0.08),
+                            isActive ? DS.Palette.accentStudio.opacity(0.5) : Color.white.opacity(0.08),
                             lineWidth: 1
                         )
                     )
@@ -307,8 +319,8 @@ private struct HomeSectionsEditor: View {
 
             ProviderGlyph(provider: section.provider, size: 12)
                 .foregroundStyle(DS.Palette.textSecondary)
-            // The dot's slot stays on Codex's row too, so every name starts
-            // at the same place.
+            // The dot's slot stays on every other provider's row too, so
+            // every name starts at the same place.
             if settingsStore.showsAccountMarkers {
                 if case .claude(let account) = section, let summary = settingsStore.claudeAccount(account) {
                     AccountDot(colorHex: summary.colorHex, size: 8)
@@ -346,8 +358,8 @@ private struct HomeSectionsEditor: View {
     }
 
     /// The account's own name, as on its section header and its mode pill;
-    /// "Claude" for the main account while it is the only one; "Codex" as
-    /// on its pill.
+    /// "Claude" for the main account while it is the only one; any other
+    /// provider's name from its descriptor, as on its pill.
     private func name(of section: HomeSection) -> String {
         switch section {
         case .claude(let account):
@@ -355,8 +367,8 @@ private struct HomeSectionsEditor: View {
                 return ProviderMode.claude.localizedLabel
             }
             return summary.name
-        case .codex:
-            return ProviderMode.codex.localizedLabel
+        case .provider(let id):
+            return ProviderMode.provider(id).localizedLabel
         }
     }
 

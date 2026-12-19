@@ -10,6 +10,12 @@ struct HistoryView: View {
     /// and re-entries hit warm data.
     @ObservedObject var store: HistoryStore
     @EnvironmentObject private var settingsStore: SettingsStore
+    @EnvironmentObject private var accountsStore: AccountsStore
+    @StateObject private var sources = HistorySourcesModel()
+    /// Suggestions waved away on this page, one path per line. The sheet
+    /// still offers them.
+    @AppStorage("historyFolderSuggestionsDismissed") private var dismissedSuggestions = ""
+    @AppStorage("historyFewSessionsNudgeDismissed") private var fewSessionsNudgeDismissed = false
     @State private var hoveredBucket: HistoryBucket?
     @State private var chartReveal: Double = 1.0
     @State private var topProjectHovered = false
@@ -28,6 +34,15 @@ struct HistoryView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.md) {
                 heroCard
                 toolbar
+                if let nudge = sourcesNudge {
+                    HistorySourcesNudgeBanner(
+                        nudge: nudge,
+                        onAdd: addSuggestion,
+                        onManage: openHistoryFolders,
+                        onDismiss: { dismiss(nudge) }
+                    )
+                    .transition(.opacity)
+                }
                 chartCard
                 footerChips
             }
@@ -50,6 +65,20 @@ struct HistoryView: View {
             // the reload runs, so there's no flash of empty state.
             store.reload()
         }
+        .onReceive(accountsStore.$records) { records in
+            // On appear, and whenever a History folder or an account comes
+            // or goes: a folder just added stops being suggested.
+            sources.scan(records: records)
+        }
+        .onDisappear { sources.stop() }
+        .sheet(isPresented: $sources.showsSheet) {
+            HistoryFoldersSheet(
+                accountID: sources.sheetAccount,
+                isPresented: $sources.showsSheet,
+                choosesAccount: sources.sheetChoosesAccount
+            )
+        }
+        .animation(DS.Motion.easeInOut, value: sourcesNudge)
         .onChange(of: settingsStore.activeProviderMode) { _, mode in
             store.providerMode = mode
             syncAccountFilter(modeChanged: true)
@@ -131,9 +160,11 @@ struct HistoryView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                breakdownLine(label: "history.hero.active", value: total)
+                // The total is the big number on the left: no second copy
+                // of it here.
                 breakdownLine(label: "history.hero.cached", value: cached)
                 breakdownLine(label: "history.hero.cacheHit", percent: cacheHit)
+                breakdownLine(label: "history.hero.perSession", value: store.summary.averagePerSession)
             }
             .font(DS.Typography.label)
 
@@ -188,7 +219,9 @@ struct HistoryView: View {
     private func deltaBadge(_ percent: Double, previous: Int) -> some View {
         let positive = percent >= 0
         let symbol = positive ? "arrow.up.right" : "arrow.down.right"
-        let color = positive ? DS.Palette.accentStats : DS.Palette.accentHistory
+        // Neutral either way: more tokens is neither good nor bad in itself,
+        // and green or orange here read as a verdict.
+        let color = DS.Palette.textSecondary
         let sign = positive ? "+" : ""
         return HStack(spacing: 5) {
             Image(systemName: symbol)
@@ -246,23 +279,72 @@ struct HistoryView: View {
 
     private var toolbar: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            if showsAccountPicker {
-                // Side by side while the window is wide enough, stacked below.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DS.Spacing.sm) {
-                        rangePicker
-                        Spacer(minLength: DS.Spacing.sm)
-                        accountPicker
-                    }
-                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                        rangePicker
-                        accountPicker
-                    }
-                }
-            } else {
+            // The account comes from the window bar's mode switcher: a
+            // second account picker here used to say the same thing.
+            HStack(spacing: DS.Spacing.sm) {
                 rangePicker
+                Spacer(minLength: DS.Spacing.sm)
+                if showsClaude {
+                    HistorySourcesButton(
+                        extraFolders: HistorySources.extraFolderCount(
+                            records: accountsStore.records,
+                            accountFilter: store.accountFilter,
+                            home: ClaudeConfigDirResolver.realHome()
+                        ),
+                        hasSuggestion: !sources.suggestions.isEmpty,
+                        action: openHistoryFolders
+                    )
+                }
             }
             filterChips
+        }
+    }
+
+    // MARK: - Sources (History folders)
+
+    /// Claude is on screen: All, or Claude mode. Another provider's mode has
+    /// no Claude folder to add.
+    private var showsClaude: Bool {
+        let provider = settingsStore.activeProviderMode.provider
+        return provider == nil || provider == .claude
+    }
+
+    private var sourcesNudge: HistorySources.Nudge? {
+        HistorySources.nudge(
+            showsClaude: showsClaude,
+            hasLoaded: store.hasLoadedOnce && !store.isLoading,
+            sessions: store.summary.sessionsCount,
+            range: store.range,
+            suggestions: sources.suggestions,
+            dismissed: HistorySources.dismissedPaths(from: dismissedSuggestions),
+            fewSessionsDismissed: fewSessionsNudgeDismissed
+        )
+    }
+
+    private var sheetTarget: (account: AccountID, picks: Bool) {
+        HistorySources.sheetTarget(accountFilter: store.accountFilter, accounts: accounts.map(\.id))
+    }
+
+    private func openHistoryFolders() {
+        sources.presentSheet(for: sheetTarget)
+    }
+
+    /// One click when the page reads one account; the sheet, to pick the
+    /// account, when it adds several up. The add reaches `MainAppView`,
+    /// which reloads History.
+    private func addSuggestion(_ suggestion: HistoryFolderSuggestion) {
+        let target = sheetTarget
+        guard !target.picks else { return sources.presentSheet(for: target) }
+        if case .some(.added) = accountsStore.addHistoryFolder(suggestion.path, for: target.account) { return }
+        sources.presentSheet(for: target)
+    }
+
+    private func dismiss(_ nudge: HistorySources.Nudge) {
+        switch nudge {
+        case .suggestion(let suggestion):
+            dismissedSuggestions = HistorySources.dismissing(suggestion.path, in: dismissedSuggestions)
+        case .fewSessions:
+            fewSessionsNudgeDismissed = true
         }
     }
 
@@ -272,79 +354,20 @@ struct HistoryView: View {
     /// are on disk whether or not their usage is being polled.
     private var accounts: [ClaudeAccountSummary] { settingsStore.claudeAccounts }
 
-    /// In All, from two tracked accounts. Claude mode already names its
-    /// account in the window bar, and one account has nothing to choose.
-    private var showsAccountPicker: Bool {
-        settingsStore.activeProviderMode == .all && accounts.count >= 2
-    }
-
     /// Points History at the right Claude folders: the account Claude mode
-    /// shows, every account in Codex mode (whose Claude half is gated off
-    /// anyway), and in All the account the chips picked, which a mode switch
-    /// resets to all of them.
+    /// shows, and every account in All and in another provider's mode (whose
+    /// Claude half is gated off anyway). The window bar's mode is the only picker.
     private func syncAccountFilter(modeChanged: Bool) {
         let target: AccountID?
         switch settingsStore.activeProviderMode {
         case .claude:
             target = accounts.count >= 2 ? settingsStore.focusedClaudeAccount : nil
-        case .codex:
+        // All reads every account; any other provider's mode has no Claude
+        // half to narrow.
+        default:
             target = nil
-        case .all:
-            if !modeChanged, let current = store.accountFilter,
-               accounts.count >= 2, accounts.contains(where: { $0.id == current }) {
-                target = current
-            } else {
-                target = nil
-            }
         }
         if store.accountFilter != target { store.accountFilter = target }
-    }
-
-    /// Which Claude accounts History adds up: all of them, or one. Codex,
-    /// when tracked, stays in either way: these chips only narrow Claude.
-    private var accountPicker: some View {
-        HStack(spacing: 2) {
-            ProviderGlyph(provider: .claude, size: 10)
-                .foregroundStyle(DS.Palette.textTertiary)
-                .padding(.horizontal, 6)
-                .help(String(localized: "history.accounts.help"))
-            accountSegment(nil, label: String(localized: "history.accounts.all"), colorHex: nil)
-            ForEach(accounts) { account in
-                accountSegment(account.id, label: account.name, colorHex: account.colorHex)
-                    .help(account.name)
-            }
-        }
-        .padding(3)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(DS.Palette.glassFill)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(DS.Palette.glassBorderLo, lineWidth: 1)
-                )
-        )
-    }
-
-    private func accountSegment(_ id: AccountID?, label: String, colorHex: String?) -> some View {
-        let isActive = store.accountFilter == id
-        return Button {
-            store.accountFilter = id
-        } label: {
-            HStack(spacing: 5) {
-                if let colorHex {
-                    AccountDot(colorHex: colorHex, size: 7)
-                }
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textTertiary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(rangeBackground(active: isActive))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 
     private var rangePicker: some View {
@@ -400,12 +423,14 @@ struct HistoryView: View {
                        total: store.buckets.reduce(0) { $0 + $1.totalActive },
                        color: DS.Palette.accentHistory,
                        isPresent: true)
-            ForEach(store.availableFamilies, id: \.self) { family in
+            // A family with nothing in the range is left out rather than
+            // drawn as a dimmed "0" next to the others.
+            ForEach(store.availableFamilies.filter { store.activeFamilies.contains($0) || store.filter == .family($0) }, id: \.self) { family in
                 filterChip(
                     filter: .family(family),
                     label: family.displayName,
                     total: store.familyTotals[family] ?? 0,
-                    color: chipColor(for: family),
+                    color: legendColor(for: family),
                     isPresent: store.activeFamilies.contains(family)
                 )
             }
@@ -478,6 +503,13 @@ struct HistoryView: View {
             }
             .frame(height: 268)
             .frame(maxWidth: .infinity)
+            .overlay {
+                if let progress = store.parseProgress {
+                    HistoryParseProgressBox(progress: progress)
+                        .transition(.opacity)
+                }
+            }
+            .animation(DS.Motion.easeInOut, value: store.parseProgress == nil)
         }
         .padding(DS.Spacing.md)
         .frame(maxWidth: .infinity)
@@ -621,19 +653,19 @@ struct HistoryView: View {
                 }
             }
 
-            if filteredTotal == 0 {
+            if filteredTotal == 0 && store.parseProgress == nil {
                 filterEmptyOverlay
             }
         }
         .chartForegroundStyleScale(domain: visibleKinds.map { $0.displayName },
                                    range: visibleKinds.map { gradient(for: $0) })
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisValueLabel {
                     if let intValue = value.as(Int.self) {
                         Text(TokenFormatter.compact(intValue))
-                            .font(.system(size: 9))
-                            .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
+                            .font(.system(size: 10))
+                            .foregroundStyle(DS.Palette.textTertiary)
                             .monospacedDigit()
                     }
                 }
@@ -645,8 +677,8 @@ struct HistoryView: View {
             AxisMarks(values: .automatic(desiredCount: 7)) { _ in
                 AxisValueLabel(format: store.range.isHourly ? .dateTime.hour() : .dateTime.month(.abbreviated).day(),
                                centered: true)
-                    .font(.system(size: 9))
-                    .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
+                    .font(.system(size: 10))
+                    .foregroundStyle(DS.Palette.textTertiary)
             }
         }
         .chartLegend(.hidden)
@@ -856,19 +888,43 @@ struct HistoryView: View {
         }
     }
 
+    /// The provider whose mode is on screen when its tool keeps no
+    /// transcripts History can read: its page can only ever be empty, and
+    /// says why rather than inviting the user to go and use it.
+    private var providerWithoutHistory: ProviderID? {
+        guard let provider = settingsStore.activeProviderMode.provider, provider != .claude,
+              let descriptor = ProviderRegistry.descriptor(for: provider),
+              !descriptor.supports(.history) else { return nil }
+        return provider
+    }
+
     private var emptyState: some View {
-        VStack(spacing: DS.Spacing.sm) {
+        let unsupported = providerWithoutHistory
+        return VStack(spacing: DS.Spacing.sm) {
             Image(systemName: "tray")
                 .font(.system(size: 28, weight: .light))
                 .foregroundStyle(DS.Palette.textTertiary.opacity(0.5))
-            Text(String(localized: "history.empty.title"))
+            Text(unsupported.map {
+                String(format: String(localized: "history.empty.unsupported.title"), $0.displayName)
+            } ?? String(localized: "history.empty.title"))
                 .font(DS.Typography.body)
                 .foregroundStyle(DS.Palette.textSecondary)
-            Text(String(localized: "history.empty.subtitle"))
+            Text(unsupported.map {
+                String(format: String(localized: "history.empty.unsupported.subtitle"), $0.displayName)
+            } ?? String(localized: "history.empty.subtitle"))
                 .font(DS.Typography.label)
                 .foregroundStyle(DS.Palette.textTertiary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 320)
+            // No sessions here does not have to be the end: Claude Code may
+            // run on another machine whose transcripts are synced here.
+            if unsupported == nil && showsClaude {
+                HistoryEmptySourcesPrompt(
+                    suggestion: sources.suggestions.first,
+                    onAdd: addSuggestion,
+                    onManage: openHistoryFolders
+                )
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -957,7 +1013,7 @@ struct HistoryView: View {
                 }
             }
             .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
+                AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                     AxisValueLabel {
                         if let intValue = value.as(Int.self) {
                             Text("\(intValue)")
@@ -1222,9 +1278,9 @@ struct HistoryView: View {
     private var footerChips: some View {
         HStack(spacing: 8) {
             chipCard(
-                label: "history.chip.cacheHit",
-                value: formatPercent(store.summary.cacheHitRate * 100),
-                sub: String(format: String(localized: "history.chip.cacheHit.sub"), TokenFormatter.compact(store.summary.totalCached))
+                label: store.range.isHourly ? "history.chip.avgPerHour" : "history.chip.avgPerDay",
+                value: TokenFormatter.compact(store.summary.averagePerPeriod),
+                sub: averagePeriodSub
             )
             chipCard(
                 label: "history.chip.heaviest",
@@ -1238,28 +1294,66 @@ struct HistoryView: View {
                 sub: topModelSub
             )
             chipCard(
-                label: "history.chip.avgPerSession",
-                value: TokenFormatter.compact(store.summary.averagePerSession),
-                sub: String(format: String(localized: "history.chip.avgPerSession.sub"), store.summary.sessionsCount)
+                label: "history.chip.inputOutput",
+                value: inputOutputValue,
+                sub: String(format: String(localized: "history.chip.inputOutput.sub"),
+                            TokenFormatter.compact(store.summary.inputTokens),
+                            TokenFormatter.compact(store.summary.outputTokens)),
+                shortSub: TokenFormatter.compact(store.summary.inputTokens) + " · "
+                    + TokenFormatter.compact(store.summary.outputTokens)
             )
         }
     }
 
-    private func chipCard(label: String.LocalizationValue, value: String, sub: String) -> some View {
+    /// "over 7 days": how many days (hours on 24h) the average divides by.
+    private var averagePeriodSub: String {
+        let count = store.summary.periodCount
+        let format: String
+        switch (store.range.isHourly, count == 1) {
+        case (true, true): format = String(localized: "history.chip.avgPerHour.sub.one")
+        case (true, false): format = String(localized: "history.chip.avgPerHour.sub")
+        case (false, true): format = String(localized: "history.chip.avgPerDay.sub.one")
+        case (false, false): format = String(localized: "history.chip.avgPerDay.sub")
+        }
+        return String(format: format, count)
+    }
+
+    /// "71% / 29%": input then output, as shares of the active tokens.
+    private var inputOutputValue: String {
+        guard let share = store.summary.inputShare else { return String(localized: "history.empty.dash") }
+        let input = Int((share * 100).rounded())
+        return String(format: String(localized: "history.chip.inputOutput.value"), input, 100 - input)
+    }
+
+    private func chipSub(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(DS.Palette.textTertiary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    /// `shortSub` replaces `sub` when the chip is too narrow for it, before
+    /// anything would be cut.
+    private func chipCard(label: String.LocalizationValue, value: String, sub: String, shortSub: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 3) {
+            // One line, so the chips of a row stay level in a narrow window.
             Text(String(localized: label))
                 .font(DS.Typography.micro)
                 .tracking(0.8)
                 .foregroundStyle(DS.Palette.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value)
                 .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(DS.Palette.textPrimary)
                 .monospacedDigit()
-            Text(sub)
-                .font(.system(size: 10))
-                .foregroundStyle(DS.Palette.textTertiary)
                 .lineLimit(1)
-                .truncationMode(.middle)
+                .minimumScaleFactor(0.75)
+            ViewThatFits(in: .horizontal) {
+                chipSub(sub)
+                if let shortSub { chipSub(shortSub) }
+            }
         }
         .padding(DS.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1280,6 +1374,8 @@ struct HistoryView: View {
                         .font(DS.Typography.micro)
                         .tracking(0.8)
                         .foregroundStyle(DS.Palette.textTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                     Spacer(minLength: 0)
                     Image(systemName: "list.bullet")
                         .font(.system(size: 8, weight: .semibold))
@@ -1348,7 +1444,7 @@ struct HistoryView: View {
     }
 
     private var heaviestSub: String {
-        guard let bucket = store.summary.heaviestBucket else { return "—" }
+        guard let bucket = store.summary.heaviestBucket else { return String(localized: "history.empty.dash") }
         return String(format: String(localized: "history.chip.heaviest.sub"), TokenFormatter.compact(bucket.totalActive))
     }
 
@@ -1356,11 +1452,11 @@ struct HistoryView: View {
         guard let project = store.summary.topProject else {
             return String(localized: "history.empty.dash")
         }
-        return URL(fileURLWithPath: project.path).lastPathComponent
+        return ProjectTotal.displayName(for: project.path)
     }
 
     private var topProjectSub: String {
-        guard let project = store.summary.topProject else { return "—" }
+        guard let project = store.summary.topProject else { return String(localized: "history.empty.dash") }
         return String(format: String(localized: "history.chip.topProject.sub"), TokenFormatter.compact(project.tokens))
     }
 
@@ -1372,7 +1468,7 @@ struct HistoryView: View {
     }
 
     private var topModelSub: String {
-        guard let model = store.summary.topModel else { return "—" }
+        guard let model = store.summary.topModel else { return String(localized: "history.empty.dash") }
         let total = store.summary.totalActive
         let pct = total == 0 ? 0 : Int(Double(model.tokens) / Double(total) * 100)
         return String(format: String(localized: "history.chip.topModel.sub"), pct)
@@ -1398,6 +1494,17 @@ struct HistoryView: View {
         }
     }
 
+    /// The chip is the chart's only key, so it wears the colour of the
+    /// family's bars: the version that weighs most in the range.
+    private func legendColor(for family: ModelFamily) -> Color {
+        var totals: [ModelKind: Int] = [:]
+        for bucket in store.buckets {
+            for (kind, tokens) in bucket.tokensByModel where kind.family == family { totals[kind, default: 0] += tokens }
+        }
+        guard let top = totals.max(by: { $0.value < $1.value })?.key else { return chipColor(for: family) }
+        return gradient(for: top)
+    }
+
     private func chipColor(for family: ModelFamily) -> Color {
         switch family {
         case .fable:  return Color(hex: "#E86FC4")
@@ -1405,7 +1512,7 @@ struct HistoryView: View {
         case .sonnet: return Color(hex: "#5BC489")
         case .haiku:  return Color(hex: "#4FB7B0")
         default:
-            guard family.isCodex else { return Color(hex: "#9B8BD9") }
+            guard family.provider != .claude else { return Color(hex: "#9B8BD9") }
             let palette = ["#6AAEF5", "#B695F5", "#55C8D9", "#E58FAD", "#80A8E8"]
             let hash = family.rawValue.utf8.reduce(UInt64(5381)) { ($0 &* 33) &+ UInt64($1) }
             return Color(hex: palette[Int(hash % UInt64(palette.count))])
@@ -1509,7 +1616,7 @@ private struct ProjectsStatsList: View {
                 hoveredPath = hovering ? project.path : nil
             }
         }
-        .help(project.path)
+        .help(project.paths.joined(separator: "\n"))
         .opacity(reduceMotion || revealed ? 1 : 0)
         .animation(rowAnimation(rank: rank), value: revealed)
     }

@@ -91,14 +91,44 @@ struct ComposablePopoverView: View {
 /// through the environment so it observes whichever store that is.
 private struct PopoverScopedBody: View {
     @EnvironmentObject private var usageStore: UsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
+    @EnvironmentObject private var settingsStore: SettingsStore
+
+    /// Whether the popover shows this provider's numbers right now, so a
+    /// banner never speaks for one the mode leaves out.
+    private func shows(_ provider: MetricProvider) -> Bool {
+        settingsStore.activeProviders.contains(provider) && settingsStore.activeProviderMode.shows(provider)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            if usageStore.hasError {
+            if usageStore.hasError, shows(.claude) {
                 PopoverErrorBanner()
+            }
+            // One banner per other provider the popover shows, each
+            // observing its own store (it draws nothing while all is well).
+            ForEach(providersStore.orderedStores.filter { shows($0.descriptor.id) }, id: \.descriptor.id) { store in
+                PopoverProviderBannerSlot(store: store)
             }
 
             PopoverGrid()
+        }
+    }
+}
+
+/// The error banner of one provider but Claude, shown while its store has
+/// an error. Codex keeps the banner that speaks its login states; any other
+/// provider gets the one built from its descriptor.
+private struct PopoverProviderBannerSlot: View {
+    @ObservedObject var store: ProviderUsageStore
+
+    var body: some View {
+        if store.hasError {
+            if store.descriptor.id == .codex {
+                PopoverCodexErrorBanner()
+            } else {
+                PopoverProviderErrorBanner(store: store)
+            }
         }
     }
 }
@@ -112,13 +142,13 @@ private struct PopoverScopedBody: View {
 /// which SwiftUI documents as undefined geometry).
 ///
 /// Once two Claude accounts run, the All popover is split into sections, one
-/// per run of an account's cells (and Codex's), each under a header naming
+/// per run of an account's cells (and each other provider's), each under a header naming
 /// it (`PopoverSectionGrouping`), and every Claude cell reads its own
 /// account's store. Cells then glide within their section only. Below two
 /// accounts it is the one flat grid it always was.
 private struct PopoverGrid: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -128,6 +158,8 @@ private struct PopoverGrid: View {
     /// Repaints the grid when an added account's numbers change, since a
     /// cell's presence depends on them.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// The same for every other provider's numbers.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
 
     @State private var appeared = false
 
@@ -161,6 +193,7 @@ private struct PopoverGrid: View {
         .onChange(of: settingsStore.claudeAccounts) { _, _ in
             accountStores.track(accountsStore.runningExtraStores)
         }
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     /// Sections only in All, where several accounts share the popover. Claude
@@ -211,7 +244,7 @@ private struct PopoverGrid: View {
     /// scope's own store for everything else. Nil for a Claude cell whose
     /// account is not running, which is then not drawn at all.
     private func store(for element: PopoverElement) -> UsageStore? {
-        guard element.kind.provider == .claude else { return usageStore }
+        guard element.provider == .claude else { return usageStore }
         guard let account = settingsStore.effectiveAccount(for: element.account) else { return nil }
         return accountsStore.usageStore(for: account) ?? usageStore
     }
@@ -228,7 +261,15 @@ private struct PopoverGrid: View {
         ).elements
         return drawn.filter { element in
             guard let store = store(for: element) else { return false }
-            return PopoverMetricResolver.isVisible(element.kind, usage: store, codex: codexStore, settings: settingsStore)
+            return PopoverMetricResolver.isVisible(element, usage: store, providers: providersStore, settings: settingsStore)
+        }
+    }
+
+    private func hasLastNumbers(_ element: PopoverElement, store: UsageStore) -> Bool {
+        switch element.provider {
+        case .claude: return store.lastNumbersDate != nil
+        case nil: return false
+        case let provider?: return providersStore.store(for: provider)?.lastNumbersDate != nil
         }
     }
 
@@ -250,8 +291,7 @@ private struct PopoverGrid: View {
             .environmentObject(cellStore)
             // A login that no longer answers keeps its last numbers, greyed:
             // its section header says how old they are.
-            .lastNumbersDimmed(element.kind.provider == .claude && !element.kind.isChrome
-                               && cellStore.lastNumbersDate != nil)
+            .lastNumbersDimmed(!element.kind.isChrome && hasLastNumbers(element, store: cellStore))
             .overlay {
                 if selected {
                     RoundedRectangle(cornerRadius: 12)
@@ -297,13 +337,14 @@ private struct PopoverGrid: View {
 // MARK: - Section headers
 
 /// The line above an account's section in the All popover: whose numbers
-/// follow, and how fresh they are. Codex gets one too, so the sections read
-/// as peers.
+/// follow, and how fresh they are. Every other provider gets one too, so the
+/// sections read as peers.
 private struct PopoverSectionHeader: View {
     let key: PopoverSectionGrouping.Key
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    @EnvironmentObject private var providersStore: ProvidersStore
 
     var body: some View {
         switch key {
@@ -311,8 +352,10 @@ private struct PopoverSectionHeader: View {
             if let account = settingsStore.claudeAccount(id), let store = accountsStore.usageStore(for: id) {
                 ClaudeAccountSectionHeader(account: account, store: store)
             }
-        case .codex:
-            CodexSectionHeader()
+        case .provider(let id):
+            if let store = providersStore.store(for: id) {
+                ProviderSectionHeader(store: store)
+            }
         case .neutral:
             EmptyView()
         }
@@ -402,20 +445,44 @@ private struct ClaudeAccountSectionHeader: View {
     }
 }
 
-private struct CodexSectionHeader: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+/// A provider's header: its mark and name, then what is wrong in the words
+/// the Claude accounts' headers use, or its plan when all is well.
+private struct ProviderSectionHeader: View {
+    @ObservedObject var store: ProviderUsageStore
+
+    /// Calm for the first hour after the login stopped answering, like the
+    /// Claude accounts' headers.
+    private var alert: String? {
+        switch store.errorState {
+        case .none: return nil
+        case .rateLimited: return String(localized: "popover.account.rateLimited")
+        case .networkError: return String(localized: "popover.account.offline")
+        case .tokenUnavailable:
+            if let last = store.lastNumbersDate {
+                return String(localized: "popover.account.expired") + " · "
+                    + last.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+            }
+            guard !store.isAwaitingRefresh else { return nil }
+            return String(localized: store.auth.isTrackable ? "popover.account.expired" : "popover.account.noLogin")
+        }
+    }
 
     var body: some View {
         HStack(spacing: 5) {
-            ProviderGlyph(provider: .codex, size: 9)
+            ProviderGlyph(provider: store.descriptor.id, size: 9)
                 .foregroundStyle(.white.opacity(0.6))
-            Text(ProviderMode.codex.localizedLabel)
+            Text(store.descriptor.id.displayName)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.75))
                 .lineLimit(1)
             Spacer(minLength: 6)
-            if codexStore.planType != .unknown {
-                Text(codexStore.planType.displayLabel)
+            if let alert {
+                Text(alert)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(DS.Palette.semanticWarning.opacity(0.9))
+                    .lineLimit(1)
+            } else if let plan = PopoverMetricResolver.planLabel(of: store) {
+                Text(plan)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.4))
                     .lineLimit(1)

@@ -156,6 +156,97 @@ final class NotificationSettingsStore: ObservableObject {
 
     static func tokenExpiredDefault(isExistingInstall: Bool) -> Bool { !isExistingInstall }
 
+    // MARK: - Other providers
+
+    /// Bumped on every write of another provider's switch, so a view reading
+    /// them through `toggles(for:)` repaints.
+    @Published private(set) var providerTogglesRevision = 0
+
+    /// Every switch of `ProviderNotificationToggles`, with the name its key
+    /// ends in and its first-launch default. Codex's keep their 6.x keys
+    /// (`notifCodex*`, the properties above) and never read this.
+    static let providerSwitches: [(path: WritableKeyPath<ProviderNotificationToggles, Bool>, name: String, default: Bool)] = [
+        (\.enabled, "enabled", true),
+        (\.trackSession, "trackSession", true),
+        (\.trackDaily, "trackDaily", true),
+        (\.trackWeekly, "trackWeekly", true),
+        (\.trackMonthly, "trackMonthly", true),
+        (\.trackModels, "trackModels", true),
+        (\.windowReset, "windowReset", true),
+        (\.resetReminderSession, "resetReminderSession", false),
+        (\.resetReminderDaily, "resetReminderDaily", false),
+        (\.resetReminderWeekly, "resetReminderWeekly", false),
+        (\.resetReminderMonthly, "resetReminderMonthly", false),
+        // Off, like Codex's: the alert repeats every hour while the login fails.
+        (\.tokenExpired, "tokenExpired", false),
+    ]
+
+    /// Where one switch of a provider added after Codex is stored: its
+    /// descriptor's `notificationsEnabled` for the sub-master
+    /// (`provider.<id>.notifications.enabled`), siblings of it for the rest.
+    static func key(_ name: String, for provider: ProviderID) -> String {
+        let enabledKey = ProviderRegistry.descriptor(for: provider)?.storage.notificationsEnabled
+            ?? ProviderStorageKeys.namespaced(provider).notificationsEnabled
+        guard name != "enabled" else { return enabledKey }
+        let base = enabledKey.hasSuffix(".enabled") ? String(enabledKey.dropLast(".enabled".count)) : enabledKey
+        return base + "." + name
+    }
+
+    /// One provider's switches as stored: Codex's properties, or the keys
+    /// of a provider added after it. Not for Claude.
+    func toggles(for provider: ProviderID) -> ProviderNotificationToggles {
+        if provider == .codex { return codexToggles }
+        var toggles = ProviderNotificationToggles()
+        for entry in Self.providerSwitches {
+            toggles[keyPath: entry.path] = SettingsDefaults.bool(key: Self.key(entry.name, for: provider), default: entry.default)
+        }
+        return toggles
+    }
+
+    /// Writes one switch of a provider: through Codex's own property, or
+    /// under the provider's key.
+    func setToggle(_ path: WritableKeyPath<ProviderNotificationToggles, Bool>, to value: Bool, for provider: ProviderID) {
+        if provider == .codex {
+            var toggles = codexToggles
+            toggles[keyPath: path] = value
+            applyCodex(toggles)
+            return
+        }
+        guard let entry = Self.providerSwitches.first(where: { $0.path == path }) else { return }
+        UserDefaults.standard.set(value, forKey: Self.key(entry.name, for: provider))
+        providerTogglesRevision += 1
+    }
+
+    /// Every registered provider's switches but Claude's and Codex's, for
+    /// `NotificationToggles.providers`.
+    func otherProviderToggles() -> [ProviderID: ProviderNotificationToggles] {
+        var all: [ProviderID: ProviderNotificationToggles] = [:]
+        for descriptor in ProviderRegistry.others where descriptor.id != .codex {
+            all[descriptor.id] = toggles(for: descriptor.id)
+        }
+        return all
+    }
+
+    /// Back to the first-launch defaults, for every provider added after Codex.
+    func resetOtherProviderToggles() {
+        for descriptor in ProviderRegistry.others where descriptor.id != .codex {
+            for entry in Self.providerSwitches {
+                UserDefaults.standard.set(entry.default, forKey: Self.key(entry.name, for: descriptor.id))
+            }
+        }
+        providerTogglesRevision += 1
+    }
+
+    private func applyCodex(_ toggles: ProviderNotificationToggles) {
+        if codexEnabled != toggles.enabled { codexEnabled = toggles.enabled }
+        if codexTrackSession != toggles.trackSession { codexTrackSession = toggles.trackSession }
+        if codexTrackWeekly != toggles.trackWeekly { codexTrackWeekly = toggles.trackWeekly }
+        if codexWindowReset != toggles.windowReset { codexWindowReset = toggles.windowReset }
+        if codexResetReminderSession != toggles.resetReminderSession { codexResetReminderSession = toggles.resetReminderSession }
+        if codexResetReminderWeekly != toggles.resetReminderWeekly { codexResetReminderWeekly = toggles.resetReminderWeekly }
+        if codexTokenExpired != toggles.tokenExpired { codexTokenExpired = toggles.tokenExpired }
+    }
+
     /// Bundle handed to `NotificationService` on every Codex refresh.
     var codexToggles: CodexNotificationToggles {
         CodexNotificationToggles(

@@ -16,19 +16,43 @@ struct DisplaySectionView: View {
                     label: String(localized: "settings.menubar.toggle"),
                     icon: settingsStore.showMenuBar ? "checkmark" : "eye.slash",
                     isActive: settingsStore.showMenuBar,
-                    accent: .blue,
+                    accent: DS.Palette.accentStudio,
                     style: .compact
                 ) {
                     settingsStore.showMenuBar.toggle()
                 }
             },
             previewFooter: {
+                if settingsStore.showsAccountMarkers {
+                    accountsGroup
+                }
                 colorsGroup
                 StudioResetButton {
                     resetDisplayDefaults()
                 }
             }
         )
+    }
+
+    // MARK: - Accounts group
+
+    /// The ring in front of each Claude account's numbers. Shown only while
+    /// two accounts run, the only time the bar draws one.
+    private var accountsGroup: some View {
+        groupSection(title: "menuBar.editor.accounts", subtitle: "menuBar.editor.accounts.hint") {
+            HStack {
+                Text("menuBar.editor.accounts.ring")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Toggle(String(localized: "menuBar.editor.accounts.ring"), isOn: $settingsStore.display.showMenuBarAccountRings)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .tint(DS.Palette.accentStudio)
+                    .labelsHidden()
+                    .accessibilityLabel(Text("menuBar.editor.accounts.ring"))
+            }
+        }
     }
 
     // MARK: - Colors group
@@ -160,6 +184,7 @@ struct DisplaySectionView: View {
         }
         settingsStore.resetTextColorHex = ""
         settingsStore.sessionPeriodColorHex = ""
+        settingsStore.showMenuBarAccountRings = true
     }
 }
 
@@ -222,6 +247,9 @@ struct BinaryChoiceChip: View {
     let label: String
     let icon: String
     let isActive: Bool
+    /// The module's accent: the Studio's violet here, the Settings' orange
+    /// on the Agent Watchers page.
+    var accent: Color = DS.Palette.accentStudio
     let action: () -> Void
 
     @State private var hovering = false
@@ -233,17 +261,19 @@ struct BinaryChoiceChip: View {
                     .font(.system(size: 12, weight: .semibold))
                 Text(label)
                     .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
             .foregroundStyle(isActive ? .white : .white.opacity(0.5))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 9)
-                    .fill(isActive ? Color.blue.opacity(0.18) : Color.white.opacity(0.03))
+                    .fill(isActive ? accent.opacity(0.18) : Color.white.opacity(0.03))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9)
-                            .stroke(isActive ? Color.blue.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
+                            .stroke(isActive ? accent.opacity(0.45) : Color.white.opacity(0.07), lineWidth: 1)
                     )
             )
             .scaleEffect(hovering ? 1.01 : 1.0)

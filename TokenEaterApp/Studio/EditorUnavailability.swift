@@ -92,38 +92,49 @@ extension EditorUnavailability {
 
     /// Why a segment of the layout being edited would draw nothing, its
     /// account taken into account: a segment pinned to a paused account says
-    /// so before anything else about it.
+    /// so before anything else about it. A segment of a provider other than
+    /// Claude asks that provider's store, whichever provider it is.
     static func reason(
         for segment: MenuBarSegment,
         settings: SettingsStore,
         accounts: AccountsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard let store = store(
-            declared: segment.account, provider: segment.kind.provider,
+            declared: segment.account, provider: segment.provider,
             settings: settings, accounts: accounts, fallback: usage
         ) else {
-            return pausedReason(provider: segment.kind.provider, declared: segment.account, settings: settings)
+            return pausedReason(provider: segment.provider, declared: segment.account, settings: settings)
         }
-        return reason(for: segment.kind, settings: settings, usage: store, codex: codex)
+        guard !MenuBarSegmentAvailability.isAvailable(
+            segment, settings: settings, usage: store, providers: providers
+        ) else { return nil }
+        return reason(
+            provider: segment.provider,
+            isPlanFact: isPlanFact(segment.kind),
+            isSessionKind: SessionWindowFallback.role(of: segment.kind).isSession,
+            settings: settings, usage: store,
+            hasFetched: hasFetched(segment.provider, usage: store, providers: providers)
+        )
     }
 
-    /// Same contract for an element of the popover being edited.
+    /// Same contract for an element of the popover being edited. Elements
+    /// of every provider but Claude are asked of their own provider's store.
     static func reason(
         for element: PopoverElement,
         settings: SettingsStore,
         accounts: AccountsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard let store = store(
-            declared: element.account, provider: element.kind.provider,
+            declared: element.account, provider: element.provider,
             settings: settings, accounts: accounts, fallback: usage
         ) else {
-            return pausedReason(provider: element.kind.provider, declared: element.account, settings: settings)
+            return pausedReason(provider: element.provider, declared: element.account, settings: settings)
         }
-        return reason(for: element.kind, settings: settings, usage: store, codex: codex)
+        return reason(for: element, settings: settings, usage: store, providers: providers)
     }
 
     /// A Claude row whose account is not running: Claude itself switched
@@ -143,55 +154,39 @@ extension EditorUnavailability {
         return .accountPaused(declared.flatMap { settings.claudeAccount($0)?.name })
     }
 
-    /// nil when the segment draws. Availability itself is still asked of
-    /// `MenuBarSegmentAvailability`, which mirrors the renderer: this type
-    /// only explains a "no" that has already been decided elsewhere.
-    static func reason(
-        for kind: MenuBarSegmentKind,
-        settings: SettingsStore,
-        usage: UsageStore,
-        codex: CodexUsageStore
-    ) -> EditorUnavailability? {
-        guard !MenuBarSegmentAvailability.isAvailable(
-            kind, settings: settings, usage: usage, codex: codex
-        ) else { return nil }
-        return reason(
-            provider: kind.provider,
-            isPlanFact: isPlanFact(kind),
-            isSessionKind: SessionWindowFallback.role(of: kind).isSession,
-            settings: settings, usage: usage, codex: codex
-        )
-    }
-
     /// Same contract for the popover, asking `PopoverMetricResolver`.
     static func reason(
-        for kind: PopoverElementKind,
+        for element: PopoverElement,
         settings: SettingsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> EditorUnavailability? {
         guard !PopoverMetricResolver.isVisible(
-            kind, usage: usage, codex: codex, settings: settings
+            element, usage: usage, providers: providers, settings: settings
         ) else { return nil }
+        let kind = element.kind
         // Pinned chrome since 5.13, never drawn from the composition. A copy
         // left in a layout by an older build is not a gap the user has to fix,
         // so it gets no warning.
         if kind == .providerSwitch { return nil }
         return reason(
-            provider: kind.provider,
+            provider: element.provider,
             isPlanFact: isPlanFact(kind),
             isSessionKind: SessionWindowFallback.role(of: kind).isSession,
-            settings: settings, usage: usage, codex: codex
+            settings: settings, usage: usage,
+            hasFetched: hasFetched(element.provider, usage: usage, providers: providers)
         )
     }
 
+    /// The explanation itself, once availability said no. `hasFetched` is
+    /// whether the row's provider has had an answer at all.
     private static func reason(
         provider: MetricProvider?,
         isPlanFact: Bool,
-        isSessionKind: Bool = false,
+        isSessionKind: Bool,
         settings: SettingsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        hasFetched: Bool
     ) -> EditorUnavailability {
         if let provider {
             guard settings.activeProviders.contains(provider) else {
@@ -210,31 +205,36 @@ extension EditorUnavailability {
         // landed. Before that the honest answer is that we do not know yet,
         // which is also what a Claude-only machine sees for every Codex
         // segment while the first refresh is in flight.
-        guard hasFetched(provider, usage: usage, codex: codex) else { return .noDataYet }
+        guard hasFetched else { return .noDataYet }
         guard isPlanFact, let provider else { return .noDataYet }
         return .notOnPlan(provider)
     }
 
+    /// Whether the store a row reads has had an answer: Claude's account,
+    /// the row's own provider's store, or any store for chrome.
     private static func hasFetched(
         _ provider: MetricProvider?,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> Bool {
         switch provider {
         case .claude: return usage.lastUpdate != nil
-        case .codex: return codex.lastUpdate != nil
-        case nil: return usage.lastUpdate != nil || codex.lastUpdate != nil
+        case nil: return usage.lastUpdate != nil || providers.orderedStores.contains { $0.lastUpdate != nil }
+        case let provider?: return providers.store(for: provider)?.lastUpdate != nil
         }
     }
 
     /// Kinds whose absence is a property of the plan rather than of the
     /// fetch: a window the subscription does not include, a pool it does not
-    /// grant. Everything else that reports unavailable is missing data.
+    /// grant. Everything else that reports unavailable is missing data. Any
+    /// provider window counts: once its provider has answered, a window it
+    /// does not report is one the plan does not have.
     private static func isPlanFact(_ kind: MenuBarSegmentKind) -> Bool {
         switch kind {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
-             .codexWeekly, .codexWeeklyPacing:
+             .codexWeekly, .codexWeeklyPacing,
+             .providerUsage, .providerPacing:
             return true
         default:
             return false
@@ -245,7 +245,9 @@ extension EditorUnavailability {
         switch kind {
         case .sonnet, .fable, .fablePacing, .extraCredits,
              .codexSession, .codexSessionPacing,
-             .codexWeekly, .codexWeeklyPacing:
+             .codexWeekly, .codexWeeklyPacing,
+             // A window a provider does not report, once it has answered.
+             .providerUsage, .providerPacing:
             return true
         default:
             return false

@@ -14,6 +14,10 @@ enum PacingZone: String, Equatable {
 enum PacingMessagePool {
     case session
     case weekly
+    /// A day-long window: "Easy day", "Steady day".
+    case daily
+    /// A month-long window: "Steady month", "Easy month".
+    case monthly
 }
 
 enum PacingBucket: String, CaseIterable {

@@ -1,34 +1,66 @@
-import Foundation
+import Combine
+import SwiftUI
 
 @MainActor
 extension MenuBarRenderer.RenderData {
     /// Builds render data from the live stores. Shared by the status bar
     /// (`StatusBarController`) and the menu bar editor's live preview, so both
     /// render the exact same pixels for the current composition.
+    ///
+    /// `composition` is the layout drawn, the current mode's by default; the
+    /// other providers' windows are resolved for the segments it names.
     static func live(
         usage: UsageStore,
         theme: ThemeStore,
         settings: SettingsStore,
         vendor: VendorStatusStore,
-        codex: CodexUsageStore,
-        accounts: AccountsStore? = nil
+        providers: ProvidersStore,
+        accounts: AccountsStore? = nil,
+        composition: MenuBarComposition? = nil
     ) -> MenuBarRenderer.RenderData {
-        /// A window the plan does not have, or a provider that is switched
-        /// off, resolves to nil and its segments disappear from the bar.
-        func codexSegment(_ wanted: CodexWindowKind) -> MenuBarRenderer.CodexSegmentData? {
-            guard codex.isEnabled, let window = codex.windows.first(where: { $0.kind == wanted }) else { return nil }
-            return MenuBarRenderer.CodexSegmentData(
-                pct: window.pct,
-                resetDate: window.resetDate,
-                windowDuration: window.windowDuration,
-                hasPacing: window.pacing != nil,
-                pacingZone: window.pacing?.zone ?? .onTrack,
-                pacingDelta: Int(window.pacing?.delta ?? 0)
-            )
+        let composition = composition ?? settings.menuBarComposition
+        var data = claude(usage: usage, theme: theme, settings: settings, vendor: vendor, composition: composition)
+        // Every other provider, from its own store: a provider switched off
+        // or not reporting a window leaves it out, and its segments step aside.
+        for store in providers.orderedStores {
+            data.providerData[store.descriptor.id] = .live(store: store, composition: composition)
         }
+        // Each running added account, built the same way from its own store,
+        // for the Claude segments that resolve to it. Paused accounts are left
+        // out, so their segments step aside. The other providers' segments
+        // read the bar's own data, so an account's carries none of theirs.
+        if let accounts, settings.claudeEnabled {
+            for id in accounts.activeAccountIDs where !id.isMain {
+                guard let store = accounts.usageStore(for: id) else { continue }
+                data.accountData[id.rawValue] = claude(
+                    usage: store, theme: theme, settings: settings, vendor: vendor, composition: composition
+                )
+            }
+            // Claude mode shows the focused account: its segments carry no
+            // account of their own and read that one.
+            let focused = settings.focusedClaudeAccount
+            if settings.activeProviderMode == .claude, !focused.isMain, data.accountData[focused.rawValue] != nil {
+                data.defaultAccount = focused.rawValue
+            }
+            if accounts.showsAccountMarkers {
+                data.accountMarkers = markers(for: accounts.activeAccountIDs, accounts: accounts)
+                data.marksLoneAccount = settings.activeProviderMode == .claude
+            }
+        }
+        return data
+    }
 
+    /// One Claude account's numbers and the bar's settings, with no other
+    /// provider and no added account.
+    private static func claude(
+        usage: UsageStore,
+        theme: ThemeStore,
+        settings: SettingsStore,
+        vendor: VendorStatusStore,
+        composition: MenuBarComposition
+    ) -> MenuBarRenderer.RenderData {
         var data = MenuBarRenderer.RenderData(
-            composition: settings.menuBarComposition,
+            composition: composition,
             fiveHourPct: usage.fiveHourPct,
             sevenDayPct: usage.sevenDayPct,
             sonnetPct: usage.sonnetPct,
@@ -69,34 +101,12 @@ extension MenuBarRenderer.RenderData {
             hasExtraCredits: usage.hasExtraCredits,
             extraCreditsUncappedSpend: usage.extraCreditsUncappedSpend,
             extraCreditsUncappedHasSpend: usage.extraCreditsUncappedHasSpend,
-            codexSession: codexSegment(.session),
-            codexWeekly: codexSegment(.weekly),
             visibleProviders: Set(settings.activeProviders.filter { settings.activeProviderMode.shows($0) })
         )
         data.hasNumbers = usage.lastUsage != nil
         data.showsLastNumbers = usage.lastNumbersDate != nil
         data.hasSessionWindow = usage.hasSessionWindow
-        // Each running added account, built the same way from its own store,
-        // for the segments that resolve to it. Paused accounts are left out,
-        // so their segments step aside.
-        if let accounts, settings.claudeEnabled {
-            for id in accounts.activeAccountIDs where !id.isMain {
-                guard let store = accounts.usageStore(for: id) else { continue }
-                data.accountData[id.rawValue] = .live(
-                    usage: store, theme: theme, settings: settings, vendor: vendor, codex: codex
-                )
-            }
-            // Claude mode shows the focused account: its segments carry no
-            // account of their own and read that one.
-            let focused = settings.focusedClaudeAccount
-            if settings.activeProviderMode == .claude, !focused.isMain, data.accountData[focused.rawValue] != nil {
-                data.defaultAccount = focused.rawValue
-            }
-            if accounts.showsAccountMarkers {
-                data.accountMarkers = markers(for: accounts.activeAccountIDs, accounts: accounts)
-                data.marksLoneAccount = settings.activeProviderMode == .claude
-            }
-        }
+        data.showsAccountRings = settings.showMenuBarAccountRings
         return data
     }
 
@@ -130,12 +140,14 @@ extension MenuBarRenderer.RenderData {
         theme: ThemeStore,
         settings: SettingsStore,
         vendor: VendorStatusStore,
-        codex: CodexUsageStore,
+        providers: ProvidersStore,
         accounts: AccountsStore
     ) -> (before: MenuBarRenderer.RenderData, after: MenuBarRenderer.RenderData) {
-        var before = live(usage: usage, theme: theme, settings: settings, vendor: vendor, codex: codex, accounts: accounts)
         let allLayout = settings.allModeMenuBarComposition
-        before.composition = allLayout
+        var before = live(
+            usage: usage, theme: theme, settings: settings, vendor: vendor, providers: providers,
+            accounts: accounts, composition: allLayout
+        )
         before.visibleProviders = Set(settings.activeProviders)
         before.defaultAccount = AccountID.main.rawValue
         var pending = before
@@ -157,5 +169,43 @@ extension MenuBarRenderer.RenderData {
         markers[id.rawValue] = MenuBarRenderer.AccountMarker(label: name, colorHex: colorHex)
         after.accountMarkers = markers
         return (before, after)
+    }
+}
+
+/// Lets a view that draws the menu bar (the Studio preview, its thumbnail,
+/// the segment list) follow every provider's store but Claude's.
+///
+/// `ProvidersStore` publishes the set of stores and deliberately never relays
+/// their changes, as `AccountsStore` does not relay its accounts'. A view
+/// that reads all of them at once owns one of these as a `@StateObject` and
+/// re-renders when any of them changes; `followingProviderStores` keeps it
+/// pointed at the current set.
+@MainActor
+final class MenuBarProvidersObserver: ObservableObject {
+    private var tracked: [ObjectIdentifier] = []
+    private var subscriptions: [AnyCancellable] = []
+
+    /// Follows exactly these stores from now on. Calling it again with the
+    /// same stores changes nothing, so it can run on every appearance.
+    func track(_ stores: [ProviderUsageStore]) {
+        let ids = stores.map(ObjectIdentifier.init)
+        guard ids != tracked else { return }
+        tracked = ids
+        subscriptions = stores.map { store in
+            store.objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+        }
+    }
+}
+
+extension View {
+    /// Points `observer` at every provider store when the view appears and
+    /// whenever a provider is added or removed.
+    func followingProviderStores(_ observer: MenuBarProvidersObserver, providers: ProvidersStore) -> some View {
+        onAppear { observer.track(providers.orderedStores) }
+            .onChange(of: providers.orderedStores.map(\.descriptor.id)) { _, _ in
+                observer.track(providers.orderedStores)
+            }
     }
 }

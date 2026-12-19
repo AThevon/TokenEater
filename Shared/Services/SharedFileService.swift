@@ -4,7 +4,7 @@ final class SharedFileService: SharedFileServiceProtocol, @unchecked Sendable {
     private static let appGroupID = "group.com.tokeneater"
     private static let legacyDirectoryName = "com.tokeneater.shared"
     private static let oldDirectoryName = "com.claudeusagewidget.shared"
-    private static let fileName = "shared.json"
+    private static let fileName = ProviderRegistry.claude.storage.sharedFile
     /// The file this instance reads and writes. A second Claude account keeps
     /// its own file so it never overwrites the main account's widget data.
     private let instanceFileName: String
@@ -136,6 +136,8 @@ final class SharedFileService: SharedFileServiceProtocol, @unchecked Sendable {
         /// `init?(rawValue:)` so an unknown future value falls back to nil
         /// (and the getter returns `.default`).
         var smartColorProfile: String?
+        /// The pacing margin, so the widget draws the same zones as the app.
+        var pacingMargin: Int?
         /// Last 7 days of token totals (oldest first, today last). Powers the
         /// History Sparkline widget without forcing the widget process to
         /// re-parse JSONL files. Updated by HistoryWidgetStore once a
@@ -275,6 +277,18 @@ final class SharedFileService: SharedFileServiceProtocol, @unchecked Sendable {
     func updateSmartColorProfile(_ profile: SmartColorProfile) {
         var data = loadFresh()
         data.smartColorProfile = profile.rawValue
+        save(data)
+    }
+
+    /// The pacing margin set in the app; 10 until the app has written one.
+    var pacingMargin: Int {
+        load().pacingMargin ?? 10
+    }
+
+    func updatePacingMargin(_ margin: Int) {
+        var data = loadFresh()
+        guard data.pacingMargin != margin else { return }
+        data.pacingMargin = margin
         save(data)
     }
 

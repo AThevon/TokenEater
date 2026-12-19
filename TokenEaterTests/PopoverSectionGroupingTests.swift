@@ -149,7 +149,7 @@ struct PopoverSectionGroupingTests {
         let composition = PopoverBuiltinTemplate.sideBySide.composition
             .addingAccountSection(Self.work)
         for order in [
-            HomeSectionOrder.defaultOrder(accounts: [.main, Self.work]),
+            HomeSectionOrder.defaultOrder(accounts: [.main, Self.work], providers: [.codex]),
             [.claude(Self.work), .codex, .claude(.main)],
         ] {
             let sections = PopoverSectionGrouping.groups(
@@ -160,7 +160,7 @@ struct PopoverSectionGroupingTests {
             #expect(headed.map(\.key) == order.map { section -> PopoverSectionGrouping.Key in
                 switch section {
                 case .claude(let account): return .claude(account)
-                case .codex: return .codex
+                case .provider(let id): return .provider(id)
                 }
             })
             #expect(Set(sections.map(\.id)).count == sections.count)

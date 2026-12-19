@@ -2,12 +2,21 @@ import SwiftUI
 
 // MARK: - Glass Card
 
+/// A settings group: the bordered card of the Agent Watchers page, on every
+/// settings page. The borderless one before it sat at 1.01:1 on the panel,
+/// so the groups floated and a page read as one long list.
 func glassCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
     content()
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.ultraThinMaterial.opacity(0.15))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(.ultraThinMaterial.opacity(0.18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(.white.opacity(0.06), lineWidth: 1)
+                )
+        )
 }
 
 // MARK: - Section Title
@@ -41,7 +50,7 @@ func cardLabel(_ text: String) -> some View {
 
 func darkToggle(_ label: String, isOn: Binding<Bool>) -> some View {
     HStack {
-        Toggle("", isOn: isOn)
+        Toggle(label, isOn: isOn)
             .toggleStyle(.switch)
             .tint(DS.Palette.accentSettings)
             .labelsHidden()
@@ -58,6 +67,8 @@ func darkButton(_ titleKey: LocalizedStringResource, action: @escaping () -> Voi
     Button(action: action) {
         Text(titleKey)
             .font(.system(size: 13, weight: .medium))
+            .lineLimit(1)
+            .fixedSize()
             .foregroundStyle(.white.opacity(0.7))
             .padding(.horizontal, 20)
             .padding(.vertical, 10)

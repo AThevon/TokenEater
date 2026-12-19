@@ -80,59 +80,16 @@ struct SettingsSectionView: View {
 
                     Divider().opacity(0.12)
 
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(String(localized: "settings.general.replayOnboarding"))
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.85))
-                            Text(String(localized: "settings.general.replayOnboarding.hint"))
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.4))
-                                .fixedSize(horizontal: false, vertical: true)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: 12) {
+                            replayText
+                                .frame(minWidth: 200, idealWidth: 200, maxWidth: .infinity, alignment: .leading)
+                            replayButtons
                         }
-                        Spacer()
-                        Button {
-                            settingsStore.lastSeenVersion = ""
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "sparkles")
-                                    .font(.system(size: 11, weight: .semibold))
-                                Text(String(localized: "settings.general.whatsNew.action"))
-                                    .font(.system(size: 12, weight: .medium))
-                            }
-                            .foregroundStyle(.white.opacity(0.9))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(
-                                Capsule().fill(Color.white.opacity(0.08))
-                                    .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
-                            )
-                            .contentShape(Capsule())
+                        VStack(alignment: .leading, spacing: 10) {
+                            replayText
+                            replayButtons
                         }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            settingsStore.hasCompletedOnboarding = false
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: "arrow.counterclockwise")
-                                    .font(.system(size: 11, weight: .semibold))
-                                Text(String(localized: "settings.general.replayOnboarding.action"))
-                                    .font(.system(size: 12, weight: .medium))
-                            }
-                            .foregroundStyle(.white.opacity(0.9))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(Color.blue.opacity(0.18))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .stroke(Color.blue.opacity(0.4), lineWidth: 1)
-                                    )
-                            )
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -271,6 +228,66 @@ struct SettingsSectionView: View {
         .onChange(of: settingsStore.statusPollInterval) { _, v in
             if Int(statusPollIntervalSeconds) != v { statusPollIntervalSeconds = Double(v) }
         }
+    }
+
+    private var replayText: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(String(localized: "settings.general.replayOnboarding"))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white.opacity(0.85))
+            Text(String(localized: "settings.general.replayOnboarding.hint"))
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.4))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var replayButtons: some View {
+        HStack(spacing: 12) {
+            Button {
+                settingsStore.lastSeenVersion = ""
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(String(localized: "settings.general.whatsNew.action"))
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule().fill(Color.white.opacity(0.08))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 1))
+                )
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                settingsStore.hasCompletedOnboarding = false
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(String(localized: "settings.general.replayOnboarding.action"))
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.blue.opacity(0.18))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .stroke(Color.blue.opacity(0.4), lineWidth: 1)
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+        }
+        .fixedSize()
     }
 
     private var brewMigrationBanner: some View {

@@ -22,7 +22,12 @@ struct UpdateModalView: View {
             VStack(spacing: 0) {
                 switch updateStore.updateState {
                 case .available(let version, _, _, _):
-                    availableContent(newVersion: version)
+                    // A short window drops the icon and the notes shrink, so
+                    // the buttons never fall out of it.
+                    ViewThatFits(in: .vertical) {
+                        availableContent(newVersion: version, showsIcon: true)
+                        availableContent(newVersion: version, showsIcon: false)
+                    }
                 case .downloading(let progress):
                     downloadingContent(progress: progress)
                 case .downloaded:
@@ -61,9 +66,10 @@ struct UpdateModalView: View {
 
     // MARK: - Available State
 
-    private func availableContent(newVersion: String) -> some View {
+    private func availableContent(newVersion: String, showsIcon: Bool) -> some View {
         VStack(spacing: 20) {
             // Floating app icon with glow
+            if showsIcon {
             ZStack {
                 Circle()
                     .fill(accentColor.opacity(0.08))
@@ -83,6 +89,7 @@ struct UpdateModalView: View {
                 withAnimation(.easeInOut(duration: 2).repeatForever(autoreverses: true)) {
                     iconFloat = true
                 }
+            }
             }
 
             // Title
@@ -197,7 +204,7 @@ struct UpdateModalView: View {
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 220)
+            .frame(minHeight: 60, maxHeight: 220)
         } else {
             Text(String(localized: "update.notes.unavailable"))
                 .font(.system(size: 11))
@@ -224,6 +231,14 @@ struct UpdateModalView: View {
         var blocks: [MarkdownBlock] = []
         for rawLine in source.components(separatedBy: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespaces)
+            // The release body ends with GitHub's generated list of pull
+            // requests and contributors: what is new for the user is above.
+            if line.hasPrefix("#"), line.lowercased().contains("what's changed") { break }
+            // A rule is a separator, not text.
+            if line == "---" || line == "***" {
+                blocks.append(.blank)
+                continue
+            }
             if line.isEmpty {
                 blocks.append(.blank)
             } else if line.hasPrefix("### ") {
@@ -469,7 +484,7 @@ struct UpdateModalView: View {
             }
 
             VStack(spacing: 8) {
-                Text("Install failed")
+                Text(String(localized: "update.failed.title"))
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
 
@@ -481,10 +496,15 @@ struct UpdateModalView: View {
                     .lineLimit(5)
             }
 
-            Button("Dismiss") {
-                updateStore.dismissUpdateModal()
+            VStack(spacing: 12) {
+                shimmerButton(String(localized: "update.retry")) {
+                    updateStore.retryAfterError()
+                }
+                Button(String(localized: "update.dismiss")) {
+                    updateStore.dismissUpdateModal()
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .font(.system(size: 12))
             .foregroundStyle(.white.opacity(0.35))
         }

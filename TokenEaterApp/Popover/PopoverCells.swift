@@ -9,53 +9,64 @@ import SwiftUI
 
 struct PopoverElementCellView: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
 
     let element: PopoverElement
 
     var body: some View {
+        // `ProvidersStore` does not relay its stores' changes, so a cell of
+        // a provider other than Claude observes its own provider's store.
+        if let store = PopoverMetricResolver.providerStore(for: element, providers: providersStore) {
+            PopoverProviderStoreView(store: store) { content }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch element.style {
         case .gaugeRing:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element, usage: usageStore, providers: providersStore) {
                 GaugeRingCell(snapshot: snapshot, width: element.effectiveWidth, showReset: element.options.showReset)
             }
         case .chip:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element, usage: usageStore, providers: providersStore) {
                 ChipCell(snapshot: snapshot, width: element.effectiveWidth, showReset: element.options.showReset)
             }
         case .arc:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element, usage: usageStore, providers: providersStore) {
                 ArcCell(snapshot: snapshot, content: element.options.content)
             }
         case .bigText:
-            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let snapshot = PopoverMetricResolver.usageSnapshot(for: element, usage: usageStore, providers: providersStore) {
                 BigTextCell(snapshot: snapshot, width: element.effectiveWidth, content: element.options.content)
             }
         case .paceBar:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
+            if let pacing = PopoverMetricResolver.pacing(for: element, usage: usageStore, providers: providersStore) {
                 PopoverPacingRow(
                     label: paceLabel,
                     pacing: pacing,
                     // The workweek schedule adjusts every weekly bucket (weekly +
                     // per-model Fable); only the intraday session is never adjusted.
-                    showWorkweekBadge: element.kind != .sessionPacing
+                    showWorkweekBadge: PopoverMetricResolver.showsWorkweekBadge(for: element, providers: providersStore)
                 )
             } else {
                 // Idle: the bucket exists (the cell only renders for available
                 // kinds) but has no active window yet -> muted "-" placeholder.
-                PaceIdleRow(label: paceLabel, provider: element.kind.provider)
+                PaceIdleRow(label: paceLabel, provider: element.provider)
             }
         case .paceTile:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
-                PaceTileCell(label: paceShortLabel, provider: element.kind.provider, pacing: pacing)
+            if let pacing = PopoverMetricResolver.pacing(for: element, usage: usageStore, providers: providersStore) {
+                PaceTileCell(label: paceShortLabel, provider: element.provider, pacing: pacing)
             } else {
-                PaceIdleCardCell(label: paceShortLabel, provider: element.kind.provider, verticalPadding: 10)
+                PaceIdleCardCell(label: paceShortLabel, provider: element.provider, verticalPadding: 10)
             }
         case .paceText:
-            if let pacing = PopoverMetricResolver.pacing(for: element.kind, usage: usageStore, codex: codexStore) {
-                PaceTextCell(label: paceShortLabel, provider: element.kind.provider, pacing: pacing)
+            if let pacing = PopoverMetricResolver.pacing(for: element, usage: usageStore, providers: providersStore) {
+                PaceTextCell(label: paceShortLabel, provider: element.provider, pacing: pacing)
             } else {
-                PaceIdleCardCell(label: paceShortLabel, provider: element.kind.provider, verticalPadding: 8)
+                PaceIdleCardCell(label: paceShortLabel, provider: element.provider, verticalPadding: 8)
             }
         case .utilityRow:
             switch element.kind {
@@ -85,7 +96,15 @@ struct PopoverElementCellView: View {
         }
     }
 
+    /// The name of a generic element's window, read off the live window when
+    /// the provider reports it.
+    private var genericWindowName: PopoverWindowNames.Name? {
+        guard element.kind.isGeneric, let ref = element.metricRef else { return nil }
+        return PopoverWindowNames.name(for: ref.window, snapshot: providersStore.resolve(ref)?.window)
+    }
+
     private var paceLabel: String {
+        if let name = genericWindowName { return name.pacing(full: false) }
         switch element.kind {
         // `.codexWeeklyPacing` used to fall through to `default` and label
         // itself "Session", which was simply the wrong word on the cell.
@@ -96,12 +115,23 @@ struct PopoverElementCellView: View {
     }
 
     private var paceShortLabel: String {
+        if let name = genericWindowName { return name.short }
         switch element.kind {
         case .weeklyPacing, .codexWeeklyPacing: return String(localized: "pacing.weekly.label.short")
         case .fablePacing: return String(localized: "pacing.fable.label.short")
         default: return String(localized: "pacing.session.label.short")
         }
     }
+}
+
+/// Re-renders `content` whenever `store` changes. The popover reads a
+/// provider's store through `ProvidersStore`, which does not relay its
+/// stores, so whatever draws one provider's numbers sits inside one of these.
+struct PopoverProviderStoreView<Content: View>: View {
+    @ObservedObject var store: ProviderUsageStore
+    @ViewBuilder let content: () -> Content
+
+    var body: some View { content() }
 }
 
 // MARK: - Gauge ring (full = hero 100px, half = 70px, third = satellite 46px)
@@ -690,12 +720,19 @@ private struct PopoverQuitButtonCell: View {
 /// alone when the row cannot hold every plan.
 private struct PlanBadgeCell: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
 
     /// Follows the added accounts' plans, which arrive with their profile.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// Follows the other providers' plans.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
+
+    /// The plan another provider's badge names, nil while it is not known.
+    private func providerPlan(_ provider: MetricProvider) -> String? {
+        providersStore.store(for: provider).flatMap(PopoverMetricResolver.planLabel(of:))
+    }
 
     private var visible: [MetricProvider] {
         settingsStore.activeProviders.filter { settingsStore.activeProviderMode.shows($0) }
@@ -719,12 +756,11 @@ private struct PlanBadgeCell: View {
                         case .claude:
                             if usageStore.planType != .unknown {
                                 badge(provider, usageStore.planType.displayLabel,
-                                      usageStore.planType.badgeColor)
+                                      DS.Palette.planBadge)
                             }
-                        case .codex:
-                            if codexStore.planType != .unknown {
-                                badge(provider, codexStore.planType.displayLabel,
-                                      codexStore.planType.badgeColor)
+                        default:
+                            if let plan = providerPlan(provider) {
+                                badge(provider, plan, DS.Palette.planBadge)
                             }
                         }
                     }
@@ -736,6 +772,7 @@ private struct PlanBadgeCell: View {
         .onChange(of: settingsStore.claudeAccounts) { _, _ in
             accountStores.track(accountsStore.runningExtraStores)
         }
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     private func badge(_ provider: MetricProvider, _ plan: String, _ tint: Color) -> some View {
@@ -759,28 +796,34 @@ private struct PlanBadgeCell: View {
         .clipShape(Capsule())
     }
 
-    /// One badge per running Claude account whose plan is known, then
-    /// Codex's. Without plans, each badge keeps its dot (or mark) and says
+    /// One badge per running Claude account whose plan is known, and one per
+    /// other provider. Without plans, each badge keeps its dot (or mark) and says
     /// the rest in its tooltip.
     private func accountBadges(showsPlans: Bool) -> some View {
+        // In the section order, like the mode pills and the sections below.
         HStack(spacing: 4) {
-            ForEach(settingsStore.activeClaudeAccounts) { account in
-                if let plan = accountsStore.usageStore(for: account.id)?.planType, plan != .unknown {
-                    HStack(spacing: 3) {
-                        AccountDot(colorHex: account.colorHex, size: 6)
-                        if showsPlans { Text(plan.displayLabel) }
+            ForEach(settingsStore.orderedSections) { section in
+                switch section {
+                case .claude(let id):
+                    if let account = settingsStore.activeClaudeAccounts.first(where: { $0.id == id }),
+                       let plan = accountsStore.usageStore(for: id)?.planType, plan != .unknown {
+                        HStack(spacing: 3) {
+                            AccountDot(colorHex: account.colorHex, size: 6)
+                            if showsPlans { Text(plan.displayLabel) }
+                        }
+                        .modifier(PlanCapsule(tint: DS.Palette.planBadge))
+                        .help(account.name + " · " + plan.displayLabel)
                     }
-                    .modifier(PlanCapsule(tint: plan.badgeColor))
-                    .help(account.name + " · " + plan.displayLabel)
+                case .provider(let id):
+                    if visible.contains(id), let plan = providerPlan(id) {
+                        HStack(spacing: 3) {
+                            ProviderGlyph(provider: id, size: 7)
+                            if showsPlans { Text(plan) }
+                        }
+                        .modifier(PlanCapsule(tint: DS.Palette.planBadge))
+                        .help(id.displayName + " · " + plan)
+                    }
                 }
-            }
-            if visible.contains(.codex), codexStore.planType != .unknown {
-                HStack(spacing: 3) {
-                    ProviderGlyph(provider: .codex, size: 7)
-                    if showsPlans { Text(codexStore.planType.displayLabel) }
-                }
-                .modifier(PlanCapsule(tint: codexStore.planType.badgeColor))
-                .help(ProviderMode.codex.localizedLabel + " · " + codexStore.planType.displayLabel)
             }
         }
         .fixedSize()
@@ -813,11 +856,32 @@ private struct PopoverRefreshButtonCell: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var providersStore: ProvidersStore
+    /// Spins while any shown provider is loading.
+    @StateObject private var providerStores = PopoverProviderStoresObserver()
     @State private var refreshHovering = false
+
+    private func shows(_ provider: MetricProvider) -> Bool {
+        settingsStore.activeProviders.contains(provider) && settingsStore.activeProviderMode.shows(provider)
+    }
+
+    /// The other providers the popover shows right now.
+    private var shownProviderStores: [ProviderUsageStore] {
+        providersStore.orderedStores.filter { shows($0.descriptor.id) }
+    }
+
+    private var isLoading: Bool {
+        (shows(.claude) && usageStore.isLoading) || shownProviderStores.contains { $0.isLoading }
+    }
 
     var body: some View {
         Button {
-            Task { await usageStore.refresh(force: true) }
+            // What the popover shows, and nothing else: in Codex mode this
+            // used to refresh Claude and leave Codex's numbers alone.
+            if shows(.claude) { Task { await usageStore.refresh(force: true) } }
+            for store in shownProviderStores {
+                Task { await store.refresh(force: true) }
+            }
             // All shows every running account, so it refreshes them all.
             if settingsStore.activeProviderMode == .all {
                 for store in accountsStore.runningExtraStores {
@@ -826,7 +890,7 @@ private struct PopoverRefreshButtonCell: View {
             }
         } label: {
             Group {
-                if usageStore.isLoading {
+                if isLoading {
                     ProgressView()
                         .scaleEffect(0.5)
                 } else {
@@ -849,12 +913,13 @@ private struct PopoverRefreshButtonCell: View {
             .scaleEffect(refreshHovering && !reduceMotion ? 1.05 : 1.0)
         }
         .buttonStyle(.plain)
-        .disabled(usageStore.isLoading)
+        .disabled(isLoading)
         .help(String(localized: "contextmenu.refresh"))
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.15)) { refreshHovering = hovering }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 }
 

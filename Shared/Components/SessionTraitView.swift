@@ -21,10 +21,7 @@ struct SessionTraitView: View {
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @State private var isPressed = false
-    @State private var breathing = false
-    @State private var glowing = false
     @State private var nudging = false
-    @State private var nudgePhase = false
 
     // MARK: - Display logic (simple vs detailed)
 
@@ -50,42 +47,12 @@ struct SessionTraitView: View {
         }
     }
 
-    private var stateColor: Color {
-        if isDetailed {
-            switch session.state {
-            case .idle: return Color(red: 0.3, green: 0.78, blue: 0.52)
-            case .thinking: return Color(red: 0.95, green: 0.62, blue: 0.22)
-            case .toolExec: return Color(red: 0.38, green: 0.58, blue: 0.95)
-            case .waiting: return Color(red: 0.7, green: 0.45, blue: 0.95)
-            case .subagent: return Color(red: 0.25, green: 0.85, blue: 0.85)
-            case .compacting: return Color(red: 0.55, green: 0.55, blue: 0.60)
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return Color(red: 0.3, green: 0.78, blue: 0.52)
-            case .thinking, .toolExec, .subagent, .compacting: return Color(red: 0.95, green: 0.62, blue: 0.22)
-            }
-        }
-    }
+    private var status: WatcherStatus { WatcherStatus(session.state, detailed: isDetailed) }
+
+    private var stateColor: Color { status.frostColor }
 
     /// Neon: more saturated version of stateColor
-    private var neonColor: Color {
-        if isDetailed {
-            switch session.state {
-            case .idle: return Color(red: 0.2, green: 1.0, blue: 0.55)
-            case .thinking: return Color(red: 1.0, green: 0.55, blue: 0.1)
-            case .toolExec: return Color(red: 0.3, green: 0.5, blue: 1.0)
-            case .waiting: return Color(red: 0.8, green: 0.35, blue: 1.0)
-            case .subagent: return Color(red: 0.1, green: 1.0, blue: 1.0)
-            case .compacting: return Color(red: 0.5, green: 0.5, blue: 0.6)
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return Color(red: 0.2, green: 1.0, blue: 0.55)
-            case .thinking, .toolExec, .subagent, .compacting: return Color(red: 1.0, green: 0.55, blue: 0.1)
-            }
-        }
-    }
+    private var neonColor: Color { status.neonColor }
 
     /// Active color depends on style
     private var activeColor: Color {
@@ -95,23 +62,7 @@ struct SessionTraitView: View {
         }
     }
 
-    private var stateLabel: String {
-        if isDetailed {
-            switch session.state {
-            case .idle: return "idle"
-            case .thinking: return "thinking…"
-            case .toolExec: return "executing"
-            case .waiting: return "waiting…"
-            case .subagent: return "subagent"
-            case .compacting: return "compacting"
-            }
-        } else {
-            switch session.state {
-            case .idle, .waiting: return "idle"
-            case .thinking, .toolExec, .subagent, .compacting: return "working…"
-            }
-        }
-    }
+    private var stateLabel: String { status.cardLabel }
 
     // MARK: - Style-dependent properties
 
@@ -134,17 +85,19 @@ struct SessionTraitView: View {
 
     /// Trailing (or leading, in left-dock mode) padding used to keep the
     /// source icon from visually overlapping truncated branch names. Only
-    /// applied in projectAndBranch mode where the branch sits on the row
-    /// the icon occupies; branchPriority mode puts the branch on the title
-    /// row above the icon and doesn't need it.
+    /// applied where a detail follows the state on the row the icon occupies;
+    /// branchPriority mode puts the branch on the title row above the icon
+    /// and doesn't need it.
     private var reservedIconPadding: CGFloat {
         session.sourceKind != .unknown && proximity > 0.5 ? 14 * scale : 0
     }
 
-    /// Nudge: horizontal scale for the whole capsule (expands outward)
-    private var nudgeScaleX: CGFloat {
-        guard nudging, nudgePhase else { return 1.0 }
-        return 1.8
+    /// Nudge: the bar a session is at rest keeps springing out from the dock
+    /// until the user looks at it. Every shape that makes up the bar moves
+    /// alike.
+    private var nudge: PulsingShape.Stretch? {
+        guard nudging else { return nil }
+        return .init(scale: 1.8, pivot: leftSide ? .leading : .trailing, spring: Spring(response: 0.5, dampingRatio: 0.4))
     }
 
     // MARK: - Body
@@ -169,8 +122,6 @@ struct SessionTraitView: View {
         .background { backgroundForStyle }
         .overlay(alignment: .bottom) { neonContextProgressBar }
         .overlay(alignment: leftSide ? .bottomLeading : .bottomTrailing) { sourceIcon }
-        .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
-        .scaleEffect(x: nudgeScaleX, y: 1.0, anchor: leftSide ? .leading : .trailing)
         .scaleEffect(isPressed ? 0.96 : 1.0)
         .onTapGesture {
             guard proximity > 0.3 else { return }
@@ -184,9 +135,6 @@ struct SessionTraitView: View {
                 onTap?()
             }
         }
-        .onAppear {
-            updateAnimations()
-        }
         .onChange(of: session.state) { oldState, newState in
             let wasAttention = (oldState == .idle || oldState == .waiting)
             let isAttention = (newState == .idle || newState == .waiting)
@@ -195,7 +143,6 @@ struct SessionTraitView: View {
             } else if !isAttention {
                 stopNudge()
             }
-            updateAnimations()
         }
         .onChange(of: proximity > 0.15) { _, isNear in
             if isNear && nudging {
@@ -203,15 +150,7 @@ struct SessionTraitView: View {
             }
         }
         .onChange(of: settingsStore.watcherAnimationsEnabled) { _, enabled in
-            if enabled {
-                updateAnimations()
-            } else {
-                stopNudge()
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    breathing = false
-                    glowing = false
-                }
-            }
+            if !enabled { stopNudge() }
         }
     }
 
@@ -232,15 +171,14 @@ struct SessionTraitView: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.black.opacity(0.55))
+                .shadow(color: .black.opacity(Double(proximity) * 0.1 / 0.55), radius: 6, y: 2)
                 .opacity(materialOpacity)
 
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.ultraThinMaterial)
                 .opacity(materialOpacity)
 
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(stateColor)
-                .opacity(max(0, 1 - materialOpacity) * 0.85)
+            restingShape(color: stateColor, glow: .init(opacity: 0.2...0.7, radius: 3...8), opacity: 0.85)
 
             if proximity > 0.3 {
                 RoundedRectangle(cornerRadius: cornerRadius)
@@ -255,11 +193,10 @@ struct SessionTraitView: View {
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius)
                 .fill(.black.opacity(0.85))
+                .shadow(color: neonColor.opacity(Double(proximity) * 0.25 / 0.85), radius: 8)
                 .opacity(materialOpacity)
 
-            RoundedRectangle(cornerRadius: cornerRadius)
-                .fill(neonColor)
-                .opacity(max(0, 1 - materialOpacity) * 0.9)
+            restingShape(color: neonColor, glow: .init(opacity: 0.3...0.9, radius: 5...12), opacity: 0.9)
 
             RoundedRectangle(cornerRadius: cornerRadius)
                 .strokeBorder(neonColor.opacity(0.8), lineWidth: 1.5)
@@ -267,39 +204,25 @@ struct SessionTraitView: View {
         }
     }
 
-    // MARK: - Shadow per style
-
-    private var shadowColor: Color {
-        switch style {
-        case .frost:
-            if isActive && proximity < 0.3 {
-                return stateColor.opacity(glowing ? 0.7 : 0.2)
-            }
-            return .black.opacity(Double(proximity) * 0.1)
-        case .neon:
-            if isActive && proximity < 0.3 {
-                return neonColor.opacity(glowing ? 0.9 : 0.3)
-            }
-            return neonColor.opacity(Double(proximity) * 0.25)
-        }
-    }
-
-    private var shadowRadius: CGFloat {
-        switch style {
-        case .frost:
-            return isActive && proximity < 0.3 ? (glowing ? 8 : 3) : 6
-        case .neon:
-            return isActive && proximity < 0.3 ? (glowing ? 12 : 5) : 8
-        }
-    }
-
-    private var shadowY: CGFloat {
-        switch style {
-        case .frost:
-            return isActive && proximity < 0.3 ? 0 : 2
-        case .neon:
-            return 0
-        }
+    /// The small bar a session is until the dock opens, glowing while it
+    /// works. The glow is cast by this shape alone: a shadow on the whole
+    /// card is drawn once more behind each text and icon inside it.
+    private func restingShape(color: Color, glow: PulsingShape.Glow, opacity: Double) -> some View {
+        let glows = isActive && proximity < 0.3
+        // The glow is dimmed with the shape under it: ask for as much more.
+        let lit = PulsingShape.Glow(
+            opacity: (glow.opacity.lowerBound / opacity)...min(1, glow.opacity.upperBound / opacity),
+            radius: glow.radius
+        )
+        return PulsingShape(
+            color: color,
+            cornerRadius: cornerRadius,
+            glow: glows ? lit : nil,
+            duration: 1.2,
+            isPulsing: glows && settingsStore.watcherAnimationsEnabled,
+            stretch: nudge
+        )
+        .opacity(max(0, 1 - materialOpacity) * opacity)
     }
 
     // MARK: - Accent indicator
@@ -321,17 +244,15 @@ struct SessionTraitView: View {
             // solid bar so the state colour still reads at a glance.
             GeometryReader { geo in
                 let radius = lerp(2.5, 1.5, proximity)
-                let liveOpacity = session.state == .thinking ? (breathing ? 1.0 : 0.65) : 0.9
                 ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: radius)
-                        .fill(activeColor.opacity(contextFraction == nil ? 1.0 : 0.22))
-                        .frame(width: barWidth, height: geo.size.height)
-                        .opacity(contextFraction == nil ? liveOpacity : 1.0)
                     if let fraction = contextFraction {
-                        RoundedRectangle(cornerRadius: radius)
-                            .fill(activeColor)
+                        PulsingShape(color: activeColor.opacity(0.22), cornerRadius: radius, stretch: nudge)
+                            .frame(width: barWidth, height: geo.size.height)
+                        breathingBar(radius: radius)
                             .frame(width: barWidth, height: geo.size.height * fraction)
-                            .opacity(liveOpacity)
+                    } else {
+                        breathingBar(radius: radius)
+                            .frame(width: barWidth, height: geo.size.height)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -340,6 +261,20 @@ struct SessionTraitView: View {
         case .neon:
             EmptyView()
         }
+    }
+
+    /// The bright part of the bar, breathing while the session thinks.
+    private func breathingBar(radius: CGFloat) -> some View {
+        let isThinking = session.state == .thinking
+        let breathes = isThinking && settingsStore.watcherAnimationsEnabled
+        return PulsingShape(
+            color: activeColor,
+            cornerRadius: radius,
+            opacity: breathes ? 0.65...1.0 : isThinking ? 0.65...0.65 : 0.9...0.9,
+            duration: 1.8,
+            isPulsing: breathes,
+            stretch: nudge
+        )
     }
 
     // MARK: - Context progress bar (Neon only)
@@ -404,29 +339,12 @@ struct SessionTraitView: View {
 
                 case .projectAndBranch:
                     titleRow(session.userSessionName ?? session.projectName)
+                    stateRow(detail: session.visibleBranch)
 
-                    HStack(spacing: 4 * scale) {
-                        Text(stateLabel)
-                            .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
-                            .foregroundStyle(activeColor.opacity(0.85))
-                            .layoutPriority(1)
-
-                        if let branch = session.visibleBranch {
-                            Text("·")
-                                .font(.system(size: 9 * scale, weight: .bold, design: fontDesign))
-                                .foregroundStyle(.white.opacity(0.3))
-                            Text(branch)
-                                .font(.system(size: 9 * scale, weight: .regular, design: fontDesign))
-                                .foregroundStyle(.white.opacity(0.5))
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                        }
-                    }
-                    // Reserve space for the source icon in the corner so a long
-                    // branch name doesn't get visually chewed by it. The icon
-                    // sits at bottom-leading or bottom-trailing depending on the
-                    // dock side, so pad the matching side of this inner row.
-                    .padding(leftSide ? .leading : .trailing, reservedIconPadding)
+                case .sessionTitle:
+                    titleRow(session.titledName)
+                    // The title names the work, not where it happens.
+                    stateRow(detail: session.titledName == session.projectName ? session.visibleBranch : session.projectName)
                 }
             }
             .opacity(textOpacity)
@@ -435,6 +353,32 @@ struct SessionTraitView: View {
                 Spacer(minLength: 0)
             }
         }
+    }
+
+    /// The session's state, with where it runs next to it.
+    private func stateRow(detail: String?) -> some View {
+        HStack(spacing: 4 * scale) {
+            Text(stateLabel)
+                .font(.system(size: 9 * scale, weight: .medium, design: fontDesign))
+                .foregroundStyle(activeColor.opacity(0.85))
+                .layoutPriority(1)
+
+            if let detail {
+                Text("·")
+                    .font(.system(size: 9 * scale, weight: .bold, design: fontDesign))
+                    .foregroundStyle(.white.opacity(0.3))
+                Text(detail)
+                    .font(.system(size: 9 * scale, weight: .regular, design: fontDesign))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        // Reserve space for the source icon in the corner so a long detail
+        // doesn't get visually chewed by it. The icon sits at bottom-leading
+        // or bottom-trailing depending on the dock side, so pad the matching
+        // side of this inner row.
+        .padding(leftSide ? .leading : .trailing, reservedIconPadding)
     }
 
     /// The card's title, after the account's dot when there is one.
@@ -461,47 +405,66 @@ struct SessionTraitView: View {
 
     private func startNudge() {
         guard settingsStore.watcherAnimationsEnabled else { return }
-        nudgePhase = false
         nudging = true
-        withAnimation(.spring(response: 0.5, dampingFraction: 0.4).repeatForever(autoreverses: true)) {
-            nudgePhase = true
-        }
     }
 
     private func stopNudge() {
-        withAnimation(.spring(response: 0.2, dampingFraction: 0.8)) {
-            nudging = false
-            nudgePhase = false
+        nudging = false
+    }
+}
+
+// MARK: - Watcher status colours and words
+
+extension WatcherStatus {
+    /// Frost colour. Done stays green; needs you is amber, yellower than the
+    /// orange of working, so the two never read as one at the corner of the
+    /// eye.
+    var frostColor: Color {
+        switch self {
+        case .done: return Color(red: 0.3, green: 0.78, blue: 0.52)
+        case .needsYou: return Color(red: 1.0, green: 0.80, blue: 0.28)
+        case .working, .thinking: return Color(red: 0.95, green: 0.62, blue: 0.22)
+        case .executing: return Color(red: 0.38, green: 0.58, blue: 0.95)
+        case .subagent: return Color(red: 0.25, green: 0.85, blue: 0.85)
+        case .compacting: return Color(red: 0.55, green: 0.55, blue: 0.60)
         }
     }
 
-    private func updateAnimations() {
-        guard settingsStore.watcherAnimationsEnabled else {
-            breathing = false
-            glowing = false
-            return
+    /// Neon colour: the same hue, more saturated.
+    var neonColor: Color {
+        switch self {
+        case .done: return Color(red: 0.2, green: 1.0, blue: 0.55)
+        case .needsYou: return Color(red: 1.0, green: 0.86, blue: 0.1)
+        case .working, .thinking: return Color(red: 1.0, green: 0.55, blue: 0.1)
+        case .executing: return Color(red: 0.3, green: 0.5, blue: 1.0)
+        case .subagent: return Color(red: 0.1, green: 1.0, blue: 1.0)
+        case .compacting: return Color(red: 0.5, green: 0.5, blue: 0.6)
         }
+    }
 
-        if session.state == .thinking {
-            breathing = false
-            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
-                breathing = true
-            }
-        } else {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                breathing = false
-            }
+    /// The word on the card.
+    var cardLabel: String {
+        switch self {
+        case .done: return String(localized: "watcher.state.done")
+        case .needsYou: return String(localized: "watcher.state.needsYou")
+        case .working: return String(localized: "watcher.state.working")
+        case .thinking: return String(localized: "watcher.state.thinking")
+        case .executing: return String(localized: "watcher.state.executing")
+        case .subagent: return String(localized: "watcher.state.subagent")
+        case .compacting: return String(localized: "watcher.state.compacting")
         }
+    }
 
-        if isActive {
-            glowing = false
-            withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {
-                glowing = true
-            }
-        } else {
-            withAnimation(.easeInOut(duration: 0.3)) {
-                glowing = false
-            }
+    /// The legend's line in Settings > Agent Watchers.
+    var legendLabel: String {
+        switch self {
+        case .done: return String(localized: "settings.watchers.done")
+        case .needsYou: return String(localized: "settings.watchers.needsYou")
+        case .working: return String(localized: "settings.watchers.simple.working")
+        case .thinking: return String(localized: "settings.watchers.thinking")
+        case .executing: return String(localized: "settings.watchers.executing")
+        case .subagent: return String(localized: "settings.watchers.subagent")
+        case .compacting: return String(localized: "settings.watchers.compacting")
         }
     }
 }

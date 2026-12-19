@@ -46,7 +46,7 @@ enum VendorHealth: Int, Comparable, Codable, Sendable {
     }
 
     /// Map an Atlassian Statuspage component status string. Unknown values
-    /// fail open to `.healthy` — we never invent an outage from a string we
+    /// fail open to `.healthy` - we never invent an outage from a string we
     /// don't recognise.
     static func from(componentStatus status: String) -> VendorHealth {
         switch status {
@@ -106,7 +106,7 @@ struct VendorStatus: Equatable, Sendable {
     /// Set when the most recent fetch failed and we're showing cached state.
     var isStale: Bool
     /// True when the only non-operational relevant components are
-    /// `under_maintenance` (planned work) — shown in the UI but never notified.
+    /// `under_maintenance` (planned work) - shown in the UI but never notified.
     let isMaintenanceOnly: Bool
 
     var statusPageURL: URL { vendor.statusPageURL }

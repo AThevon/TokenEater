@@ -226,7 +226,9 @@ enum CodexFixtures {
         var payload: [String: Any] = ["https://api.openai.com/auth": auth]
         if let exp { payload["exp"] = exp.timeIntervalSince1970 }
         if let iat { payload["iat"] = iat.timeIntervalSince1970 }
-        let body = try! JSONSerialization.data(withJSONObject: payload)
+        // Sorted, so two calls build the same token: a dictionary's key order is
+        // not stable, and tests compare credentials built twice.
+        let body = try! JSONSerialization.data(withJSONObject: payload, options: .sortedKeys)
         return "\(base64URL(Data("{\"alg\":\"none\"}".utf8))).\(base64URL(body)).signature"
     }
 

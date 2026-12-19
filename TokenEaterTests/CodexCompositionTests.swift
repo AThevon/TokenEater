@@ -140,20 +140,82 @@ struct CodexCompositionTests {
         #expect(image.isTemplate == false)
     }
 
+    // MARK: - One provider failing next to the other
+
+    private static let window = MenuBarRenderer.CodexSegmentData(
+        pct: 42, resetDate: nil, windowDuration: 18_000, hasPacing: true, pacingZone: .hot, pacingDelta: 30
+    )
+
+    @Test("A Claude with no login keeps its place as \"--\" and leaves Codex's numbers up", arguments: [false, true])
+    func claudeFailureKeepsCodex(hasConfig: Bool) {
+        let segments = [
+            MenuBarSegment(kind: .session, style: .labelValue),
+            MenuBarSegment(kind: .codexSession, style: .labelValue),
+        ]
+        var failed = renderData(segments: segments, codexSession: Self.window, hasConfig: hasConfig, hasError: true)
+        failed.hasNumbers = false
+        #expect(MenuBarRenderer.renderWithHitRects(failed).hitRects.map(\.id) == segments.map(\.id))
+
+        // "--" next to Codex's 42%, not a 0%.
+        var zero = failed
+        zero.hasNumbers = true
+        #expect(MenuBarRenderer.renderUncached(failed).tiffRepresentation != MenuBarRenderer.renderUncached(zero).tiffRepresentation)
+    }
+
+    @Test("Tracking Codex alone draws Codex's numbers, not the logo")
+    func codexAlone() {
+        var data = renderData(
+            segments: [MenuBarSegment(kind: .codexSession, style: .labelValue)],
+            codexSession: Self.window, hasConfig: false, hasError: true
+        )
+        data.hasNumbers = false
+        data.visibleProviders = [.codex]
+        #expect(!MenuBarRenderer.renderUncached(data).isTemplate)
+    }
+
+    @Test("With neither provider answering, the bar falls back to the logo")
+    func bothFailing() {
+        var data = renderData(
+            segments: [MenuBarSegment(kind: .session, style: .labelValue), MenuBarSegment(kind: .codexSession, style: .labelValue)],
+            codexSession: Self.window, hasConfig: false, hasError: true
+        )
+        data.hasNumbers = false
+        data.providerData[.codex]?.hasNoNumbers = true
+        #expect(MenuBarRenderer.renderUncached(data).isTemplate)
+    }
+
+    @Test("Codex's old numbers lose their risk colour and their pace, Claude's keep theirs")
+    func oldCodexNumbers() {
+        let pacing = [MenuBarSegment(kind: .codexSessionPacing, style: .dotDelta)]
+        let live = renderData(segments: pacing, codexSession: Self.window)
+        var old = live
+        old.providerData[.codex]?.showsLastNumbers = true
+        #expect(MenuBarRenderer.renderUncached(old).size.width < MenuBarRenderer.renderUncached(live).size.width)
+
+        let claude = [MenuBarSegment(kind: .session, style: .labelValue)]
+        let claudeLive = renderData(segments: claude)
+        var claudeNextToOldCodex = claudeLive
+        claudeNextToOldCodex.providerData[.codex, default: .init()].showsLastNumbers = true
+        #expect(MenuBarRenderer.renderUncached(claudeLive).tiffRepresentation
+                == MenuBarRenderer.renderUncached(claudeNextToOldCodex).tiffRepresentation)
+    }
+
     // MARK: - Helper
 
     private func renderData(
         segments: [MenuBarSegment],
         codexSession: MenuBarRenderer.CodexSegmentData? = nil,
-        codexWeekly: MenuBarRenderer.CodexSegmentData? = nil
+        codexWeekly: MenuBarRenderer.CodexSegmentData? = nil,
+        hasConfig: Bool = true,
+        hasError: Bool = false
     ) -> MenuBarRenderer.RenderData {
-        MenuBarRenderer.RenderData(
+        var data = MenuBarRenderer.RenderData(
             composition: MenuBarComposition(segments: segments),
             fiveHourPct: 10, sevenDayPct: 5, sonnetPct: 0,
             weeklyPacingDelta: 0, weeklyPacingZone: .onTrack, hasWeeklyPacing: false,
             sessionPacingDelta: 0, sessionPacingZone: .onTrack, hasSessionPacing: false,
             fablePacingDelta: 0, fablePacingZone: .onTrack, hasFablePacing: false,
-            hasConfig: true, hasError: false, isAwaitingRefresh: false,
+            hasConfig: hasConfig, hasError: hasError, isAwaitingRefresh: false,
             themeColors: .default, thresholds: .default, menuBarMonochrome: false,
             fiveHourReset: "", fiveHourResetAbsolute: "",
             fiveHourResetDate: nil, sevenDayResetDate: nil, sonnetResetDate: nil,
@@ -164,9 +226,10 @@ struct CodexCompositionTests {
             outageActive: false, outageHealth: .healthy, nextPollSeconds: nil,
             extraCreditsPct: 0, hasExtraCredits: false, extraCreditsUncappedSpend: nil,
             extraCreditsUncappedHasSpend: false,
-            codexSession: codexSession, codexWeekly: codexWeekly,
             visibleProviders: [.claude, .codex]
         )
+        data.providerData[.codex] = .codex(session: codexSession, weekly: codexWeekly)
+        return data
     }
 }
 

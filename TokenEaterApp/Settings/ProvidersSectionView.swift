@@ -7,44 +7,46 @@ import SwiftUI
 /// question "so what do I get" becomes live, and answering it three screens
 /// away in a help page is how the app ended up feeling like it did something
 /// different depending on the provider without ever saying so.
-/// The provider cards on their own, for hosts that bring their own framing:
-/// the what's-new step, which already explains itself above them and may
-/// only need Claude's card.
-struct ProvidersSectionProviders: View {
-    var showsCodex: Bool = true
-
-    var body: some View {
-        ProvidersSectionView(showsCoverage: false, showsCodex: showsCodex)
-    }
-}
-
 struct ProvidersSectionView: View {
-    /// Settings shows the matrix under the cards; the what's-new step has its
-    /// own pane for it and would be repeating itself.
+    /// Settings shows the matrix under the cards; a host that explains the
+    /// providers itself leaves it out.
     var showsCoverage: Bool = true
-    /// The 6.1 what's-new step is about Claude accounts; Codex's card there
-    /// would be a second subject on a screen that has one.
-    var showsCodex: Bool = true
+    /// The "Add your own source" slot at the end of the provider list, and
+    /// the guided screen behind it. Settings only: a host with a subject of
+    /// its own leaves it out.
+    static let offersCustomSource = true
+    /// The Settings page: the title, subtitle and margins every other
+    /// settings page has, so switching tabs no longer makes the page jump.
+    var isSettingsPage: Bool = true
 
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    @EnvironmentObject private var customSourcesStore: CustomSourcesStore
 
     @State private var isRedetecting = false
     @State private var claudeMessage: String?
     @State private var claudeSucceeded = false
-    @State private var isTestingCodex = false
-    @State private var codexResult: ConnectionTestResult?
     @State private var isResettingClaude = false
-    @State private var isResettingCodex = false
     @State private var showsAddAccount = false
+    @State private var showsCustomSource = false
+    /// The pending source the guided screen picks up again, nil for a new one.
+    @State private var resumedSource: ProviderID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            if isSettingsPage {
+                sectionTitle(
+                    String(localized: "sidebar.providers"),
+                    subtitle: String(localized: "sidebar.providers.subtitle")
+                )
+            }
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                cardLabel(String(localized: "settings.providers.title"))
+                if !isSettingsPage {
+                    cardLabel(String(localized: "settings.providers.title"))
+                }
 
                 ProviderCard(
                     provider: .claude,
@@ -59,7 +61,7 @@ struct ProvidersSectionView: View {
                 } footer: {
                     claudeAccountsFooter
                 }
-                resultLine(claudeMessage, success: claudeSucceeded)
+                ProviderResultLine(message: claudeMessage, success: claudeSucceeded)
                 if usageStore.errorState == .rateLimited, !tracksSeveralAccounts {
                     Label {
                         Text("error.banner.apiunavailable.settings").font(.system(size: 11))
@@ -70,21 +72,51 @@ struct ProvidersSectionView: View {
                     .padding(.horizontal, DS.Spacing.xs)
                 }
 
-                if showsCodex {
-                    ProviderCard(
-                        provider: .codex,
-                        name: "OpenAI Codex",
-                        isEnabled: settingsStore.codexEnabled,
-                        isLive: settingsStore.codexEnabled
-                            && codexStore.authState.isTrackable
-                            && !codexStore.authState.isExpired(),
-                        status: codexStore.connectionStatus,
-                        lockedReason: lockedReason(for: .codex),
-                        enabled: $settingsStore.codexEnabled
-                    ) {
-                        codexActions
+                // Every provider but Claude, in registry order, each on
+                // the card its own store and descriptor fill in.
+                ForEach(ProviderRegistry.others) { descriptor in
+                    if let store = providersStore.store(for: descriptor.id) {
+                        if let record = customSourcesStore.record(for: descriptor.id) {
+                            CustomSourceCard(
+                                store: store,
+                                record: record,
+                                lockedReason: lockedReason(for: descriptor.id)
+                            )
+                        } else if descriptor.id == .gemini {
+                            ProviderStoreCard(
+                                store: store,
+                                lockedReason: lockedReason(for: descriptor.id),
+                                showsSupport: showsCoverage
+                            ) {
+                                GeminiProviderSection(store: store)
+                            }
+                        } else {
+                            ProviderStoreCard(
+                                store: store,
+                                lockedReason: lockedReason(for: descriptor.id),
+                                showsSupport: showsCoverage
+                            )
+                        }
                     }
-                    resultLine(codexResult?.message, success: codexResult?.success ?? false)
+                }
+
+                // The way in for a tool TokenEater has no source for:
+                // the user's own script fills a file, the app reads it.
+                // The row is drawn but held back until the guided
+                // screen behind it exists (the custom source step), so
+                // that step only has to switch it on and give it its
+                // sheet, at the end of the list where it belongs.
+                if Self.offersCustomSource, isSettingsPage {
+                    ForEach(customSourcesStore.pendingRecords) { record in
+                        PendingCustomSourceRow(record: record) {
+                            resumedSource = record.id
+                            showsCustomSource = true
+                        }
+                    }
+                    AddCustomSourceRow {
+                        resumedSource = nil
+                        showsCustomSource = true
+                    }
                 }
 
                 // App-level, not provider-level: it reports on the whole
@@ -99,7 +131,7 @@ struct ProvidersSectionView: View {
 
             if showsCoverage {
                 VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                    Text("coverage.subtitle")
+                    Text(coverageSubtitle)
                         .font(.system(size: 12))
                         .foregroundStyle(DS.Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -117,8 +149,12 @@ struct ProvidersSectionView: View {
                 )
             }
         }
+        .padding(isSettingsPage ? 24 : 0)
         .sheet(isPresented: $showsAddAccount) {
             AddClaudeAccountSheet(isPresented: $showsAddAccount)
+        }
+        .sheet(isPresented: $showsCustomSource) {
+            AddCustomSourceSheet(isPresented: $showsCustomSource, resuming: resumedSource)
         }
     }
 
@@ -155,6 +191,7 @@ struct ProvidersSectionView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 MainConfigDirRow()
+                HistoryFoldersLine(record: accountsStore.mainRecord)
                 addAccountLink
             }
             .padding(.top, 2)
@@ -193,14 +230,6 @@ struct ProvidersSectionView: View {
         }
     }
 
-    @ViewBuilder
-    private var codexActions: some View {
-        HStack(spacing: 6) {
-            resetButton(isRunning: isResettingCodex, action: resetCodex)
-            checkButton(isRunning: isTestingCodex, action: testCodex)
-        }
-    }
-
     private func resetButton(isRunning: Bool, action: @escaping () -> Void) -> some View {
         providerResetButton(isRunning: isRunning, action: action)
     }
@@ -209,20 +238,12 @@ struct ProvidersSectionView: View {
         providerCheckButton(isRunning: isRunning, action: action)
     }
 
-    /// Results sit under the card rather than inside it, so a card never
-    /// changes height just because you pressed its button.
-    @ViewBuilder
-    private func resultLine(_ message: String?, success: Bool) -> some View {
-        if let message {
-            Text(message)
-                .font(.system(size: 11))
-                .foregroundStyle(success ? .green : .orange)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, DS.Spacing.xs)
-        }
-    }
-
     // MARK: - State
+
+    /// "Both providers" stops being true at three.
+    private var coverageSubtitle: LocalizedStringKey {
+        ProviderRegistry.ids.count > 2 ? "coverage.subtitle.many" : "coverage.subtitle"
+    }
 
     /// The last provider on cannot be turned off: with none left there is
     /// nothing to show. The switch is disabled rather than hidden, so the
@@ -309,31 +330,6 @@ struct ProvidersSectionView: View {
             themeStore.syncToSharedFile()
         }
     }
-
-    private func resetCodex() {
-        isResettingCodex = true
-        codexResult = nil
-        Task {
-            let result = await codexStore.resetConnection(thresholds: themeStore.thresholds)
-            isResettingCodex = false
-            codexResult = result.success
-                ? ConnectionTestResult(
-                    success: true,
-                    message: String(localized: "settings.providers.reset.done")
-                )
-                : result
-        }
-    }
-
-    private func testCodex() {
-        isTestingCodex = true
-        codexResult = nil
-        Task {
-            codexStore.handleAuthChange()
-            codexResult = await codexStore.testConnection()
-            isTestingCodex = false
-        }
-    }
 }
 
 // MARK: - Connection buttons
@@ -355,7 +351,9 @@ func providerResetButton(isRunning: Bool, action: @escaping () -> Void) -> some 
         Button(action: action) {
             Text("settings.providers.reset")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(DS.Palette.textTertiary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(DS.Palette.textSecondary)
                 .padding(.horizontal, DS.Spacing.sm)
                 .padding(.vertical, 5)
                 .contentShape(Rectangle())
@@ -368,13 +366,32 @@ func providerResetButton(isRunning: Bool, action: @escaping () -> Void) -> some 
 }
 
 @ViewBuilder
-func providerCheckButton(isRunning: Bool, action: @escaping () -> Void) -> some View {
+func providerCheckButton(
+    isRunning: Bool,
+    title: LocalizedStringKey = "settings.providers.check",
+    action: @escaping () -> Void
+) -> some View {
     HStack(spacing: 6) {
         if isRunning {
             ProgressView().controlSize(.small).tint(DS.Palette.textSecondary)
         }
-        darkButton("settings.providers.check", action: action)
-            .disabled(isRunning)
-            .opacity(isRunning ? 0.5 : 1)
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .foregroundStyle(DS.Palette.textPrimary.opacity(0.85))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(
+                    Capsule().fill(Color.white.opacity(0.08))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.15), lineWidth: 1))
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(isRunning)
+        .opacity(isRunning ? 0.5 : 1)
     }
 }
+

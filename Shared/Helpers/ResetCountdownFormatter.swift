@@ -43,7 +43,7 @@ enum ResetCountdownFormatter {
             let minutes = (totalSeconds % 3600) / 60
             if days > 0 {
                 // "3d 14h" - minutes omitted at that scale, too noisy
-                relative = "\(days)d \(hours)h"
+                relative = String(format: String(localized: "duration.days.hours", defaultValue: "%dd %dh"), days, hours)
             } else if hours > 0 {
                 // "14h 05" - keep minutes readable in the last day
                 relative = "\(hours)h \(String(format: "%02d", minutes))"

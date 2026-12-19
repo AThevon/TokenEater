@@ -59,10 +59,35 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         .fable, .opus55, .opus5, .opus48, .opus47, .opus46, .sonnet55, .sonnet5, .sonnet, .haiku, .other,
     ]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    /// The provider whose model this is. Claude's kinds are bare names
+    /// (`opus55`); every other provider's are `<id>:<model>`, the way Codex's
+    /// have always been written (`codex:gpt-6`), so a bucket's models say
+    /// whose they are without a field of their own.
+    var provider: ProviderID { ModelKind.provider(ofRawValue: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
+
+    /// A model of a provider other than Claude, as its history parser records it.
+    static func model(_ model: String, of provider: ProviderID) -> Self {
+        Self(rawValue: provider.rawValue + ":" + model)
+    }
 
     static func codex(model: String) -> Self {
-        Self(rawValue: "codex:" + model)
+        .model(model, of: .codex)
+    }
+
+    /// The `<id>` of an `<id>:<model>` raw value, Claude for anything else
+    /// (a bare name, or a prefix that is not a provider id).
+    static func provider(ofRawValue rawValue: String) -> ProviderID {
+        guard let colon = rawValue.firstIndex(of: ":"),
+              let id = ProviderID(rawValue: String(rawValue[..<colon])) else { return .claude }
+        return id
+    }
+
+    /// The model name after the provider prefix (`gpt-6` of `codex:gpt-6`).
+    static func modelName(ofRawValue rawValue: String) -> String {
+        guard let colon = rawValue.firstIndex(of: ":") else { return rawValue }
+        return String(rawValue[rawValue.index(after: colon)...])
     }
 
     init(rawValue: String) { self.rawValue = rawValue }
@@ -131,7 +156,7 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .sonnet5:  return "Sonnet 5"
         case .sonnet:   return "Sonnet"
         case .haiku:    return "Haiku"
-        default:        return isCodex ? family.displayName : "Other"
+        default:        return provider != .claude ? family.displayName : "Other"
         }
     }
 
@@ -145,7 +170,9 @@ struct ModelKind: RawRepresentable, CaseIterable, Codable, Hashable, Sendable {
         case .opus55, .opus5, .opus48, .opus47, .opus46: return .opus
         case .sonnet55, .sonnet5, .sonnet:               return .sonnet
         case .haiku:                                     return .haiku
-        default:                                         return isCodex ? ModelFamily(rawValue: rawValue) : .other
+        // Another provider's models are each their own family: the chips
+        // name the model, the way Codex's always have.
+        default:                                         return provider != .claude ? ModelFamily(rawValue: rawValue) : .other
         }
     }
 
@@ -168,7 +195,11 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
     static let other = Self(rawValue: "other")
     static let allCases: [Self] = [.fable, .opus, .sonnet, .haiku, .other]
 
-    var isCodex: Bool { rawValue.hasPrefix("codex:") }
+    /// Claude for the five families above, the prefix's provider for a model
+    /// of another one (see `ModelKind.provider`).
+    var provider: ProviderID { ModelKind.provider(ofRawValue: rawValue) }
+
+    var isCodex: Bool { provider == .codex }
 
     init(rawValue: String) { self.rawValue = rawValue }
 
@@ -188,10 +219,11 @@ struct ModelFamily: RawRepresentable, CaseIterable, Codable, Hashable, Sendable 
         case .sonnet: return "Sonnet"
         case .haiku:  return "Haiku"
         default:
-            guard isCodex else { return "Other" }
-            let model = String(rawValue.dropFirst("codex:".count))
-            return model.isEmpty ? "Codex" : model.replacingOccurrences(of: "gpt-", with: "GPT-")
-
+            guard provider != .claude else { return "Other" }
+            let model = ModelKind.modelName(ofRawValue: rawValue)
+            guard !model.isEmpty else { return provider.displayName }
+            // OpenAI writes its models "gpt-6"; the product says "GPT-6".
+            return isCodex ? model.replacingOccurrences(of: "gpt-", with: "GPT-") : model
         }
     }
 }
@@ -309,11 +341,31 @@ struct HistoryBucket: Identifiable, Codable, Sendable {
 /// down per model, so the ranking always reflects all models regardless of
 /// the active family filter.
 struct ProjectTotal: Identifiable, Equatable, Sendable {
+    /// The heaviest of `paths`, what the row's identity and tooltip use.
     let path: String
     let tokens: Int
+    /// Every path counted under this project, heaviest first: one project
+    /// can sit at `/Users/me/foo` on the Mac and at `/home/me/foo` on a
+    /// machine whose transcripts an extra History folder brings in.
+    let paths: [String]
+
+    init(path: String, tokens: Int, paths: [String]? = nil) {
+        self.path = path
+        self.tokens = tokens
+        self.paths = paths ?? [path]
+    }
 
     var id: String { path }
-    var name: String { URL(fileURLWithPath: path).lastPathComponent }
+    var name: String { Self.displayName(for: path) }
+
+    /// The project's folder name, whichever machine wrote the path: a Mac's
+    /// `/Users/me/foo`, a Linux box's `/home/me/foo` (an extra History
+    /// folder synced from it) and Windows's `C:\Users\me\foo` all read `foo`.
+    static func displayName(for path: String) -> String {
+        let separators = CharacterSet(charactersIn: "/\\")
+        let parts = path.components(separatedBy: separators).filter { !$0.isEmpty }
+        return parts.last ?? path
+    }
 }
 
 // MARK: - Summary
@@ -331,6 +383,14 @@ struct HistorySummary: Sendable {
     let topModel: (kind: ModelKind, tokens: Int)?
     let topProject: (path: String, tokens: Int)?
     let sessionsCount: Int
+    /// Input the models read fresh: uncached input plus cache writes, the
+    /// input half of `totalActive`.
+    var inputTokens: Int = 0
+    /// Tokens the models wrote back, the other half of `totalActive`.
+    var outputTokens: Int = 0
+    /// Days (hours on the 24h range) the range covers so far, from its first
+    /// bucket to now: a range that began yesterday is not averaged over 30.
+    var periodCount: Int = 0
 
     var totalIncludingCache: Int { totalActive + totalCached }
 
@@ -341,6 +401,29 @@ struct HistorySummary: Sendable {
 
     var averagePerSession: Int {
         sessionsCount == 0 ? 0 : totalActive / sessionsCount
+    }
+
+    /// Active tokens per day (per hour on the 24h range).
+    var averagePerPeriod: Int {
+        periodCount == 0 ? 0 : totalActive / periodCount
+    }
+
+    /// Share of the active tokens that were input, 0...1, nil with no traffic.
+    var inputShare: Double? {
+        let total = inputTokens + outputTokens
+        return total == 0 ? nil : Double(inputTokens) / Double(total)
+    }
+
+    /// Calendar days (hours on an hourly range) from the first bucket that
+    /// carries tokens to `now`, both counted, capped by the range length.
+    static func periodCount(of buckets: [HistoryBucket], range: HistoryRange, now: Date = Date(), calendar: Calendar = .current) -> Int {
+        let cap = Int(range.seconds / range.bucketSeconds)
+        guard let first = buckets.filter({ $0.totalActive > 0 }).map(\.date).min() else { return 0 }
+        let component: Calendar.Component = range.isHourly ? .hour : .day
+        let start = calendar.dateInterval(of: component, for: first)?.start ?? first
+        let end = calendar.dateInterval(of: component, for: now)?.start ?? now
+        let elapsed = calendar.dateComponents([component], from: start, to: end).value(for: component) ?? 0
+        return min(max(elapsed + 1, 1), cap)
     }
 
     var deltaPercent: Double? {

@@ -168,7 +168,7 @@ struct SessionRingWidgetView: View {
                 // (Ultra) the week, so the ring never waits for a window that
                 // will not come.
                 if let window = WidgetUsageWindow.primary(for: usage), let bucket = window.bucket(in: usage) {
-                    ringContent(bucket, window: window, pacing: PacingCalculator.calculate(from: usage, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours))
+                    ringContent(bucket, window: window, pacing: pacing(for: window, in: usage))
                 } else {
                     ErrorContent(message: String(localized: "error.nodata"))
                 }
@@ -178,6 +178,22 @@ struct SessionRingWidgetView: View {
         }
         .widgetURL(URL(string: "tokeneater://open"))
         .modifier(WidgetBackgroundModifier())
+    }
+
+    /// The pace of the window the ring shows: its header glyph used to be the
+    /// week's whatever the ring was.
+    private func pacing(for window: WidgetUsageWindow, in usage: UsageResponse) -> PacingResult? {
+        let schedule = WidgetTheme.pacingSchedule
+        switch window {
+        case .session:
+            return PacingCalculator.calculate(from: usage, bucket: .fiveHour, margin: WidgetTheme.pacingMargin)
+        case .weekly:
+            return PacingCalculator.calculate(from: usage, bucket: .sevenDay, margin: WidgetTheme.pacingMargin,
+                                              activeDays: schedule.effectiveActiveDays, activeHours: schedule.effectiveHours)
+        case .fable:
+            return PacingCalculator.calculate(from: usage, bucket: .fable, margin: WidgetTheme.pacingMargin,
+                                              activeDays: schedule.effectiveActiveDays, activeHours: schedule.effectiveHours)
+        }
     }
 
     private func ringContent(_ bucket: UsageBucket, window: WidgetUsageWindow, pacing: PacingResult?) -> some View {
@@ -277,7 +293,7 @@ struct PacingGraphWidgetView: View {
             if entry.error != nil, entry.usage == nil {
                 ErrorContent(message: entry.error ?? String(localized: "error.nodata"))
             } else if let usage = entry.usage,
-                      let pacing = PacingCalculator.calculate(from: usage, bucket: .sevenDay, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours),
+                      let pacing = PacingCalculator.calculate(from: usage, bucket: .sevenDay, margin: WidgetTheme.pacingMargin, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours),
                       let bucket = usage.sevenDay {
                 graphContent(pacing: pacing, bucket: bucket)
             } else {
@@ -325,7 +341,7 @@ struct PacingGraphWidgetView: View {
                 Image(systemName: "chart.bar.fill")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.tertiary))
-                Text("\(Int(bucket.utilization))% used this week")
+                Text(String(format: String(localized: "widget.pacing.usedThisWeek"), Int(bucket.utilization)))
                     .font(WidgetTokens.microMono)
                     .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.secondary))
                 Spacer()
@@ -399,8 +415,8 @@ private struct PaceSpectrumBar: View {
     /// - warning zone occupies [0.50, 0.75] -> delta in [+m, +2m]
     /// - hot zone occupies [0.75, 1.00]    -> delta in [+2m, +50]
     private func positionFor(delta: Double) -> Double {
-        let m = 10.0
-        let m2 = 20.0
+        let m = WidgetTheme.pacingMargin
+        let m2 = 2 * m
         let cap = 50.0
 
         if delta <= -cap { return 0 }
@@ -479,7 +495,8 @@ struct HistorySparklineWidgetView: View {
                             .font(.system(size: 14, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                     }
-                    .foregroundStyle(dayDelta >= 0 ? Color(hex: "#FFB347") : Color(hex: "#32CE6A"))
+                    // Neutral: more tokens than yesterday is not a warning.
+                    .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.secondary))
                     Text("widget.history.vsYesterday")
                         .font(WidgetTokens.micro)
                         .foregroundStyle(Color(hex: theme.widgetText).opacity(WidgetTokens.tertiary))
@@ -590,7 +607,7 @@ struct PacingGlanceWidgetView: View {
 
     var body: some View {
         Group {
-            if let usage = entry.usage, let pacing = PacingCalculator.calculate(from: usage, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
+            if let usage = entry.usage, let pacing = PacingCalculator.calculate(from: usage, margin: WidgetTheme.pacingMargin, activeDays: WidgetTheme.pacingSchedule.effectiveActiveDays, activeHours: WidgetTheme.pacingSchedule.effectiveHours) {
                 glanceContent(pacing)
             } else if entry.error != nil, entry.usage == nil {
                 ErrorContent(message: entry.error ?? String(localized: "error.nodata"))
@@ -607,7 +624,7 @@ struct PacingGlanceWidgetView: View {
         let sign = pacing.delta >= 0 ? "+" : ""
 
         return VStack(spacing: 0) {
-            WidgetHeader("pacing.label")
+            WidgetHeader("widget.pacing.title")
             Spacer(minLength: 8)
             VStack(spacing: 6) {
                 Image(systemName: pacing.zone.iconName)
@@ -710,8 +727,7 @@ func formatResetTime(_ date: Date?) -> String {
     let minutes = (Int(interval) % 3600) / 60
 
     if hours >= 24 {
-        let days = hours / 24
-        return "\(days)d"
+        return String(format: String(localized: "duration.days"), hours / 24)
     }
     if hours > 0 {
         return "\(hours)h\(String(format: "%02d", minutes))"

@@ -52,6 +52,11 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
     /// transcript.
     private var parseCache: [String: (stamp: FileStamp, result: JSONLParseResult)] = [:]
 
+    /// Last title read from each transcript's tail, with the stamp it was
+    /// looked up at. The title is repeated through the file but not on every
+    /// line, so one already found stays until a newer one shows up.
+    private var titleCache: [String: (stamp: FileStamp, title: String?)] = [:]
+
     /// - Parameters:
     ///   - claudeProjectsDirOverride, claudeSessionsDirOverride: fixed folders
     ///     for the main account (tests). Without them the scan follows the
@@ -86,6 +91,7 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
             self.dirListings.removeAll()
             self.startedAtCache.removeAll()
             self.parseCache.removeAll()
+            self.titleCache.removeAll()
         }
     }
 
@@ -257,6 +263,8 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
                 projectPath: result.projectPath,
                 gitBranch: result.gitBranch,
                 userSessionName: userName(from: declared.entry, sessionId: sid),
+                sessionTitle: registryTitle(from: declared.entry, sessionId: sid)
+                    ?? cachedTitle(of: ref.url, stamp: ref.stamp),
                 model: result.model,
                 state: resolvedState,
                 lastUpdate: ref.stamp.mtime,
@@ -266,7 +274,8 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
                 transcriptPath: ref.url.path,
                 contextTokens: result.contextTokens,
                 contextMax: result.contextMax,
-                account: roots[declared.root].account
+                account: roots[declared.root].account,
+                launch: SessionLaunch(sessionId: sid, entrypoint: declared.entry.entrypoint)
             ))
             consumedPids.insert(proc.pid)
             emittedSessionIds.insert(sid)
@@ -336,6 +345,7 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
                         projectPath: result.projectPath,
                         gitBranch: result.gitBranch,
                         userSessionName: readUserSessionName(pid: process.pid, sessionId: sessionId, in: root.sessionsURL),
+                        sessionTitle: cachedTitle(of: file, stamp: stamp),
                         model: result.model,
                         state: resolvedState,
                         lastUpdate: stamp.mtime,
@@ -412,6 +422,7 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
                 let kept = Set(files.map { $0.url.path })
                 for entry in old.files where !kept.contains(entry.url.path) {
                     parseCache.removeValue(forKey: entry.url.path)
+                    titleCache.removeValue(forKey: entry.url.path)
                     startedAtCache.removeValue(forKey: entry.url.path)
                 }
             }
@@ -432,6 +443,7 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
         guard let listing else { return }
         for entry in listing.files {
             parseCache.removeValue(forKey: entry.url.path)
+            titleCache.removeValue(forKey: entry.url.path)
             startedAtCache.removeValue(forKey: entry.url.path)
         }
     }
@@ -516,6 +528,8 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
         let sessionId: String?
         let name: String?
         let nameSource: String?
+        /// `cli`, `claude-vscode`, ...: how the process was started.
+        let entrypoint: String?
     }
 
     private func readUserSessionName(pid: Int32, sessionId: String, in sessionsDir: URL) -> String? {
@@ -565,6 +579,26 @@ final class SessionMonitorService: SessionMonitorServiceProtocol, @unchecked Sen
             return nil
         }
         return name
+    }
+
+    /// The title Claude Code gave the conversation, when its registry carries
+    /// it: recent versions write it as the session's name with
+    /// `nameSource: "auto"`, unlike the `derived` names (`myproject-01`),
+    /// which say nothing.
+    private func registryTitle(from entry: SessionRegistryEntry, sessionId: String) -> String? {
+        guard entry.sessionId == sessionId, entry.nameSource == "auto",
+              let name = entry.name, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// The title as the transcript has it, for the versions and the editor
+    /// extensions that do not put it in the registry.
+    private func cachedTitle(of url: URL, stamp: FileStamp) -> String? {
+        let cached = titleCache[url.path]
+        if let cached, cached.stamp == stamp { return cached.title }
+        let title = readTail(of: url, maxBytes: 65_536).flatMap(JSONLParser.lastTitle) ?? cached?.title
+        titleCache[url.path] = (stamp, title)
+        return title
     }
 
     /// Check if a session is currently compacting by looking for active `agent-acompact-*.jsonl` files.

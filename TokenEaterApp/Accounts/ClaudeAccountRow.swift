@@ -3,7 +3,7 @@ import SwiftUI
 /// One tracked Claude account inside the Claude card of Settings > Providers,
 /// shown once two or more accounts are tracked.
 ///
-/// Its mark, name, plan and folder; where it stands (`AccountHealth`), with
+/// Its mark, name, plan, folder and History folders; where it stands (`AccountHealth`), with
 /// the one action that fixes it when there is one; its own Check and Reset;
 /// and, for an added account, a Track switch (pause) and Remove. The main
 /// account stops only with Claude itself, so it has neither.
@@ -34,14 +34,21 @@ struct ClaudeAccountRow<FolderLine: View>: View {
         VStack(alignment: .leading, spacing: 7) {
             topLine
             healthLine
-            HStack(alignment: .center, spacing: 6) {
-                folderLine()
-                Spacer(minLength: DS.Spacing.xs)
-                if !record.isPaused {
-                    providerResetButton(isRunning: isResetting, action: reset)
-                    providerCheckButton(isRunning: isChecking, action: check)
+            // One line while the folder keeps a readable width next to the
+            // buttons, two in a narrower window.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 6) {
+                    folderLine()
+                        .frame(minWidth: 150, idealWidth: 150, maxWidth: .infinity, alignment: .leading)
+                    connectionButtons
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    folderLine()
+                    connectionButtons
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
             }
+            HistoryFoldersLine(record: record)
             if let resultMessage {
                 Text(resultMessage)
                     .font(.system(size: 11))
@@ -79,6 +86,16 @@ struct ClaudeAccountRow<FolderLine: View>: View {
         }
     }
 
+    @ViewBuilder
+    private var connectionButtons: some View {
+        if !record.isPaused {
+            HStack(spacing: 6) {
+                providerResetButton(isRunning: isResetting, action: reset)
+                providerCheckButton(isRunning: isChecking, action: check)
+            }
+        }
+    }
+
     // MARK: - Top line
 
     private var topLine: some View {
@@ -97,7 +114,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
             }
             Spacer(minLength: DS.Spacing.xs)
             if !record.id.isMain {
-                Toggle("", isOn: $tracking)
+                Toggle(record.name, isOn: $tracking)
                     .toggleStyle(.switch)
                     .labelsHidden()
                     .scaleEffect(0.7)

@@ -81,7 +81,7 @@ struct UsageStoreTests {
         )
     }
 
-    // MARK: - refresh — no token
+    // MARK: - refresh - no token
 
     @Test("refresh sets tokenUnavailable when tokenProvider returns nil")
     func refreshNoToken() async {
@@ -274,7 +274,7 @@ struct UsageStoreTests {
         #expect(sut.notif.tokenAlertEpisodesEnded == 1)
     }
 
-    // MARK: - refresh — interval check
+    // MARK: - refresh - interval check
 
     @Test("refresh returns early when interval not elapsed based on currentSpeed")
     func refreshReturnsEarlyWhenIntervalNotElapsed() async {
@@ -300,7 +300,7 @@ struct UsageStoreTests {
         #expect(repo.refreshCallCount == 2)
     }
 
-    // MARK: - refresh — success
+    // MARK: - refresh - success
 
     @Test("refresh updates percentages from API")
     func refreshUpdatesPercentages() async {
@@ -313,7 +313,7 @@ struct UsageStoreTests {
         #expect(store.sonnetPct == 30)
     }
 
-    // MARK: - refresh — extra credits
+    // MARK: - refresh - extra credits
 
     @Test("refresh exposes an enabled extra-credits pool")
     func refreshExposesEnabledExtraCredits() async {
@@ -414,7 +414,7 @@ struct UsageStoreTests {
         #expect(store.hasConfig == true)
     }
 
-    // MARK: - refresh — error states
+    // MARK: - refresh - error states
 
     @Test("refresh retries once with fresh token on 401 (tokenExpired)")
     func refreshRetriesOnTokenExpired() async {
@@ -498,7 +498,7 @@ struct UsageStoreTests {
         #expect(store.retryAfterDate != nil)
         let callCountAfterFirst = repo.refreshCallCount
 
-        // Second call (non-forced): should be skipped — still inside retry window
+        // Second call (non-forced): should be skipped - still inside retry window
         await store.refresh()
         #expect(repo.refreshCallCount == callCountAfterFirst)
 
@@ -532,7 +532,7 @@ struct UsageStoreTests {
         #expect(store.errorState == .none)
     }
 
-    // MARK: - refresh — speed reset on success
+    // MARK: - refresh - speed reset on success
 
     @Test("on success after being in slow mode, speed resets to normal")
     func refreshResetsSpeedAfterSlowSuccess() async {
@@ -685,7 +685,7 @@ struct UsageStoreTests {
         let initialReset = store.fiveHourReset
         #expect(!initialReset.isEmpty)
 
-        // Simulate time passing — refreshResetCountdown recalculates from the cached date
+        // Simulate time passing - refreshResetCountdown recalculates from the cached date
         store.refreshResetCountdown()
         #expect(!store.fiveHourReset.isEmpty)
         #expect(store.fiveHourReset.contains("h") || store.fiveHourReset.contains("min"))
@@ -820,7 +820,7 @@ struct UsageStoreTests {
         tokenProvider.token = "new-token"
         store.reloadConfig()
 
-        // reloadConfig triggers an async refresh — wait a moment for it
+        // reloadConfig triggers an async refresh - wait a moment for it
         try await Task.sleep(for: .milliseconds(100))
 
         #expect(store.errorState == .none)
@@ -929,7 +929,7 @@ struct UsageStoreTests {
         #expect(store.errorState == .rateLimited)
         #expect(store.retryAfterDate != nil)
 
-        // Step 2: simulate token file change — new token available
+        // Step 2: simulate token file change - new token available
         tokenProvider.token = "fresh-token"
         repo.stubbedError = nil
         repo.stubbedUsage = .fixture(fiveHourUtil: 42)

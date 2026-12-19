@@ -108,7 +108,7 @@ struct WhatsNewGateTests {
     func finishingOnboardingDisarms() {
         let store = makeStore()
         store.hasCompletedOnboarding = true
-        #expect(store.lastSeenVersion == SettingsStore.currentVersion)
+        #expect(store.lastSeenVersion == SettingsStore.seenMark(current: SettingsStore.currentVersion))
         #expect(!store.needsWhatsNew)
     }
 
@@ -126,44 +126,48 @@ struct WhatsNewGateTests {
 
     @Test("A patch release announces nothing")
     func patchIsSilent() {
-        let store = makeStore()
-        store.hasCompletedOnboarding = true
-        let current = SettingsStore.currentVersion.split(separator: ".")
-        guard current.count == 3 else { return }
-        store.lastSeenVersion = "\(current[0]).\(current[1]).\(Int(current[2]).map { $0 + 9 } ?? 9)"
-        #expect(!store.needsWhatsNew)
-    }
-
-    @Test("Updating from any 6.0.x to a 6.1.x build shows the 6.1 screen")
-    func sixZeroToSixOneIsNew() {
-        for lastSeen in ["6.0.0", "6.0.1", "6.0.9"] {
-            for current in ["6.1.0", "6.1.1", "6.1.12"] {
-                #expect(SettingsStore.isNewRelease(lastSeen: lastSeen, current: current))
-            }
+        for lastSeen in ["7.0.0", "7.0.1", "7.0.12"] {
+            #expect(!SettingsStore.missesWhatsNew(lastSeen: lastSeen, screen: "7.0"))
         }
     }
 
-    @Test("Within the 6.1 line, patches and downgrades announce nothing")
-    func sameLineIsSilent() {
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.0", current: "6.1.0"))
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.0", current: "6.1.3"))
-        #expect(!SettingsStore.isNewRelease(lastSeen: "6.1.4", current: "6.1.0"))
+    @Test("Updating from any 6.x shows the 7.0 screen, 6.2 included")
+    func sixMissesTheScreen() {
+        for lastSeen in ["6.0.0", "6.1.2", "6.2.0", "6.2.3", "6.10.0"] {
+            #expect(SettingsStore.missesWhatsNew(lastSeen: lastSeen, screen: "7.0"))
+        }
     }
 
-    @Test("A major bump and a pre-key install both count as new")
-    func majorAndMissingKeyAreNew() {
-        #expect(SettingsStore.isNewRelease(lastSeen: "6.1.2", current: "7.0.0"))
-        #expect(SettingsStore.isNewRelease(lastSeen: "", current: "6.1.0"))
-        #expect(SettingsStore.isNewRelease(lastSeen: "5.13.0", current: "6.1.0"))
+    @Test("Anyone who already saw 7.0 is not shown it again, later lines included")
+    func seenScreenIsSilent() {
+        for lastSeen in ["7.0", "7.0.0", "7.0.4", "7.1.0", "8.0.0"] {
+            #expect(!SettingsStore.missesWhatsNew(lastSeen: lastSeen, screen: "7.0"))
+        }
     }
 
-    @Test("Only an upgrade from before 6.0 is told about Codex")
-    func codexIntroOnlyFromFiveX() {
-        #expect(SettingsStore.predatesCodex(lastSeen: ""))
-        #expect(SettingsStore.predatesCodex(lastSeen: "5.13.0"))
-        #expect(!SettingsStore.predatesCodex(lastSeen: "6.0.0"))
-        #expect(!SettingsStore.predatesCodex(lastSeen: "6.0.4"))
-        #expect(!SettingsStore.predatesCodex(lastSeen: "6.1.0"))
+    @Test("A pre-key install, a 5.x upgrade and the Settings replay all get the screen")
+    func missingKeyAndOldLineGetIt() {
+        #expect(SettingsStore.missesWhatsNew(lastSeen: "", screen: "7.0"))
+        #expect(SettingsStore.missesWhatsNew(lastSeen: "5.13.0", screen: "7.0"))
+        #expect(!SettingsStore.missesWhatsNew(lastSeen: "6.10.0", screen: "6.2"))
+    }
+
+    @Test("The shipped line is a plain major.minor")
+    func shippedLineIsMajorMinor() {
+        let parts = SettingsStore.whatsNewLine.split(separator: ".")
+        #expect(parts.count == 2)
+        #expect(parts.allSatisfy { Int($0) != nil })
+    }
+
+    @Test("Seeing the screen on a build that predates its line still disarms it")
+    func seenMarkCoversPreBumpBuilds() {
+        // The screen lands before the bump to 7.0.0: Done on a 6.2.0 build
+        // must not record 6.2.0, which the 7.0 line still counts as missed.
+        #expect(SettingsStore.seenMark(current: "6.2.0", screen: "7.0") == "7.0")
+        #expect(!SettingsStore.missesWhatsNew(lastSeen: SettingsStore.seenMark(current: "6.2.0", screen: "7.0"), screen: "7.0"))
+        // A build at or past the line records itself.
+        #expect(SettingsStore.seenMark(current: "7.0.0", screen: "7.0") == "7.0.0")
+        #expect(SettingsStore.seenMark(current: "7.2.1", screen: "7.0") == "7.2.1")
     }
 
     @Test("The release line is major.minor")
@@ -185,7 +189,7 @@ struct WhatsNewGateTests {
 
         store.markWhatsNewSeen()
         #expect(!store.needsWhatsNew)
-        #expect(store.lastSeenVersion == SettingsStore.currentVersion)
+        #expect(store.lastSeenVersion == SettingsStore.seenMark(current: SettingsStore.currentVersion))
     }
 
     @Test("Replaying the wizard does not re-arm the release screen")

@@ -48,8 +48,8 @@
 "widget.title.usage" = "Claude";
 "widget.title.pacingGlance" = "Pacing Glance";
 "widget.pacing.title" = "Weekly Pace";
-"widget.pacing.session" = "5h";
-"widget.pacing.weekly" = "7d";
+"widget.pacing.session" = "Session pace";
+"widget.pacing.weekly" = "Weekly pace";
 "widget.extra" = "Extra Credits";
 "widget.title.extraCredits" = "Extra Credits";
 "widget.description.extraCredits" = "Track your paid Extra Credits pool: spend, monthly limit and percentage used";
@@ -79,7 +79,7 @@
 "settings.group.chrome" = "Chrome";
 "settings.group.chrome.hint" = "Style and shape of the bar.";
 "settings.group.pin" = "What to pin";
-"settings.group.pin.hint" = "Tap a chip to pin or unpin a metric. Active chips reveal their format options inline.";
+"settings.group.pin.hint" = "Click a chip to pin or unpin a metric. Active chips reveal their format options inline.";
 "settings.group.colors" = "Colors";
 "settings.group.colors.hint" = "Theme the menu bar text. Smart Color (in Themes) takes over the reset countdown when enabled.";
 "settings.metric.format" = "Format";
@@ -92,7 +92,7 @@
 "pacing.session.label" = "Session pacing";
 "pacing.weekly.label" = "Weekly pacing";
 "pacing.fable.label" = "Fable pacing";
-"pacing.cooldown" = "back to 0%% in %@";
+"pacing.cooldown" = "back on pace in %@";
 "settings.metrics.pinned" = "Pinned metrics";
 "settings.metrics.pinned.footer" = "Choose which metrics appear in the menu bar.";
 "settings.pacing.display" = "Pacing display";
@@ -142,7 +142,7 @@
 "guide.widget.detail" = "Right-click desktop > **Edit Widgets** > **TokenEater**";
 
 /* Errors - API */
-"error.notoken" = "No OAuth token found. Install Claude Code and click Connect.";
+"error.notoken" = "No Claude Code login found. Open TokenEater to connect it.";
 "error.tokenexpired" = "OAuth token expired - relaunch Claude Code to refresh it";
 "error.invalidurl" = "Invalid URL";
 "error.invalidresponse" = "Invalid server response";
@@ -215,9 +215,9 @@
 "pacing.reset" = "reset %@";
 
 /* Pacing Margin */
-"settings.pacing.margin" = "Pacing Sensitivity";
+"settings.pacing.margin" = "On-track margin";
 "settings.pacing.margin.value" = "Margin";
-"settings.pacing.margin.hint" = "Tolerance band around the ideal pace. On track stays within ±margin, warning fires once you drift further, hot kicks in beyond 2x the margin.";
+"settings.pacing.margin.hint" = "Tolerance band around the ideal pace. On track stays within ±margin, Watch out fires once you drift further, Hot kicks in beyond 2x the margin.";
 "settings.pacing.workweek" = "Workweek pacing";
 "settings.pacing.workweek.hint" = "Pace only counts your active days, so off-days don't make you look ahead of pace. Applies to the 7-day gauges, not the 5h session.";
 "settings.pacing.workweek.hours" = "Active hours";
@@ -320,6 +320,8 @@
 "provider.codex" = "Codex";
 "codex.window.weekly" = "Weekly";
 "codex.window.unknown" = "Window";
+"window.weekly" = "Weekly";
+"window.unknown" = "Window";
 "codex.limitReached" = "Limit reached";
 "codex.credits.balance" = "%@ credits";
 "codex.error.notLoggedIn" = "Not logged in to Codex";
@@ -335,6 +337,40 @@
 
 "notif.title.codex.token" = "Login expired";
 "notif.body.codex.token" = "Open Codex or run codex login to refresh";
+
+/* Other providers - notifications. A provider is named in the subtitle, never here. */
+"notif.title.session.orange" = "%@ session filling up";
+"notif.title.session.red" = "%@ session almost capped";
+"notif.title.daily.orange" = "Daily quota filling up";
+"notif.title.daily.red" = "Daily quota almost gone";
+"notif.title.monthly.orange" = "Monthly filling up";
+"notif.title.monthly.red" = "Monthly almost capped";
+"notif.title.monthly.pace" = "Ahead of monthly pace";
+"notif.body.monthly.orange" = "Resets %@";
+"notif.body.monthly.orange.fallback" = "Past the monthly warning";
+"notif.body.monthly.red" = "Take it slow until %@";
+"notif.body.monthly.red.fallback" = "Monthly limit almost reached";
+"notif.body.monthly.pace" = "You're ahead of an even monthly burn rate, not near the cap. Fine if intentional.";
+"notif.title.model.orange" = "%@ pool heavy";
+"notif.title.model.red" = "%@ almost gone";
+"notif.title.model.pace" = "Ahead of %@ pace";
+"notif.body.model.orange" = "Resets %@";
+"notif.body.model.orange.fallback" = "Past the warning on this model";
+"notif.body.model.red" = "Ease off until %@";
+"notif.body.model.red.fallback" = "This model's pool is almost out";
+"notif.body.model.pace" = "You're ahead of an even burn rate on this model, not near the cap. Fine if intentional.";
+"notif.title.reset.daily" = "Daily quota reset";
+"notif.body.reset.daily" = "Quota is back, fresh until %@";
+"notif.title.reset.monthly" = "Monthly quota reset";
+"notif.body.reset.monthly" = "Back to zero, new cycle until %@";
+"notif.title.reset.model" = "%@ quota reset";
+"notif.body.reset.model" = "Back to zero, fresh until %@";
+"notif.title.reminder.daily" = "Daily quota resets in %@";
+"notif.body.reminder.daily" = "Last stretch of the day";
+"notif.title.reminder.monthly" = "Monthly resets in %@";
+"notif.body.reminder.monthly" = "Last lap on the month";
+"notif.title.provider.token" = "Login expired";
+"notif.body.provider.token.nocommand" = "TokenEater only reads it. Sign in again with the tool that made it";
 
 "settings.notifications.title" = "Notifications";
 "settings.notifications.status" = "Status";
@@ -383,11 +419,18 @@
 "settings.notifications.group.health.hint" = "Connection issues that might block tracking.";
 "settings.notifications.status.degraded" = "Service degraded";
 "settings.notifications.status.restored" = "Service restored";
+"settings.notifications.row.daily" = "Daily window";
+"settings.notifications.row.monthly" = "Monthly window";
+"settings.notifications.row.models" = "Per-model limits";
+"settings.notifications.row.models.hint" = "Limits that only count one model's usage.";
+"settings.notifications.reset.daily" = "Before daily reset";
+"settings.notifications.reset.monthly" = "Before monthly reset";
+"settings.notifications.group.providers.hint.many" = "Silence one provider without touching the others. The master switch above still wins over all of them.";
 
 /* Service Status */
 "sidebar.serviceStatus" = "Service Status";
-"sidebar.serviceStatus.subtitle" = "Outage monitoring for Claude";
-"settings.status.master" = "Monitoring";
+"sidebar.serviceStatus.subtitle" = "Checks status.claude.com and tells you when Claude is degraded or down.";
+"settings.status.master" = "Watch for Claude outages";
 "settings.status.group.polling" = "Polling";
 "settings.status.group.polling.hint" = "How often to check Claude's status. Checks speed up automatically during an outage.";
 "settings.status.interval.label" = "Check every";
@@ -417,7 +460,6 @@
 "settings.theme.thresholds.hint" = "Used in both modes. Smart Color combines these with the pacing zone (max of the two), so a high utilization always escalates even when pacing is on track.";
 "settings.theme.warning" = "Warning";
 "settings.theme.critical" = "Critical";
-"settings.theme.menubar" = "Menu Bar";
 "settings.theme.monochrome" = "Monochrome menu bar";
 "settings.theme.preview" = "Preview";
 "settings.theme.preview.normal" = "Normal";
@@ -434,7 +476,7 @@
 "settings.section.reset.action" = "Reset";
 "settings.display.reset.confirm" = "Reset all display settings?";
 "settings.popover.reset.confirm" = "Reset all popover settings?";
-"settings.watchers.reset.confirm" = "Reset all watcher settings?";
+"settings.watchers.reset.confirm" = "Reset all Agent Watchers settings?";
 "settings.notifications.reset.confirm" = "Reset all notification toggles?";
 "settings.performance.reset.confirm" = "Reset all performance settings?";
 "theme.default" = "Default";
@@ -489,13 +531,13 @@
 "settings.theme.menubar.hint" = "Customize the color of the reset countdown and period labels in the menu bar. Leave on system defaults if you want TokenEater to match your menu bar styling.";
 "settings.theme.menubar.resetColor" = "Revert to system default";
 "settings.theme.smartreset" = "Smart color for reset countdown";
-"settings.theme.smartreset.hint" = "Colour the reset countdown based on urgency (gauge colors): green when you have headroom, orange / red when usage is high relative to time remaining. Overrides the manual color above while on.";
+"settings.theme.smartreset.hint" = "Color the reset countdown based on urgency (gauge colors): green when you have headroom, orange / red when usage is high relative to time remaining. Overrides the manual color above while on.";
 
 /* Smart Color (global toggle in Themes) */
 "settings.smartcolor.title" = "Smart Color";
 "settings.smartcolor.hint" = "Color codes adapt to time-to-reset, not just absolute usage.";
 "settings.glow.title" = "Neon glow";
-"settings.glow.hint" = "Halo around gauges and metrics in the popover and monitoring view. Turn off for a cleaner, flatter look.";
+"settings.glow.hint" = "Halo around gauges and metrics in the popover and the dashboard. Turn off for a cleaner, flatter look.";
 "settings.glow.mode.glow" = "Glow";
 "settings.glow.mode.flat" = "Flat";
 "settings.smartcolor.popover.title" = "How Smart Color works";
@@ -518,7 +560,7 @@
 "settings.smartcolor.popover.profile" = "Your profile (Patient / Balanced / Vigilant) shifts when each transition happens. Pick the temperament that matches your appetite for risk.";
 
 /* Smart Color profile picker - 3 temperaments tune how readily the system alerts */
-"settings.smartColor.profile.label" = "Sensitivity";
+"settings.smartColor.profile.label" = "Alert profile";
 "settings.smartColor.profile.patient" = "Patient";
 "settings.smartColor.profile.balanced" = "Balanced";
 "settings.smartColor.profile.vigilant" = "Vigilant";
@@ -560,8 +602,8 @@
 "update.brew.dismiss" = "Dismiss";
 
 /* Session Overlay */
-"settings.overlay.title" = "Session Overlay";
-"settings.overlay.toggle" = "Show session overlay";
+"settings.overlay.title" = "Agent Watchers";
+"settings.overlay.toggle" = "Show Agent Watchers";
 
 /* Agent Watchers */
 "settings.watchers.description" = "A floating overlay showing your active Claude Code sessions. Hover to expand, click to jump to a session.";
@@ -570,7 +612,7 @@
 "settings.watchers.trigger.narrow" = "Narrow";
 "settings.watchers.trigger.medium" = "Medium";
 "settings.watchers.trigger.wide" = "Wide";
-"settings.watchers.trigger.hint" = "How close to the screen edge the cursor must get to open the overlay. Minimal keeps the rest of the screen fully clickable; once the overlay pops open the grabable area grows so the cursor can drift without snapping shut.";
+"settings.watchers.trigger.hint" = "How close to the screen edge the cursor must get to open the overlay. Minimal keeps the rest of the screen fully clickable; once the overlay pops open the grabbable area grows so the cursor can drift without snapping shut.";
 "settings.watchers.legend" = "Status legend";
 "settings.watchers.legend.hint" = "Color cues that show on each session tile.";
 "settings.watchers.legend.simple" = "Simple";
@@ -581,14 +623,13 @@
 "settings.watchers.terminalSetup.hint" = "Helpers for tmux, WezTerm and Kitty in one place.";
 "settings.watchers.terminalSetup.sheet.hint" = "Drop the matching snippet into your terminal config so TokenEater can pick up sessions correctly.";
 "settings.watchers.animations" = "Animations";
-"settings.watchers.idle" = "Idle - waiting for input";
+"settings.watchers.done" = "Done - the turn is over, nothing to do";
+"settings.watchers.needsYou" = "Needs you - waiting for your answer";
 "settings.watchers.thinking" = "Thinking - generating a response";
 "settings.watchers.executing" = "Executing - running a tool";
-"settings.watchers.waiting" = "Waiting - needs your input";
 "settings.watchers.subagent" = "Subagent - spawned an agent";
 "settings.watchers.compacting" = "Compacting - compressing context";
 "settings.watchers.detailed" = "Detailed status mode";
-"settings.watchers.simple.idle" = "Idle - waiting for input";
 "settings.watchers.simple.working" = "Working - Claude is busy";
 "settings.watchers.behavior" = "Behavior";
 
@@ -605,7 +646,7 @@
 "settings.watchers.size" = "Card size";
 "settings.watchers.size.reset" = "Reset to default";
 "settings.watchers.tmux.title" = "tmux setup";
-"settings.watchers.tmux.hint" = "If you use tmux, add this line to your ~/.tmux.conf so TokenEater can switch to the right pane on click:";
+"settings.watchers.tmux.hint" = "If you use tmux, add this line to your ~/.tmux.conf so TokenEater can switch to the right pane on click, then run tmux source ~/.tmux.conf:";
 "settings.watchers.tmux.copy" = "Copy";
 "settings.watchers.kitty.title" = "Kitty setup";
 "settings.watchers.kitty.hint" = "If you use Kitty, add this line to your kitty.conf so TokenEater can switch to the right tab on click:";
@@ -619,8 +660,14 @@
 "settings.watchers.display" = "Display mode";
 "settings.watchers.display.branchPriority" = "Branch priority";
 "settings.watchers.display.projectAndBranch" = "Project + Branch";
+"settings.watchers.display.sessionTitle" = "Session title";
 "settings.watchers.scanrate" = "Scan rate";
 "settings.watchers.visibility" = "Visibility";
+"settings.watchers.keepAwake" = "Keep awake";
+"settings.watchers.keepAwake.hint" = "Your Mac does not go to sleep on its own while a session is thinking or running something. The display can still turn off, and closing the lid still puts it to sleep.";
+"settings.watchers.keepAwake.toggle" = "Keep the Mac awake while an agent works";
+"settings.watchers.keepAwake.idle" = "No session is working: your Mac sleeps as usual.";
+"settings.watchers.keepAwake.active" = "A session is working: your Mac stays awake.";
 "settings.watchers.display.branchPriority.hint" = "Shows the git branch as the title when on a non-default branch, otherwise the project name.";
 "settings.watchers.display.projectAndBranch.hint" = "Always shows the project name as the title, with the branch displayed next to the status.";
 
@@ -630,7 +677,7 @@
 "settings.performance.dashboard" = "Dashboard";
 "settings.performance.gradient" = "Animated gradient";
 "settings.performance.watchers" = "Agent Watchers";
-"settings.performance.animations" = "Watcher animations";
+"settings.performance.animations" = "Agent Watchers animations";
 "settings.performance.monitor" = "Session Monitor";
 "settings.performance.monitor.toggle" = "Session detection";
 "settings.performance.monitor.warning" = "Disabling this turns off the Agent Watchers overlay entirely.";
@@ -638,7 +685,7 @@
 /* Sidebar */
 "sidebar.dashboard" = "Dashboard";
 "sidebar.stats" = "Stats";
-"sidebar.monitoring" = "Monitoring";
+"sidebar.monitoring" = "Dashboard";
 "sidebar.history" = "History";
 "sidebar.general" = "General";
 "history.placeholder.title" = "History coming soon";
@@ -652,28 +699,48 @@
 "history.range.30d" = "30d";
 "history.range.90d" = "90d";
 "history.filter.all" = "All";
-"history.accounts.all" = "All accounts";
-"history.accounts.help" = "Claude accounts History adds up. Codex stays in either way.";
 "history.hero.label" = "ACTIVE TOKENS";
 "history.hero.deltaSuffix" = "vs %@";
 "history.hero.active" = "active";
 "history.hero.cached" = "cached";
 "history.hero.cacheHit" = "cache hit";
-"history.empty.dash" = "—";
+"history.empty.dash" = "--";
 "history.empty.title" = "No sessions yet";
 "history.empty.subtitle" = "Use Claude Code or Codex to populate your history. TokenEater combines token usage from your local sessions.";
 "history.empty.filter.all" = "Nothing logged in the last %@";
+"history.empty.unsupported.title" = "No history for %@";
+"history.empty.unsupported.subtitle" = "%@ keeps no local sessions TokenEater can read. Its usage still shows on the dashboard and in the menu bar.";
 "history.empty.filter.model" = "No %@ usage in the last %@";
-"history.chip.cacheHit" = "Cache hit";
-"history.chip.cacheHit.sub" = "%@ from cache";
+"history.empty.remote" = "Claude Code runs on another machine? Add its synced History folder and its sessions show up here.";
+"history.empty.found" = "Found %1$@, with %2$@ from another machine.";
+"history.empty.found.add" = "Add it to History";
+"history.sources.thisMac" = "This Mac";
+"history.sources.plusOne" = "This Mac + 1 folder";
+"history.sources.plusMany" = "This Mac + %d folders";
+"history.sources.hint" = "Where History reads your sessions. Click to add another machine's synced folder.";
+"history.nudge.found" = "Found %1$@, with %2$@ from another machine. It's not in History yet.";
+"history.nudge.found.add" = "Add it";
+"history.nudge.few" = "Only a few sessions here. Does Claude Code also run on another machine? Add its synced History folder.";
+"history.nudge.manage" = "History folders…";
+"history.nudge.dismiss" = "Hide this";
+"history.progress.title" = "Reading your sessions… %d%%";
+"history.progress.subtitle" = "A big folder takes a moment the first time. After that, it's quick.";
+"history.hero.perSession" = "per session";
+"history.chip.avgPerDay" = "Avg / day";
+"history.chip.avgPerDay.sub" = "over %d days";
+"history.chip.avgPerDay.sub.one" = "over %d day";
+"history.chip.avgPerHour" = "Avg / hour";
+"history.chip.avgPerHour.sub" = "over %d hours";
+"history.chip.avgPerHour.sub.one" = "over %d hour";
+"history.chip.inputOutput" = "Input / output";
+"history.chip.inputOutput.value" = "%d%% / %d%%";
+"history.chip.inputOutput.sub" = "%@ in · %@ out";
 "history.chip.heaviest" = "Heaviest";
 "history.chip.heaviest.sub" = "%@ tokens";
 "history.chip.topProject" = "Top project";
 "history.chip.topProject.sub" = "%@ tokens";
 "history.chip.topModel" = "Top model";
 "history.chip.topModel.sub" = "%d%% of total";
-"history.chip.avgPerSession" = "Avg / session";
-"history.chip.avgPerSession.sub" = "%d sessions";
 
 /* Stats card tabs */
 "history.tab.tokens" = "Tokens";
@@ -693,9 +760,9 @@
 "sidebar.display" = "Menu bar";
 "sidebar.themes" = "Themes";
 "sidebar.pacing" = "Pacing";
-"sidebar.pacing.subtitle" = "Smart Color, sensitivity, and your workweek schedule.";
+"sidebar.pacing.subtitle" = "Smart Color, alert profile, margin, and your workweek schedule.";
 "sidebar.popover" = "Popover";
-"sidebar.agentWatchers" = "Watchers";
+"sidebar.agentWatchers" = "Agent Watchers";
 "sidebar.notifications" = "Notifications";
 "sidebar.notifications.subtitle" = "Pick which events should fire a notification. Toggles run independently.";
 "sidebar.settings" = "Settings";
@@ -707,7 +774,7 @@
 "studio.surface.menuBar" = "Menu bar";
 "studio.surface.menuBar.hint" = "Segments and styles";
 "studio.surface.themes" = "Themes";
-"studio.surface.themes.hint" = "Colours and glow";
+"studio.surface.themes.hint" = "Colors and glow";
 "theme.preview.title" = "Preview";
 "theme.preview.gauges" = "Gauges";
 "theme.preview.pacing" = "Pacing";
@@ -741,7 +808,7 @@
 
 /* Section subtitles */
 "sidebar.display.subtitle" = "Choose which metrics appear in the menu bar and how they look.";
-"sidebar.themes.subtitle" = "Colours and visual style.";
+"sidebar.themes.subtitle" = "Colors and visual style.";
 "sidebar.agentWatchers.subtitle" = "Floating overlay for your live Claude Code sessions.";
 "sidebar.performance.subtitle" = "Fine-tune CPU usage by disabling features you don't need.";
 "sidebar.settings.subtitle" = "Proxy, refresh interval, and other global preferences.";
@@ -789,6 +856,22 @@
 "popover.account.folderMissing" = "Folder missing";
 "popover.account.rateLimited" = "Rate-limited";
 "popover.account.offline" = "Offline";
+"popover.window.session" = "Session";
+"popover.window.daily" = "Daily";
+"popover.window.weekly" = "Weekly";
+"popover.window.monthly" = "Monthly";
+"popover.window.pacing.session" = "Session pacing";
+"popover.window.pacing.daily" = "Daily pacing";
+"popover.window.pacing.weekly" = "Weekly pacing";
+"popover.window.pacing.monthly" = "Monthly pacing";
+"popover.window.pacing.named" = "%@ pacing";
+"popover.provider.waiting" = "Waiting for %@ to refresh its login";
+"popover.provider.expired" = "Your %1$@ login expired. Run “%2$@” to sign in again.";
+"popover.provider.noLogin" = "No %1$@ login found. Run “%2$@” to sign in.";
+"popover.provider.notInstalled" = "%@ isn't set up on this Mac yet.";
+"popover.provider.untrackable" = "This %@ login has no usage limits to track.";
+"popover.provider.rateLimited" = "%@ is limiting requests for now. Retrying on its own.";
+"popover.provider.network" = "Couldn't reach %@. Check your connection.";
 
 "popoverElement.session" = "Session (5h)";
 "popoverElement.weekly" = "Weekly";
@@ -805,10 +888,23 @@
 "menuBarSegment.codexWeeklyPacing" = "Weekly pacing";
 "menuBarSegment.codexSession.short" = "CX";
 "menuBarSegment.codexWeekly.short" = "CXW";
+"popoverElement.providerUsage" = "Usage";
+"popoverElement.providerPacing" = "Pacing";
+"menuBarSegment.providerUsage" = "Usage";
+"menuBarSegment.providerPacing" = "Pacing";
+"menuBarSegment.window.session" = "Session";
+"menuBarSegment.window.daily" = "Daily";
+"menuBarSegment.window.weekly" = "Weekly";
+"menuBarSegment.window.monthly" = "Monthly";
+"menuBarSegment.window.session.pacing" = "Session pacing";
+"menuBarSegment.window.daily.pacing" = "Daily pacing";
+"menuBarSegment.window.weekly.pacing" = "Weekly pacing";
+"menuBarSegment.window.monthly.pacing" = "Monthly pacing";
+"menuBarSegment.window.named.pacing" = "%@ pacing";
 "popoverElement.sessionPacing" = "Session pacing";
 "popoverElement.weeklyPacing" = "Weekly pacing";
 "popoverElement.fablePacing" = "Fable pacing";
-"popoverElement.watchers" = "Agent watchers";
+"popoverElement.watchers" = "Agent Watchers";
 "popoverElement.providerSwitch" = "Provider switch";
 "popoverElement.timestamp" = "Updated timestamp";
 "popoverElement.openButton" = "Open TokenEater button";
@@ -840,10 +936,28 @@
 "popoverTemplate.complete" = "Complete";
 "settings.providers.claude.connecting" = "Connecting";
 "codex.status.notInstalled.claude" = "No credentials found";
-"monitoring.codex.invitation" = "A Codex login is available on this Mac. Track its usage alongside Claude?";
-"monitoring.codex.invitation.enable" = "Track Codex";
+"monitoring.provider.invitation" = "A %@ login is available on this Mac. Track its usage alongside Claude?";
+"monitoring.provider.invitation.enable" = "Track %@";
 "monitoring.codex.invitation.dismiss" = "Dismiss";
+"dashboard.window.daily" = "Daily";
+"dashboard.window.monthly" = "Monthly";
+"dashboard.pacing.daily" = "Daily pacing";
+"dashboard.pacing.monthly" = "Monthly pacing";
+"provider.notice.expired" = "Your %1$@ login expired. Run %2$@ to sign in again.";
+"provider.notice.expired.noCommand" = "Your %@ login expired. Sign in again to keep tracking it.";
+"provider.notice.notInstalled" = "%1$@ isn't set up on this Mac yet. Install it, then run %2$@ to sign in.";
+"provider.notice.notInstalled.noCommand" = "%@ isn't set up on this Mac yet.";
+"provider.notice.noLogin" = "No %1$@ login found. Run %2$@ to sign in.";
+"provider.notice.noLogin.noCommand" = "No %@ login found. Sign in to start tracking it.";
+"provider.notice.untrackable" = "This %@ login has no usage limits to track.";
+"provider.notice.rateLimited" = "%@ is temporarily rate limited. Retrying automatically.";
 "providerMode.all" = "All";
+
+/* Provider names (ProviderRegistry). Product names, the same in every language. */
+"provider.claude.name" = "Claude";
+"provider.codex.name" = "Codex";
+"provider.copilot.name" = "GitHub Copilot";
+
 "settings.providers.claude.connected" = "Logged in with Claude Code";
 "settings.providers.lastOne" = "At least one provider has to stay on, otherwise there is nothing to track.";
 "codex.hero.noWindow" = "No window";
@@ -864,6 +978,9 @@
 "menuBar.editor.deleteTemplate" = "Delete template";
 "menuBar.editor.preview" = "Preview";
 "menuBar.editor.preview.hint" = "Click a segment to select it in the list";
+"menuBar.editor.accounts" = "Accounts";
+"menuBar.editor.accounts.ring" = "Show account ring";
+"menuBar.editor.accounts.hint" = "The ring says which Claude account the numbers belong to. Without it, hover the menu bar to see the names.";
 "menuBar.editor.accounts.monochrome" = "A monochrome menu bar draws every account's ring alike, so each ring is followed by its account's initial.";
 "menuBar.editor.empty" = "Empty - the menu bar shows the app icon";
 "menuBar.editor.emptyList" = "No segments. Add one, or the menu bar shows just the app icon.";
@@ -941,7 +1058,7 @@
 
 /* Card 2 - Notifications */
 "onboarding.card.notifications.title" = "Notifications";
-"onboarding.card.notifications.status.off" = "off - flick to allow";
+"onboarding.card.notifications.status.off" = "off - click to allow";
 "onboarding.card.notifications.status.on" = "on - heads-up enabled";
 "onboarding.card.notifications.status.denied" = "blocked at system level";
 "onboarding.card.notifications.authorized.scene" = "click to send a test";
@@ -955,7 +1072,7 @@
 "onboarding.card.watchers.status.off" = "off - tiles paused";
 
 /* Card 4 - Connect */
-"onboarding.card.connect.status.idle" = "tap to authorize";
+"onboarding.card.connect.status.idle" = "click to authorize";
 "onboarding.card.connect.status.failed" = "access denied";
 "onboarding.card.connect.authorize" = "Authorize";
 "onboarding.card.connect.idle.scene" = "macOS will ask once.\nTap Always Allow when it does.";
@@ -964,6 +1081,7 @@
 "status.banner.degraded" = "Claude is degraded";
 "status.banner.down" = "Claude is down";
 "status.banner.view" = "Status page";
+"menubar.outage.nextCheck" = "Next check at %@";
 
 /* Vendor Status Dashboard Card */
 "dashboard.status.degraded" = "Claude is degraded";
@@ -998,6 +1116,8 @@
 "codex.credits.cap" = "Overage cap reached";
 "codex.credits.unlimited" = "Unlimited credits";
 "codex.error.rateLimited" = "Codex is temporarily rate limited. Retrying automatically.";
+"codex.error.network" = "Could not reach Codex. Check your connection.";
+"codex.banner.waiting" = "Waiting for Codex to refresh its login";
 
 "widget.gallery.claude.overview" = "Claude Overview";
 "widget.gallery.claude.pacingGlance" = "Claude Pacing Glance";
@@ -1029,7 +1149,7 @@
 
 
 "widget.codex.reset.single" = "1 reset available";
-"widget.codex.resets" = "%d resets available";
+"widget.codex.resets" = "%d resets";
 "widget.codex.resets.accessibility" = "Available resets: %d";
 
 // MARK: - Provider capabilities
@@ -1055,46 +1175,53 @@
 "mode.caption.hiding" = "%@ only. %lld features are hidden in this mode.";
 "mode.caption.one" = "%@ only. One feature is hidden in this mode.";
 "sidebar.providers" = "Providers";
+"sidebar.providers.subtitle" = "Who TokenEater watches, and what each one brings.";
 
 // MARK: - What's new
 "whatsNew.skip" = "Skip";
 "whatsNew.next" = "Next";
 "whatsNew.back" = "Back";
 "whatsNew.done" = "Start using it";
-"whatsNew.accounts.title" = "Several Claude accounts, side by side";
-"whatsNew.accounts.body" = "Track every Claude Code login you use, each with its own name and color. The color only marks the account: the numbers keep their usual colors.";
-"whatsNew.accounts.menuBar.title" = "Menu bar";
-"whatsNew.accounts.menuBar.text" = "Each account's numbers follow a ring in its color, with no name, so the bar stays short (a monochrome bar adds the account's initial). Hover the bar to see which account is which.";
-"whatsNew.accounts.surfaces.title" = "Popover and dashboard";
-"whatsNew.accounts.surfaces.text" = "One section or column per account, and a mode pill per account (a single menu from three) to show just that one.";
-"whatsNew.accounts.alerts.title" = "Notifications";
-"whatsNew.accounts.alerts.text" = "Each alert names its account, and each account has its own switch.";
-"whatsNew.accounts.widget.title" = "Claude Account widget";
-"whatsNew.accounts.widget.text" = "Place it once per account and pick which one in Edit Widget.";
-"whatsNew.accounts.history.title" = "History and Agent Watchers";
-"whatsNew.accounts.history.text" = "They read every account's folder, and History filters by account.";
-"whatsNew.sample.main" = "Personal";
-"whatsNew.sample.work" = "Work";
-"whatsNew.setup.title" = "Add an account from its config folder";
-"whatsNew.setup.body" = "Each Claude Code login lives in its own config folder, the one CLAUDE_CONFIG_DIR points to. Pick the folder, name the account, choose a color. TokenEater reads nothing until you press Connect.";
-"whatsNew.setup.main.title" = "Your main login on a custom folder";
-"whatsNew.setup.main.body" = "Already running Claude Code with CLAUDE_CONFIG_DIR? Point the main account at that folder with Change. Its token, History and Agent Watchers follow it.";
-"whatsNew.setup.hint" = "This is the Claude card from Settings > Providers. You can come back to it any time.";
-"whatsNew.login.title" = "A login that keeps working";
-"whatsNew.login.body" = "Two fixes in how TokenEater reads your Claude Code login.";
-"whatsNew.login.keychain.title" = "No more recurring Keychain prompt";
-"whatsNew.login.keychain.text" = "TokenEater no longer reads Claude Code's Keychain item in its own name, so macOS stops asking for access after every token renewal.";
-"whatsNew.login.expired.title" = "Tracking survives an expired login";
-"whatsNew.login.expired.text" = "When Claude Code's Keychain login expires, TokenEater uses a valid copy elsewhere on this Mac if there is one. If it stays expired for over an hour, the popover and the dashboard say so and tell you how to renew it. For a notification too, turn on Credentials expired in Settings > Notifications.";
-"whatsNew.codex.title" = "Codex is tracked too, since 6.0";
-"whatsNew.codex.text" = "TokenEater also follows OpenAI Codex usage, in the menu bar, popover, dashboard, widget, notifications and History. Turn it on or off in Settings > Providers.";
+"whatsNew.pageOf" = "Page %1$ld of %2$ld";
+"whatsNew.providers.title" = "Copilot and Gemini, next to Claude and Codex";
+"whatsNew.providers.body" = "TokenEater now follows GitHub Copilot and Gemini too, on every screen.\nTurn on the ones you use, and each gets its own mark, numbers and alerts.";
+"whatsNew.providers.sampleLabel" = "A sample menu bar for Claude, Codex, GitHub Copilot and Gemini, and dashboard rows for GitHub Copilot and Gemini.";
+"whatsNew.providers.menuBar.title" = "Menu bar";
+"whatsNew.providers.menuBar.text" = "Each provider's numbers follow its mark.\nHover the bar to see which is which.";
+"whatsNew.providers.dashboard.title" = "Dashboard";
+"whatsNew.providers.dashboard.text" = "With three or more on the page, All folds each one into a row like these.\nClick a row to open its cards.";
+"whatsNew.providers.studio.title" = "Popover and Studio";
+"whatsNew.providers.studio.text" = "Every provider gets its own section in the popover, and Studio offers each of its windows.";
+"whatsNew.providers.alerts.title" = "Alerts and widget";
+"whatsNew.providers.alerts.text" = "Usage alerts for Copilot and Gemini too, and a new Provider Usage widget.\nPick which provider it shows in Edit Widget.";
+"whatsNew.providers.hint" = "Copilot reads your GitHub CLI login, nothing to paste.
+Gemini goes through Antigravity, or Gemini CLI for a Code Assist licence.";
+"whatsNew.custom.title" = "Add your own source";
+"whatsNew.custom.body" = "Using Amp, Cursor or a tool built in-house?\nA small script writes its numbers to a file, and TokenEater reads that file like any other provider.";
+"whatsNew.custom.step1.title" = "Name it";
+"whatsNew.custom.step1.text" = "A name, a mark, and the kind of tool it is.";
+"whatsNew.custom.step2.title" = "Hand it to your agent";
+"whatsNew.custom.step2.text" = "Copy the ready-made prompt.\nYour coding agent writes the script and schedules it.";
+"whatsNew.custom.step3.title" = "Watch the file land";
+"whatsNew.custom.step3.text" = "A checklist ticks live as it arrives, then you get a preview like this one.";
+"whatsNew.custom.privacy" = "The script is yours and runs on its own.\nTokenEater only reads the file it writes.";
+"whatsNew.custom.action" = "Add your own source";
+"whatsNew.custom.hint" = "The guided steps open over this screen.
+Close them while your agent works, and pick the source up later in Settings > Providers.";
+"whatsNew.sample.source" = "Team gateway";
+"whatsNew.sample.credits" = "Credits";
+"whatsNew.history.title" = "History from your other machines";
+"whatsNew.history.body" = "Claude Code also runs on another Mac or a server?\nSync its ~/.claude/projects folder here, and History counts those sessions too.";
+"whatsNew.history.folders.title" = "Extra folders for each Claude account";
+"whatsNew.history.folders.text" = "Add the synced copy to the account it belongs to.\nHistory and the dashboard's week summary add it in.";
+"whatsNew.history.once.title" = "Counted once";
+"whatsNew.history.once.text" = "A session found in two folders counts once, and a folder that goes missing reads as empty until it's back.";
+"whatsNew.history.action" = "Add a folder";
+"whatsNew.history.hint" = "Later, it's next to the range on the History page, or under your Claude account in Settings > Providers.";
 "whatsNew.more.title" = "Also in this release";
-"whatsNew.more.studio" = "Studio keeps the mode you last edited when you leave it, so the layout you just built stays on screen.";
-"whatsNew.more.history" = "History names Claude Opus 5.5 and Sonnet 5.5 instead of counting them as Opus 5 and Sonnet 5.";
-"whatsNew.more.codexPlans" = "Codex Pro Max and Go plans get their own badge, and monthly windows are no longer labelled weekly.";
-"whatsNew.more.extraCredits" = "Extra credits with no monthly limit show the amount spent this month instead of zero.";
-"whatsNew.more.decoding" = "Usage keeps loading when Anthropic's answer has a missing or malformed field.";
-"whatsNew.thanks" = "Thanks to @Mayukh-D, who laid the groundwork for several accounts and fixed uncapped extra credits, and to everyone who reported and tested these bugs.";
+"whatsNew.more.watchers" = "A watcher for a session in VS Code, Cursor or Windsurf now opens that very session when you click it.";
+"whatsNew.more.cadences" = "Daily and monthly windows get their own names and pacing lines.";
+"whatsNew.more.wording" = "Clearer wording across alerts, pacing and History, in English and French.";
 "settings.general.whatsNew.action" = "What's new";
 "onboarding.providers.heading" = "Which providers do you use";
 "onboarding.app.heading" = "What TokenEater does with them";
@@ -1138,7 +1265,7 @@
 "dashboard.block.extraCredits" = "Extra Credits";
 "dashboard.block.footer" = "Plan badges";
 "studio.surface.dashboard" = "Dashboard";
-"studio.surface.dashboard.hint" = "Order and hide the blocks of the home page";
+"studio.surface.dashboard.hint" = "Order and hide the blocks of the dashboard";
 "dashboard.editor.title" = "Blocks";
 "dashboard.editor.hint" = "Drag to reorder. Hidden blocks are kept, not deleted.";
 "dashboard.editor.reset" = "Reset order";
@@ -1194,14 +1321,14 @@
 "accounts.details.connected" = "Connected";
 "accounts.details.name" = "Name";
 "accounts.name.placeholder" = "Account name";
-"accounts.details.color" = "Colour";
-"accounts.details.color.hint" = "It marks the account next to its numbers. The numbers keep their risk colours.";
-"accounts.color.custom" = "Custom colour";
-"accounts.color.taken" = "Another account wears this colour";
-"accounts.color.alike" = "Another account wears this colour or one close to it: in the menu bar, their rings would look alike.";
-"accounts.color.nearRisk" = "This colour is close to one the gauges use for risk, so the mark could be read as a warning.";
+"accounts.details.color" = "Color";
+"accounts.details.color.hint" = "It marks the account next to its numbers. The numbers keep their risk colors.";
+"accounts.color.custom" = "Custom color";
+"accounts.color.taken" = "Another account wears this color";
+"accounts.color.alike" = "Another account wears this color or one close to it: in the menu bar, their rings would look alike.";
+"accounts.color.nearRisk" = "This color is close to one the gauges use for risk, so the mark could be read as a warning.";
 "accounts.details.mainName" = "Your main account";
-"accounts.details.mainName.hint" = "With two accounts, the popover, the dashboard and Settings name them, and the menu bar tells them apart by colour. You can rename both later in Settings.";
+"accounts.details.mainName.hint" = "With two accounts, the popover, the dashboard and Settings name them, and the menu bar tells them apart by color. You can rename both later in Settings.";
 "accounts.details.addToMenuBar" = "Add to the menu bar";
 "accounts.details.preview.now" = "Now";
 "accounts.details.preview.with" = "With %@";
@@ -1217,7 +1344,7 @@
 "accounts.row.main" = "Main";
 "accounts.row.tracking" = "Tracked. Turn off to pause this account: no read, no request, its last numbers stay.";
 "accounts.row.paused.help" = "Paused. Turn on to track this account again.";
-"accounts.row.edit" = "Name and colour…";
+"accounts.row.edit" = "Name and color…";
 "accounts.row.remove" = "Remove…";
 "accounts.row.more" = "More";
 "accounts.remove.title" = "Remove %@?";
@@ -1260,5 +1387,284 @@
 "accounts.mainFolder.reset" = "Back to ~/.claude";
 "accounts.mainFolder.choose.message" = "Choose the folder your CLAUDE_CONFIG_DIR points at.";
 "accounts.mainFolder.note" = "Changing it reads the new folder's login once, then clears the numbers of the previous one.";
+"accounts.historyFolders.line.none" = "History: this Mac";
+"accounts.historyFolders.line.some" = "History: this Mac + %d";
+"accounts.historyFolders.manage" = "History folders…";
+"accounts.historyFolders.manage.hint" = "Claude Code also runs on another machine? Add its synced transcripts to History.";
+"accounts.historyFolders.title" = "History folders";
+"accounts.historyFolders.subtitle" = "Claude Code also runs on another machine? Sync its ~/.claude/projects folder here and History counts it too.";
+"accounts.historyFolders.own" = "This Mac";
+"accounts.historyFolders.add" = "Add a folder…";
+"accounts.historyFolders.remove" = "Stop reading this folder (nothing is deleted)";
+"accounts.historyFolders.counting" = "Counting…";
+"accounts.historyFolders.missing" = "Folder not found. History skips it until it's back.";
+"accounts.historyFolders.empty" = "No sessions yet";
+"accounts.historyFolders.sessions.one" = "1 session";
+"accounts.historyFolders.sessions.many" = "%d sessions";
+"accounts.historyFolders.lastActivity" = "%1$@ · last active %2$@";
+"accounts.historyFolders.refused.own" = "That's this account's own folder: History already reads it.";
+"accounts.historyFolders.refused.already" = "This folder is already in the list.";
+"accounts.historyFolders.refused.other" = "%@ already reads this folder. Adding it here would count its sessions twice.";
+"accounts.historyFolders.choose.prompt" = "Add";
+"accounts.historyFolders.choose.message" = "Choose the synced copy of the other machine's ~/.claude/projects folder.";
+"accounts.historyFolders.note" = "TokenEater never syncs anything: keep the folder up to date with rsync -a, Syncthing or a shared drive. Usage numbers already include the other machine: this folder only feeds History and the dashboard's week summary, for this account. If the other machine keeps several accounts in one folder, they all count here. Removing the folder doesn't stop the copy: turn it off on the other machine.";
+"accounts.historyFolders.found" = "Found on this Mac";
+"accounts.historyFolders.found.add" = "Add";
+"accounts.historyFolders.account" = "For the account";
 "onboarding.claude.configDir" = "Using CLAUDE_CONFIG_DIR? Choose its folder";
 "onboarding.claude.configDir.current" = "Folder: %@ · Change";
+
+"settings.notifications.master.off" = "Notifications off";
+"update.failed.title" = "Update failed";
+"update.retry" = "Try again";
+"update.dismiss" = "Dismiss";
+"dashboard.flip.hint" = "Click to see the other side";
+"editor.show" = "Show";
+"editor.hide" = "Hide";
+"editor.remove" = "Remove";
+"metric.back.loading" = "Loading...";
+"metric.back.total" = "TOTAL";
+"metric.back.peak" = "PEAK";
+"metric.back.resets" = "RESETS";
+"metric.back.rolling.hours" = "%dh rolling";
+"metric.back.rolling.days" = "%dd rolling";
+"watcher.state.done" = "done";
+"watcher.state.needsYou" = "needs you";
+"watcher.state.thinking" = "thinking…";
+"watcher.state.executing" = "executing";
+"watcher.state.subagent" = "subagent";
+"watcher.state.compacting" = "compacting";
+"watcher.state.working" = "working…";
+"duration.days" = "%dd";
+"relative.justNow" = "just now";
+"widget.pacing.usedThisWeek" = "%d%% used this week";
+
+/* All dashboard, from three sections: one row per section */
+"dashboard.row.session" = "Session";
+"dashboard.row.reset" = "Reset";
+"dashboard.row.open" = "Show this section's cards";
+"dashboard.row.close" = "Hide this section's cards";
+"dashboard.layout.rows" = "From three sections, All shows one row per section, so the whole page fits on one screen. Click a row to see its cards.";
+
+/* Why a dashboard tile is orange or red */
+"tile.reason.full" = "Limit reached";
+"tile.reason.threshold" = "Over your %d%% threshold";
+"tile.reason.ahead" = "+%d%% ahead of pace";
+"tile.reason.projected" = "At this pace, %d%% by the reset";
+"tile.reason.nearLimit" = "Close to the limit";
+
+/* Any provider but Claude and Codex: Settings > Providers and onboarding */
+"provider.status.notInstalled" = "%@ isn't on this Mac yet";
+"provider.status.signedOut" = "Not signed in yet";
+"provider.status.untrackable" = "This login has no usage limits to track";
+"provider.status.expired" = "Login expired";
+"provider.status.expired.hint" = "Login expired. Run %@ to renew it, then check again.";
+"provider.status.connected" = "Signed in";
+"provider.status.validUntil" = "Token valid until %@";
+"settings.providers.signIn.hint" = "Sign in from a terminal, then check the connection:";
+"settings.providers.supports" = "Supports: %@";
+"settings.providers.installHelp" = "How to install %@";
+"settings.providers.custom.title" = "Add your own source";
+"settings.providers.custom.subtitle" = "Track any other tool: a script of yours fills a small file, TokenEater reads it.";
+"coverage.subtitle.many" = "Every provider is tracked the same way, but they don't all offer the same features.";
+"onboarding.providers.rule.many" = "at least one, any of them works on its own";
+"onboarding.provider.generic.source" = "LOCAL LOGIN";
+"onboarding.provider.generic.signin.scene" = "Run this in a terminal to sign in, then re-detect.";
+"onboarding.provider.generic.untrackable.scene" = "This login has no usage limits. Sign in with an account that has some, then re-detect.";
+"onboarding.provider.generic.notfound.step1" = "install %@ on this Mac";
+"onboarding.provider.generic.notfound.step2" = "sign in once: run %@";
+"onboarding.provider.generic.notfound.step3" = "come back, hit re-detect";
+
+/* Custom sources: the file's problems */
+"customSource.issue.missing" = "No file yet.";
+"customSource.issue.unreadable" = "The file is there but can't be read. Check its permissions.";
+"customSource.issue.empty" = "The file is empty.";
+"customSource.issue.notJSON" = "This isn't valid JSON. Look for a missing or extra comma, quote or brace.";
+"customSource.issue.notJSON.line" = "This isn't valid JSON (around line %ld). Look for a missing or extra comma, quote or brace.";
+"customSource.issue.notAnObject" = "The file must hold one JSON object, starting with {.";
+"customSource.issue.newerVersion" = "The file says version %ld, but this TokenEater reads version 1. Write \"version\": 1, or update TokenEater.";
+"customSource.issue.missingField" = "%@ is missing.";
+"customSource.issue.notANumber" = "%@ must be a number.";
+"customSource.issue.notText" = "%@ must be text.";
+"customSource.issue.notAList" = "%@ must be a list, written [ ... ].";
+"customSource.issue.notAnObjectField" = "%@ must be an object, written { ... }.";
+"customSource.issue.badDate" = "%1$@ is “%2$@”, which isn't a date. Use ISO 8601, like 2026-12-17T10:00:00Z, or Unix seconds.";
+"customSource.issue.noTimeZone" = "%1$@ is “%2$@”, with no time zone. Add Z for UTC: %2$@Z.";
+"customSource.issue.percentRange" = "%1$@ is %2$@. It has to be between 0 and 100 (the share used).";
+"customSource.issue.negative" = "%1$@ is %2$@. It can't be negative.";
+"customSource.issue.notPositive" = "%1$@ is %2$@. It has to be above 0.";
+"customSource.issue.needsPercent" = "%@ needs percent, or used and limit.";
+"customSource.issue.nothingToShow" = "Nothing to show yet: add at least one entry to windows, or a balance.";
+"customSource.problem.script" = "Its script says: %@";
+"customSource.problem.missing" = "Waiting for its file at %@.";
+"customSource.problem.invalid" = "Its file needs a fix. %@";
+"customSource.summary.oneLimit" = "1 limit";
+"customSource.summary.limits" = "%ld limits";
+"customSource.summary.balanceOnly" = "A balance, no limit";
+"customSource.summary.withBalance" = "%@ and a balance";
+"customSource.check.result" = "Read fine: %@.";
+"capability.pacing.custom" = "When the file gives resetsAt and windowSeconds";
+"customSource.notice.late" = "%@ hasn't updated in a day. Is its script still running?";
+"popover.provider.problem" = "%1$@: %2$@";
+
+/* Custom sources: Settings */
+"customSource.remove.title" = "Remove %@?";
+"customSource.remove.confirm" = "Remove";
+"customSource.remove.cancel" = "Cancel";
+"customSource.remove.message" = "TokenEater forgets this source, its layouts and its alerts. Your file and script stay where they are (%@). Stop the script yourself if you no longer need it.";
+"customSource.status.problem" = "Needs a look";
+"customSource.status.reading" = "Reading its file";
+"customSource.status.updated" = "Updated %@";
+"customSource.status.late" = "Late";
+"customSource.status.live" = "Live";
+"customSource.card.copyPrompt" = "Copy the prompt";
+"customSource.card.promptCopied" = "Copied";
+"customSource.card.showInFinder" = "Show in Finder";
+"customSource.card.edit" = "Rename";
+"customSource.card.remove" = "Remove";
+"customSource.pending.continue" = "Continue";
+"customSource.pending.ready" = "Its file is ready. Continue to add it.";
+"customSource.pending.waiting" = "Waiting for its file";
+"customSource.pending.problem" = "Its file needs a fix";
+
+/* Custom sources: the guided screen */
+"customSource.sheet.stepOf" = "Step %1$ld of %2$ld";
+"customSource.sheet.name.fallback" = "Your source";
+"customSource.sheet.name.title" = "Add your own source";
+"customSource.sheet.name.subtitle" = "Track a tool TokenEater doesn't know yet. A small script writes its numbers to a file and TokenEater reads it. Your coding agent can write that script for you.";
+"customSource.sheet.name.label" = "Name";
+"customSource.sheet.name.placeholder" = "Amp, Cursor, your team's API…";
+"customSource.sheet.name.file" = "Its file: %@";
+"customSource.sheet.mark.label" = "Mark";
+"customSource.sheet.kind.label" = "Where does it show its usage?";
+"customSource.sheet.note.label" = "Anything your agent should know? (optional)";
+"customSource.sheet.note.placeholder" = "The usage page is at example.com/settings, I'm on the Team plan…";
+"customSource.sheet.cancel" = "Cancel";
+"customSource.sheet.next" = "Next";
+"customSource.sheet.back" = "Back";
+"customSource.sheet.prompt.title" = "Hand it to your agent";
+"customSource.sheet.prompt.subtitle" = "Paste this into Claude Code, Codex, Cursor or any coding agent. It finds where %@ keeps its usage, writes a small script, schedules it and checks that it works.";
+"customSource.sheet.prompt.copy" = "Copy the prompt";
+"customSource.sheet.prompt.copied" = "Copied. Paste it in your agent";
+"customSource.sheet.diy.label" = "Rather do it yourself?";
+"customSource.sheet.diy.text" = "The format is a few lines of JSON. Read it, or start from a sample file and watch the source come alive.";
+"customSource.sheet.diy.format" = "Read the format";
+"customSource.sheet.diy.sample" = "Create a sample file";
+"customSource.sheet.diy.folder" = "Open the folder";
+"customSource.sheet.diy.sampleExists" = "A file is already there, so TokenEater left it alone. It never overwrites yours.";
+"customSource.sheet.prompt.next" = "I've sent it";
+"customSource.sheet.file.title" = "Waiting for %@'s file";
+"customSource.sheet.file.subtitle" = "This updates by itself as soon as the file lands. You can close it while your agent works: the source waits for you in Settings.";
+"customSource.sheet.file.checkAgain" = "Check again";
+"customSource.sheet.file.checked" = "Checked at %@";
+"customSource.sheet.file.add" = "Add to TokenEater";
+"customSource.kind.cli" = "A command-line tool";
+"customSource.kind.cli.hint" = "it has a command that shows usage";
+"customSource.kind.website" = "A website dashboard";
+"customSource.kind.website.hint" = "you check it in a browser";
+"customSource.kind.api" = "An API with a key";
+"customSource.kind.api.hint" = "you have a key for it";
+"customSource.kind.other" = "Something else";
+"customSource.kind.other.hint" = "let the agent look around";
+"customSource.mark.letter" = "First letter of the name";
+"customSource.mark.picture" = "Use a picture of your own";
+"customSource.mark.picture.prompt" = "Use";
+"customSource.mark.picture.message" = "Pick a picture. TokenEater draws it in one color, like the other marks.";
+"customSource.check.found" = "File found";
+"customSource.check.found.waiting" = "Nothing at this path yet.";
+"customSource.check.json" = "Readable JSON";
+"customSource.check.numbers" = "Numbers to show";
+"customSource.check.numbers.errorOnly" = "The script wrote an error and no numbers yet. You can add it once it has some.";
+"customSource.check.fresh" = "Up to date";
+"customSource.check.fresh.ok" = "Measured %@.";
+"customSource.check.fresh.late" = "Measured %@. If the script runs on a schedule, it looks stuck.";
+"customSource.check.scriptError" = "The script reports a problem";
+"customSource.preview.label" = "Preview";
+"customSource.preview.balance" = "Balance";
+"customSource.details.title" = "Rename this source";
+"customSource.details.hint" = "Its file, layouts and alerts stay as they are.";
+"customSource.details.save" = "Save";
+
+/* Provider Usage widget */
+"widget.gallery.provider" = "Provider Usage";
+"widget.description.provider" = "Codex, GitHub Copilot, Gemini or one of your own sources. Pick which in Edit Widget.";
+"widget.provider.intent.title" = "Provider";
+"widget.provider.intent.description" = "Choose which provider this widget shows.";
+"widget.provider.intent.parameter" = "Provider";
+"widget.provider.entity" = "Provider";
+"widget.provider.removed.title" = "Removed source";
+"widget.provider.none" = "Nothing to show yet. Track a provider or add your own source in TokenEater.";
+"widget.provider.removed" = "This source was removed from TokenEater. Pick another one in Edit Widget.";
+"widget.provider.off" = "%@ is off in TokenEater.";
+"widget.provider.late" = "These numbers are late";
+
+/* Pacing - daily (a day-long window) */
+"pacing.daily.chill.1" = "Easy day";
+"pacing.daily.chill.2" = "Day to spare";
+"pacing.daily.chill.3" = "Light day";
+"pacing.daily.ontrack.1" = "Steady day";
+"pacing.daily.ontrack.2" = "Day in rhythm";
+"pacing.daily.ontrack.3" = "Right on the clock";
+"pacing.daily.warning.1" = "Day picking up";
+"pacing.daily.warning.2" = "Day running warm";
+"pacing.daily.warning.3" = "Ahead of the day";
+"pacing.daily.hot.1" = "Day's burning";
+"pacing.daily.hot.2" = "Torching the day";
+"pacing.daily.hot.3" = "Day in overdrive";
+
+/* Pacing - monthly (the long haul) */
+"pacing.monthly.chill.1" = "Easy month";
+"pacing.monthly.chill.2" = "Plenty of month";
+"pacing.monthly.chill.3" = "Calm month";
+"pacing.monthly.ontrack.1" = "Steady month";
+"pacing.monthly.ontrack.2" = "Month on rails";
+"pacing.monthly.ontrack.3" = "Long-haul rhythm";
+"pacing.monthly.warning.1" = "Month picking up";
+"pacing.monthly.warning.2" = "Month running warm";
+"pacing.monthly.warning.3" = "Ahead of the month";
+"pacing.monthly.hot.1" = "Month's burning";
+"pacing.monthly.hot.2" = "Torching the month";
+"pacing.monthly.hot.3" = "Month in overdrive";
+"customSource.card.readNow" = "Read it now";
+
+/* GitHub Copilot (CopilotUsageSource, CopilotUsageModels) */
+"copilot.window.credits" = "AI credits";
+"copilot.window.premium" = "Premium requests";
+"copilot.window.chat" = "Chat";
+"copilot.window.completions" = "Code completions";
+"copilot.fact.subscriptionEnded" = "Subscription ended";
+"copilot.fact.credits" = "Credits";
+"copilot.fact.requests" = "Requests";
+"copilot.fact.overage" = "Over the allowance";
+"copilot.problem.noCopilot" = "GitHub says this account has no Copilot plan to read.";
+"copilot.error.notLoggedIn" = "No GitHub Copilot login found. Run gh auth login.";
+"copilot.error.classicToken" = "Only a classic personal access token was found, and GitHub refuses those for Copilot usage. Run gh auth login.";
+"copilot.test.success" = "Connected, %1$@ at %2$d%%";
+"copilot.test.unlimited" = "Connected. Your plan has no monthly limit to track.";
+"copilot.test.refused" = "GitHub refused the login read from %1$@. Run %2$@ to sign in again.";
+"copilot.test.refused.editor" = "GitHub refused the login read from %@. Sign in to Copilot again from your editor.";
+"copilot.place.ghKeychain" = "the GitHub CLI's Keychain item";
+/* Gemini */
+"provider.gemini.name" = "Gemini";
+"gemini.source.antigravity" = "Antigravity";
+"gemini.source.codeAssist" = "Gemini CLI (Code Assist)";
+"gemini.card.via.antigravity" = "Reads your usage through Antigravity (agy usage).";
+"gemini.card.via.codeAssist" = "Reads your usage through Gemini CLI, for a Code Assist licence.";
+"gemini.card.via.none" = "Looks for Antigravity first, then for a Gemini CLI login.";
+"gemini.card.project.title" = "Google Cloud project";
+"gemini.card.project.placeholder" = "my-project-id";
+"gemini.card.project.hint" = "Only for Standard and Enterprise licences. Leave it empty to use the project Code Assist picks.";
+"gemini.notice.cliLapsed" = "Gemini CLI's login has expired: it only lasts an hour after each run. Run gemini once to renew it.";
+"gemini.problem.personal" = "This is a personal Google account, and Gemini CLI no longer serves those. Personal accounts go through Antigravity: install it and run agy once to sign in.";
+"gemini.problem.notSetUp" = "Gemini CLI hasn't finished setting up Code Assist for this account. Run gemini once, then check again.";
+"gemini.problem.needsProject" = "Your Code Assist licence needs a Google Cloud project. Add it on the Gemini card in Settings > Providers.";
+"gemini.problem.agy.notInstalled" = "Antigravity's agy isn't installed where TokenEater can find it.";
+"gemini.problem.agy.signedOut" = "Antigravity isn't signed in. Run agy once in a terminal to sign in.";
+"gemini.problem.agy.apiKey" = "Antigravity is signed in with an API key, which has no usage limits to read. Sign in to agy with your Google account to track it.";
+"gemini.problem.agy.outdated" = "This agy is too old to report usage. Update it to 1.5.22 or later.";
+"gemini.problem.agy.ineligible" = "Antigravity says this account isn't eligible for it.";
+"gemini.problem.agy.timedOut" = "agy took too long to answer. TokenEater tries again at the next refresh.";
+"gemini.problem.agy.failed" = "agy couldn't report your usage this time. TokenEater tries again at the next refresh.";
+"gemini.test.notFound" = "Neither Antigravity nor Gemini CLI is signed in on this Mac.";
+"gemini.test.success.one" = "Connected through %@, 1 limit to track";
+"gemini.test.success" = "Connected through %1$@, %2$d limits to track";

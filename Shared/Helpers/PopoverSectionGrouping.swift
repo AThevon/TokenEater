@@ -2,7 +2,8 @@ import Foundation
 
 /// Splits the popover's elements into the sections it draws once two Claude
 /// accounts run: between two pieces of neutral chrome (plan badge, refresh,
-/// timestamp, buttons), one section per account and one for Codex, each
+/// timestamp, buttons), one section per account and one per other provider
+/// (Codex, and any registered after it), each
 /// under a small header naming it and in the section order; the chrome in
 /// sections of its own with no header.
 ///
@@ -12,13 +13,17 @@ import Foundation
 enum PopoverSectionGrouping {
     enum Key: Hashable {
         case claude(AccountID)
-        case codex
+        /// A provider other than Claude: one section each.
+        case provider(ProviderID)
         case neutral
+
+        /// Codex's section, under the name it had when it was a case.
+        static let codex = Key.provider(.codex)
 
         var id: String {
             switch self {
             case .claude(let account): return "claude." + account.rawValue
-            case .codex: return "codex"
+            case .provider(let id): return id.rawValue
             case .neutral: return "neutral"
             }
         }
@@ -40,7 +45,7 @@ enum PopoverSectionGrouping {
     /// A Claude element whose account is not running (see
     /// `AccountID.effective`) is left out, as the renderer leaves it out.
     ///
-    /// The sections that name an account or Codex then follow `order` (the
+    /// The sections that name an account or a provider then follow `order` (the
     /// section order of Studio), so the popover lists the accounts as the
     /// home page and the mode pills do (see `ordered`).
     static func groups(
@@ -53,16 +58,21 @@ enum PopoverSectionGrouping {
         var runs: [Run] = []
         for element in elements {
             let key: Key
-            switch element.kind.provider {
+            switch element.provider {
             case .claude:
                 guard let account = AccountID.effective(
                     declared: element.account, mode: mode, focused: focused, running: running
                 ) else { continue }
                 key = .claude(account)
-            case .codex:
-                key = .codex
             case nil:
                 key = .neutral
+            case let provider?:
+                // A provider this build does not know (its element was kept
+                // for a provider registered later) has nothing to head:
+                // left out rather than filed under a header that is not its
+                // own, or among the chrome.
+                guard ProviderRegistry.descriptor(for: provider) != nil else { continue }
+                key = .provider(provider)
             }
             add(element, key: key, to: &runs)
         }
@@ -106,7 +116,7 @@ enum PopoverSectionGrouping {
         for (index, section) in order.enumerated() {
             switch section {
             case .claude(let account): rank[.claude(account)] = index
-            case .codex: rank[.codex] = index
+            case .provider(let id): rank[.provider(id)] = index
             }
         }
         var result: [Run] = []

@@ -36,28 +36,26 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
     /// Where the main Claude account keeps its transcripts: `<dir>/projects`
     /// of the config folder the user chose for it, `~/.claude/projects` when
-    /// they never chose one (#294). Real home, not the sandbox container, via
-    /// `getpwuid` (same trick as `SharedFileService`). Read on every load,
-    /// so moving the main account to another folder takes effect on the next
-    /// History refresh without rebuilding anything.
-    private static func mainProjectsURL() -> URL {
-        ClaudeAccountsStorage.mainScope().projectsURL(home: ClaudeConfigDirResolver.realHome())
+    /// they never chose one (#294), then its extra History folders. Real
+    /// home, not the sandbox container, via `getpwuid` (same trick as
+    /// `SharedFileService`). Read on every load, so moving the main account
+    /// or editing its History folders takes effect on the next History
+    /// refresh without rebuilding anything.
+    private static func mainProjectsURLs() -> [URL] {
+        ClaudeAccountsStorage.mainHistoryURLs()
     }
 
     /// 4 files in parallel keeps the work tight without saturating the IO
     /// queue or starving the rest of the app of cores.
     private static let concurrencyCap = 4
 
-    enum Source: Sendable {
-        case claude
-        case codex
+    /// Whose transcripts a service reads, and how they are written.
+    struct Source: Sendable, Equatable {
+        let provider: ProviderID
+        let format: TranscriptFormat
 
-        var provider: MetricProvider {
-            switch self {
-            case .claude: return .claude
-            case .codex:  return .codex
-            }
-        }
+        static let claude = Source(provider: .claude, format: .claudeCode)
+        static let codex = Source(provider: .codex, format: .codexRollout)
     }
 
     private let source: Source
@@ -68,8 +66,11 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     private let persistedCacheURL: URL
 
     /// - Parameters:
-    ///   - rootURL: a fixed root (tests, or a known folder). Without it, Claude
-    ///     follows the main account's config folder and Codex `CODEX_HOME`.
+    ///   - rootURL: a fixed root (tests, or a known folder): Claude's
+    ///     `projects` folder, or the home of a Codex-format provider (its
+    ///     `sessions` and `archived_sessions` are read). Without it, Claude
+    ///     follows the main account's config folder; any other provider
+    ///     reads the roots it is handed and nothing else.
     ///   - rootsProvider: roots computed at each load, for tests that move
     ///     the root between two loads. Wins over `rootURL`.
     init(
@@ -79,23 +80,42 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         rootsProvider: (@Sendable () -> [URL])? = nil
     ) {
         self.source = source
-        switch source {
-        case .claude:
+        switch source.format {
+        case .claudeCode:
             if let rootsProvider {
                 self.rootsProvider = rootsProvider
             } else if let rootURL {
                 self.rootsProvider = { [rootURL] }
             } else {
-                self.rootsProvider = { [Self.mainProjectsURL()] }
+                self.rootsProvider = { Self.mainProjectsURLs() }
             }
             persistedCacheURL = cacheURL ?? Self.cacheURL
-        case .codex:
-            let home = rootURL ?? CodexAuthReader().codexHomeURL
-            let roots = [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
+        case .codexRollout:
+            let roots = rootURL.map(TranscriptFormat.codexRoots(home:)) ?? []
             self.rootsProvider = rootsProvider ?? { roots }
-            persistedCacheURL = cacheURL ?? Self.cacheURL.deletingLastPathComponent()
-                .appendingPathComponent("codex-history-cache.json")
+            persistedCacheURL = cacheURL ?? Self.cacheURL(for: source.provider)
         }
+    }
+
+    /// One provider's leg, as its store describes it
+    /// (`ProviderUsageStore.transcriptSource`): its folders, its format and
+    /// its own cache file next to `shared.json`.
+    convenience init(provider transcripts: ProviderTranscriptSource, cacheURL: URL? = nil) {
+        let roots = transcripts.roots
+        self.init(
+            source: Source(provider: transcripts.provider, format: transcripts.format),
+            cacheURL: cacheURL,
+            rootsProvider: { roots }
+        )
+    }
+
+    /// The History cache of a provider other than Claude: its descriptor's
+    /// `historyCache` (`codex-history-cache.json` for Codex), next to
+    /// `shared.json`.
+    static func cacheURL(for provider: ProviderID) -> URL {
+        let name = ProviderRegistry.descriptor(for: provider)?.storage.historyCache
+            ?? ProviderStorageKeys.namespaced(provider).historyCache
+        return cacheURL.deletingLastPathComponent().appendingPathComponent(name)
     }
 
     // MARK: - Public
@@ -143,6 +163,22 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         // 3. Parse each candidate file in a TaskGroup, hitting the cache when
         //    mtime matches. We collect cache entries so we can persist them
         //    back at the end of the run.
+        //    A load the History page follows (`HistoryParseProgress.current`)
+        //    counts the files it has to parse, the cache misses, and ticks
+        //    each one off as it lands: a big folder added for the first time
+        //    shows how far it is instead of an empty page.
+        let progress = HistoryParseProgress.current
+        let misses: Set<String> = progress == nil ? [] : Set(files.lazy.filter { url in
+            let mtime = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            return mtime == nil || cache.entries[url.path]?.mtime != mtime
+        }.map(\.path))
+        progress?.expect(misses.count)
+        let parse: @Sendable (URL) async throws -> HistoryFileCacheEntry? = { url in
+            let entry = try await Self.parseOrReuse(url: url, cache: cache, source: source)
+            if misses.contains(url.path) { progress?.advance() }
+            return entry
+        }
+
         var newEntries: [String: HistoryFileCacheEntry] = [:]
         try await withThrowingTaskGroup(of: HistoryFileCacheEntry?.self) { group in
             var inFlight = 0
@@ -150,7 +186,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
             // Prime the pump up to the concurrency cap.
             while inFlight < Self.concurrencyCap, let url = iterator.next() {
-                group.addTask { try await Self.parseOrReuse(url: url, cache: cache, source: source) }
+                group.addTask { try await parse(url) }
                 inFlight += 1
             }
 
@@ -160,7 +196,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                     newEntries[entry.path] = entry
                 }
                 if let url = iterator.next() {
-                    group.addTask { try await Self.parseOrReuse(url: url, cache: cache, source: source) }
+                    group.addTask { try await parse(url) }
                     inFlight += 1
                 }
                 try Task.checkCancellation()
@@ -209,14 +245,24 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
     private func candidateFiles(rangeStart: Date) throws -> [URL] {
         let fm = FileManager.default
+        let roots = rootsProvider()
+        // Several Claude folders (an account's own and the copies of another
+        // machine's transcripts) can hold the same session twice: one copy
+        // is kept, the most recently written.
+        let deduplicates = source.format == .claudeCode && roots.count > 1
         var results: [URL] = []
+        var keyed: [String: (root: Int, url: URL, mtime: Date)] = [:]
 
-        for root in rootsProvider() {
-            guard let enumerator = fm.enumerator(
-                at: root,
-                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
-                options: [.skipsHiddenFiles]
-            ) else {
+        for (rootIndex, root) in roots.enumerated() {
+            // A missing folder (a share not mounted, a sync not set up yet)
+            // reads as empty, every time, without an error.
+            var isDirectory: ObjCBool = false
+            guard fm.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue,
+                  let enumerator = fm.enumerator(
+                    at: root,
+                    includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey],
+                    options: [.skipsHiddenFiles]
+                  ) else {
                 continue
             }
 
@@ -226,13 +272,76 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                 guard attrs?.isRegularFile == true else { continue }
                 // mtime filter: a file with mtime older than rangeStart cannot
                 // possibly contain events relevant to the requested window. Skip.
-                if let mtime = attrs?.contentModificationDate, mtime < rangeStart {
+                // Synced copies keep this working as long as the sync keeps
+                // modification times (`rsync -a`, Syncthing).
+                let mtime = attrs?.contentModificationDate
+                if let mtime, mtime < rangeStart {
                     continue
                 }
-                results.append(url)
+                guard deduplicates,
+                      let key = Self.transcriptKey(of: url, depth: enumerator.level) else {
+                    results.append(url)
+                    continue
+                }
+                let candidate = (root: rootIndex, url: url, mtime: mtime ?? .distantPast)
+                guard let existing = keyed[key] else {
+                    keyed[key] = candidate
+                    continue
+                }
+                if existing.root == rootIndex {
+                    // Two files of one folder are two transcripts, whatever
+                    // their names: only copies across folders are merged.
+                    results.append(url)
+                } else if candidate.mtime > existing.mtime {
+                    keyed[key] = candidate
+                }
             }
         }
-        return results
+        return results + keyed.values.map(\.url)
+    }
+
+    /// What names one transcript across History folders: its path below the
+    /// project folder, `<session id>.jsonl` (or `<session id>/subagents/...`).
+    /// The project folder is left out because it spells the machine's path
+    /// (`-Users-me-repo` on a Mac, `-home-me-repo` on Linux). `depth` is the
+    /// file's depth below the folder read, as the enumerator counts it.
+    static func transcriptKey(of url: URL, depth: Int) -> String? {
+        guard depth >= 1 else { return nil }
+        let below = url.pathComponents.suffix(depth)
+        let key = depth > 1 ? below.dropFirst() : below[...]
+        return key.isEmpty ? nil : key.joined(separator: "/")
+    }
+
+    /// How many sessions a History folder holds and when the latest moved,
+    /// for Settings. Only top-level transcripts count (`<project>/<id>.jsonl`,
+    /// or `<id>.jsonl` straight inside the folder); subagent files and
+    /// anything deeper are not opened. Reads names and dates, never contents.
+    static func folderSummary(at root: URL) -> HistoryFolderSummary {
+        let fm = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fm.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue,
+              let enumerator = fm.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey],
+                options: [.skipsHiddenFiles]
+              ) else {
+            return .missing
+        }
+        var count = 0
+        var latest: Date?
+        for case let url as URL in enumerator {
+            let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey, .isDirectoryKey])
+            if values?.isDirectory == true {
+                if enumerator.level >= 2 { enumerator.skipDescendants() }
+                continue
+            }
+            guard url.pathExtension == "jsonl", values?.isRegularFile == true else { continue }
+            count += 1
+            if let mtime = values?.contentModificationDate, latest.map({ mtime > $0 }) ?? true {
+                latest = mtime
+            }
+        }
+        return .sessions(count: count, lastActivity: latest)
     }
 
     // MARK: - Per-file parsing
@@ -252,7 +361,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
             return cached
         }
 
-        if source == .codex {
+        if source.format == .codexRollout {
             guard let content = try? String(contentsOf: url, encoding: .utf8) else { return nil }
             return try CodexHistoryParser.parse(content, path: url.path, mtime: mtime)
         }
@@ -451,7 +560,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
     }
 
     private func deduplicatedEntries(_ entries: [HistoryFileCacheEntry]) -> [HistoryFileCacheEntry] {
-        guard source == .codex else { return entries }
+        guard source.format == .codexRollout else { return entries }
         var sessions: [String: HistoryFileCacheEntry] = [:]
         for entry in entries.sorted(by: { $0.mtime < $1.mtime }) {
             sessions[entry.sessionIds.first ?? entry.path] = entry
@@ -523,5 +632,67 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
         guard dir.hasPrefix("-") else { return dir }
         let withSlashes = "/" + String(dir.dropFirst()).replacingOccurrences(of: "-", with: "/")
         return withSlashes
+    }
+}
+
+// MARK: - Provider transcripts
+
+/// How a provider's transcripts are written, which picks the parser. A new
+/// provider whose tool keeps transcripts adds a case and its parser; one that
+/// keeps none declares no format and adds no History leg.
+enum TranscriptFormat: String, Sendable, Equatable {
+    /// Claude Code's per-project JSONL transcripts (`JSONLParser`).
+    case claudeCode
+    /// Codex's rollout JSONL files (`CodexHistoryParser`).
+    case codexRollout
+
+    /// Where a Codex-format home keeps its rollouts.
+    static func codexRoots(home: URL) -> [URL] {
+        [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")]
+    }
+}
+
+/// What History reads of one provider other than Claude: the folders its
+/// store's source names, and their format.
+struct ProviderTranscriptSource: Sendable, Equatable {
+    let provider: ProviderID
+    let roots: [URL]
+    let format: TranscriptFormat
+}
+
+/// How far the History loads under way are through the transcripts they
+/// have to parse. The History page binds one to its loads through the task
+/// local `current`; `SessionHistoryService` adds its cache misses to
+/// `total` and counts each one off as it is parsed. A load nobody follows
+/// counts nothing. Thread safe: the parses run in parallel off the main actor.
+final class HistoryParseProgress: @unchecked Sendable {
+    struct Snapshot: Equatable, Sendable {
+        let parsed: Int
+        let total: Int
+
+        /// 0 to 1, 0 while nothing is known.
+        var fraction: Double { total > 0 ? min(1, Double(parsed) / Double(total)) : 0 }
+    }
+
+    @TaskLocal static var current: HistoryParseProgress?
+
+    private let lock = NSLock()
+    private var parsed = 0
+    private var total = 0
+
+    func expect(_ count: Int) {
+        guard count > 0 else { return }
+        lock.lock(); defer { lock.unlock() }
+        total += count
+    }
+
+    func advance() {
+        lock.lock(); defer { lock.unlock() }
+        parsed += 1
+    }
+
+    var snapshot: Snapshot {
+        lock.lock(); defer { lock.unlock() }
+        return Snapshot(parsed: parsed, total: total)
     }
 }

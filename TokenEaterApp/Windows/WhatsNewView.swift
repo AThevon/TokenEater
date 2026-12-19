@@ -1,44 +1,57 @@
 import SwiftUI
 
-/// Shown once when the minor version changes, in the dashboard window, in the
-/// slot the wizard uses on a fresh install. Settings > General replays it.
+/// Shown once when a release line with a screen of its own lands
+/// (`SettingsStore.whatsNewLine`), in the dashboard window, in the slot the
+/// wizard uses on a fresh install. Settings > General replays it.
 ///
-/// This is the 6.1 screen, and like the 6.0 one it teaches with the app's own
-/// pieces rather than pictures of them: the first pane draws a sample menu
-/// bar through the real `MenuBarRenderer` and two sample dashboard columns
-/// with the real `DashboardColumnHeader` and `ProviderHeroFace`, the second
-/// hosts the live Claude card from Settings > Providers, where an account is
-/// actually added. The sample accounts are made up; nothing on this screen
-/// reads a credential or writes a setting until the user acts on that card.
+/// Like the screens before it, it teaches with the app's own pieces rather
+/// than pictures of them: a sample menu bar drawn by the real
+/// `MenuBarRenderer` with each provider's mark, the dashboard's real rows of
+/// All, and the custom source sheet's real preview card. The numbers are
+/// made up (`WhatsNewSample`); nothing on this screen reads a login or
+/// writes a setting by itself. Each pane ends in its action, done right
+/// here: the Copilot and Gemini cards of Settings with their switches, and
+/// the custom source and History folders sheets over the screen, so trying
+/// a new thing never loses the user's place. Only Done and Skip close it.
 struct WhatsNewView: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var themeStore: ThemeStore
+    @EnvironmentObject private var providersStore: ProvidersStore
+    @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var pane = 0
-    private let panes = 3
+    @State private var pane: WhatsNewPane = .providers
+    /// The custom source pane's steps, ticked one after the other the way
+    /// the sheet's checklist ticks as the file lands. All three at once when
+    /// motion is reduced.
+    @State private var stepsDone = 0
+    /// One clock for every sample on screen, so the countdowns agree.
+    @State private var now = Date()
     /// Heights of the scroll area and of the pane in it, for the fade that
     /// says there is more below.
     @State private var viewportHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
+    @State private var showsCustomSource = false
+    @State private var showsHistoryFolders = false
     private let fadeHeight: CGFloat = 28
 
+    private var panes: [WhatsNewPane] { WhatsNewPane.allCases }
+    private var isLast: Bool { pane == panes.last }
     private var overflows: Bool { contentHeight > viewportHeight + 1 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             brandBar
 
-            // A short window (the frame is remembered, down to 600x440) cuts
-            // every pane, and the setup step's live Claude card grows with
-            // every account. Scrolls only when it has to, and then says so:
-            // a visible scroller and the last lines fading out.
+            // The frame is remembered, down to 600x440, which cuts every
+            // pane. Scrolls only when it has to, and then says so: a visible
+            // scroller and the last lines fading out.
             ScrollView(.vertical) {
                 Group {
                     switch pane {
-                    case 0: accountsPane
-                    case 1: setupPane
-                    default: reliabilityPane
+                    case .providers: providersPane
+                    case .customSource: customSourcePane
+                    case .history: historyPane
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -70,12 +83,12 @@ struct WhatsNewView: View {
                     .frame(height: fadeHeight)
                 }
             }
-            .padding(.top, DS.Spacing.lg)
+            .padding(.top, DS.Spacing.md)
 
             // A fixed gap under the header with the footer pinned, rather than
             // centring: the panes are different heights, and centring made
             // the title jump vertically on every Next.
-            Spacer(minLength: DS.Spacing.lg)
+            Spacer(minLength: DS.Spacing.sm)
 
             footer
         }
@@ -112,105 +125,171 @@ struct WhatsNewView: View {
     private var footer: some View {
         HStack(spacing: DS.Spacing.sm) {
             HStack(spacing: 6) {
-                ForEach(0..<panes, id: \.self) { index in
+                ForEach(panes) { index in
                     Capsule()
                         .fill(index == pane ? DS.Palette.textPrimary.opacity(0.8) : Color.white.opacity(0.16))
                         .frame(width: index == pane ? 16 : 6, height: 6)
                         .animation(reduceMotion ? nil : DS.Motion.springSnap, value: pane)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(format: String(localized: "whatsNew.pageOf"), pane.rawValue + 1, panes.count))
             Spacer()
-            if pane > 0 {
-                secondaryButton("whatsNew.back") { pane -= 1 }
+            if pane != panes.first {
+                secondaryButton("whatsNew.back") { move(by: -1) }
             }
-            primaryButton(pane == panes - 1 ? "whatsNew.done" : "whatsNew.next") {
-                if pane == panes - 1 { finish() } else { pane += 1 }
+            primaryButton(isLast ? "whatsNew.done" : "whatsNew.next") {
+                if isLast { finish() } else { move(by: 1) }
             }
         }
     }
 
     // MARK: - Panes
 
-    /// Several accounts, shown the way they look: one menu bar with each
-    /// account's run of numbers behind its marker, and the dashboard's two
-    /// columns under their headers. Everything below the title is drawn by
-    /// the components the app itself uses, fed with two sample accounts.
-    private var accountsPane: some View {
+    /// Copilot and Gemini next to Claude and Codex: the menu bar with each
+    /// provider's mark, then the rows All folds the new two into, drawn by
+    /// the dashboard's own row.
+    private var providersPane: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            title("whatsNew.accounts.title", "whatsNew.accounts.body")
+            title("whatsNew.providers.title", "whatsNew.providers.body")
 
-            VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
                 menuBarSample
-                HStack(alignment: .top, spacing: DS.Spacing.sm) {
-                    ForEach(WhatsNewSample.accounts) { account in
-                        dashboardColumn(account)
+                VStack(spacing: DS.Spacing.xs) {
+                    ForEach(WhatsNewSample.rows(now: now)) { row in
+                        DashboardSectionRow(summary: row.summary, expanded: false) {
+                            DashboardColumnHeader(title: ProviderMode.provider(row.provider).localizedLabel) {
+                                ProviderGlyph(provider: row.provider, size: 11)
+                                    .foregroundStyle(DS.Palette.textTertiary)
+                            }
+                        } onToggle: {}
                     }
                 }
+                .allowsHitTesting(false)
             }
             .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(panel)
-            // A new identity per visit replays the rings filling up, which
-            // is what makes the two columns read as two live accounts.
-            .id(pane)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(localized: "whatsNew.providers.sampleLabel"))
+
+            // The switches right under the sample, where the default size
+            // still shows them; what each surface does reads below.
+            newProviderCards
 
             VStack(alignment: .leading, spacing: 7) {
-                featureRow("menubar.rectangle", "whatsNew.accounts.menuBar.title", "whatsNew.accounts.menuBar.text")
-                featureRow("rectangle.split.2x1", "whatsNew.accounts.surfaces.title", "whatsNew.accounts.surfaces.text")
-                featureRow("bell", "whatsNew.accounts.alerts.title", "whatsNew.accounts.alerts.text")
-                featureRow("square.grid.2x2", "whatsNew.accounts.widget.title", "whatsNew.accounts.widget.text")
-                featureRow("clock.arrow.circlepath", "whatsNew.accounts.history.title", "whatsNew.accounts.history.text")
+                featureRow("menubar.rectangle", "whatsNew.providers.menuBar.title", "whatsNew.providers.menuBar.text")
+                featureRow("rectangle.grid.1x2", "whatsNew.providers.dashboard.title", "whatsNew.providers.dashboard.text")
+                featureRow("slider.horizontal.3", "whatsNew.providers.studio.title", "whatsNew.providers.studio.text")
+                featureRow("bell", "whatsNew.providers.alerts.title", "whatsNew.providers.alerts.text")
             }
         }
     }
 
-    /// Where an account is added and where the main one changes folder, live:
-    /// the same Claude card as Settings > Providers, Codex's left out.
-    private var setupPane: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            title("whatsNew.setup.title", "whatsNew.setup.body")
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("whatsNew.setup.main.title")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(DS.Palette.textPrimary)
-                Text("whatsNew.setup.main.body")
-                    .font(.system(size: 12))
-                    .foregroundStyle(DS.Palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.top, DS.Spacing.xxs)
-
-            ProvidersSectionProviders(showsCodex: false)
-
-            Text("whatsNew.setup.hint")
+    /// Copilot's and Gemini's own Settings cards, switch and all: turned on
+    /// here, a provider is on everywhere, and the card says at once whether
+    /// its login was found or what to run.
+    private var newProviderCards: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("whatsNew.providers.hint")
                 .font(.system(size: 11))
                 .foregroundStyle(DS.Palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
+            ForEach(Self.newProviders) { id in
+                if let store = providersStore.store(for: id) {
+                    if id == .gemini {
+                        ProviderStoreCard(store: store, lockedReason: lockedReason(for: id), showsSupport: false) {
+                            GeminiProviderSection(store: store)
+                        }
+                    } else {
+                        ProviderStoreCard(store: store, lockedReason: lockedReason(for: id), showsSupport: false)
+                    }
+                }
+            }
+        }
+        // The cards read what their store last saw; ask again, off the main
+        // actor, so a login made since launch shows up.
+        .task {
+            for id in Self.newProviders {
+                await providersStore.store(for: id)?.detectAuthStateInBackground()
+            }
         }
     }
 
-    /// The two login fixes up front, then the rest in one short list, then
-    /// the people behind them.
-    private var reliabilityPane: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.md) {
-            title("whatsNew.login.title", "whatsNew.login.body")
+    private static let newProviders: [ProviderID] = [.copilot, .gemini]
+
+    /// The last provider on cannot be turned off, as in Settings.
+    private func lockedReason(for id: ProviderID) -> String {
+        settingsStore.activeProviders == [id] ? String(localized: "settings.providers.lastOne") : ""
+    }
+
+    /// Any other tool, in the sheet's three steps, ending on the preview
+    /// card the sheet shows once the file is right.
+    private var customSourcePane: some View {
+        let document = WhatsNewSample.customSourceDocument(now: now)
+        let name = WhatsNewSample.customSourceName
+        return VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            title("whatsNew.custom.title", "whatsNew.custom.body")
 
             VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-                highlightRow("key", "whatsNew.login.keychain.title", "whatsNew.login.keychain.text")
-                highlightRow("clock.badge.exclamationmark", "whatsNew.login.expired.title", "whatsNew.login.expired.text")
+                HStack(alignment: .top, spacing: DS.Spacing.sm) {
+                    step(1, "whatsNew.custom.step1.title", "whatsNew.custom.step1.text")
+                    step(2, "whatsNew.custom.step2.title", "whatsNew.custom.step2.text")
+                    step(3, "whatsNew.custom.step3.title", "whatsNew.custom.step3.text")
+                }
+                // Laid out from the start and only faded in, so nothing
+                // below it moves when it arrives.
+                CustomSourcePreview(
+                    name: name,
+                    glyph: .initial(ProviderDescriptor.initial(of: name)),
+                    document: document,
+                    now: now
+                )
+                .allowsHitTesting(false)
+                .opacity(stepsDone >= 3 ? 1 : 0)
+                .accessibilityHidden(stepsDone < 3)
             }
             .padding(DS.Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(panel)
 
-            // Coming straight from 5.x skips the 6.0 screen, and with it the
-            // news that Codex is tracked too.
-            if SettingsStore.predatesCodex(lastSeen: settingsStore.lastSeenVersion) {
-                highlightRow("square.split.2x1", "whatsNew.codex.title", "whatsNew.codex.text")
-                    .padding(DS.Spacing.md)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(panel)
+            Text("whatsNew.custom.privacy")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            action("whatsNew.custom.action", symbol: "plus.circle", hint: "whatsNew.custom.hint") {
+                showsCustomSource = true
+            }
+        }
+        .task { await playSteps() }
+        .sheet(isPresented: $showsCustomSource) {
+            AddCustomSourceSheet(isPresented: $showsCustomSource)
+        }
+    }
+
+    /// History folders, then the smaller changes in one short list.
+    private var historyPane: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            title("whatsNew.history.title", "whatsNew.history.body")
+
+            VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                highlightRow("desktopcomputer", "whatsNew.history.folders.title", "whatsNew.history.folders.text")
+                highlightRow("square.on.square", "whatsNew.history.once.title", "whatsNew.history.once.text")
+            }
+            .padding(DS.Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(panel)
+
+            action("whatsNew.history.action", symbol: "folder.badge.plus", hint: "whatsNew.history.hint") {
+                showsHistoryFolders = true
+            }
+            .sheet(isPresented: $showsHistoryFolders) {
+                HistoryFoldersSheet(
+                    accountID: .main,
+                    isPresented: $showsHistoryFolders,
+                    choosesAccount: accountsStore.records.count > 1
+                )
             }
 
             VStack(alignment: .leading, spacing: 7) {
@@ -220,32 +299,23 @@ struct WhatsNewView: View {
                     .tracking(1.2)
                     .foregroundStyle(DS.Palette.textTertiary)
                     .padding(.bottom, 2)
-                bullet("whatsNew.more.studio")
-                bullet("whatsNew.more.history")
-                bullet("whatsNew.more.codexPlans")
-                bullet("whatsNew.more.extraCredits")
-                bullet("whatsNew.more.decoding")
+                bullet("whatsNew.more.watchers")
+                bullet("whatsNew.more.cadences")
+                bullet("whatsNew.more.wording")
             }
             .padding(.top, DS.Spacing.xs)
-
-            Text("whatsNew.thanks")
-                .font(.system(size: 11))
-                .foregroundStyle(DS.Palette.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, DS.Spacing.xxs)
         }
     }
 
     // MARK: - Samples
 
-    /// The menu bar the two sample accounts would get from the classic
-    /// layout, drawn by the renderer the status item uses, with the user's
-    /// own theme and Smart Color settings.
+    /// The four providers' bar, drawn by the renderer the status item uses,
+    /// with the user's own theme and Smart Color settings.
     private var menuBarSample: some View {
-        // Drawn dark like the real bar over its dark backdrop, even in a
-        // light window, or the period labels would vanish.
+        // Drawn dark like the real bar over its dark backdrop, or the period
+        // labels and the marks would vanish.
         let image = MenuBarRenderer.drawnDark(MenuBarRenderer.renderWithHitRects(
-            WhatsNewSample.menuBar(theme: themeStore, settings: settingsStore)
+            WhatsNewSample.menuBar(look: .init(theme: themeStore, settings: settingsStore), now: now)
         ).image)
         let scale: CGFloat = 1.5
         return HStack {
@@ -261,76 +331,52 @@ struct WhatsNewView: View {
             RoundedRectangle(cornerRadius: 6, style: .continuous)
                 .fill(Color(hex: "#1E1E1E"))
         )
-        .accessibilityHidden(true)
     }
 
-    /// One account's dashboard column: its header, then its glance card at
-    /// a reduced scale. The face is laid out at a width it is designed for
-    /// and scaled down whole, so nothing in it truncates or rewraps.
-    private func dashboardColumn(_ account: WhatsNewSample.Account) -> some View {
-        let faceSize = CGSize(width: 360, height: 190)
-        // Two columns fit the narrowest window (600 pt, so 512 inside the
-        // panel): 2 x 360 x 0.68 + 12 = 502.
-        let scale: CGFloat = 0.68
-        let window = MonitoringView.ClaudeHeroWindow.session
-        let resetDate = Date().addingTimeInterval(account.sessionResetIn)
-        let mode = GaugeColorResolver.mode(
-            smartColorEnabled: settingsStore.smartColorEnabled,
-            windowDuration: window.duration
-        )
-        let color = GaugeColorResolver.color(
-            mode: mode,
-            utilization: account.sessionPct,
-            resetDate: resetDate,
-            windowDuration: window.duration,
-            theme: themeStore.current,
-            thresholds: themeStore.thresholds,
-            pacingMargin: Double(settingsStore.pacingMargin),
-            profile: settingsStore.smartColorProfile
-        )
-        let gradient = GaugeColorResolver.gradient(
-            mode: mode,
-            utilization: account.sessionPct,
-            resetDate: resetDate,
-            windowDuration: window.duration,
-            theme: themeStore.current,
-            thresholds: themeStore.thresholds,
-            pacingMargin: Double(settingsStore.pacingMargin),
-            profile: settingsStore.smartColorProfile,
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-        return VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            DashboardColumnHeader(accountName: account.name, colorHex: account.colorHex)
-            ProviderHeroFace(
-                provider: .claude,
-                windowLabel: window.localizedLabel,
-                pct: account.sessionPct,
-                gaugeColor: color,
-                gaugeGradient: gradient,
-                zone: account.sessionZone,
-                resetText: ResetCountdownFormatter.session(from: resetDate).relative,
-                resetDate: resetDate,
-                name: account.name
-            )
-            // The header above names the account, as on the dashboard.
-            .environment(\.dashboardColumnHeaded, true)
-            .padding(DS.Spacing.lg)
-            .frame(width: faceSize.width, height: faceSize.height)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.cardLg)
-                    .fill(DS.Palette.bgElevated.opacity(0.85))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.cardLg)
-                            .stroke(color.opacity(0.18), lineWidth: 1)
-                    )
-            )
-            .scaleEffect(scale, anchor: .topLeading)
-            .frame(width: faceSize.width * scale, height: faceSize.height * scale, alignment: .topLeading)
-            .allowsHitTesting(false)
+    /// One step of the sheet: its number, ticked once it is done.
+    private func step(_ index: Int, _ heading: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
+        let done = stepsDone >= index
+        return VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                Circle()
+                    .fill(done ? DS.Palette.semanticSuccess.opacity(0.16) : Color.white.opacity(0.06))
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(DS.Palette.semanticSuccess)
+                        .transition(.opacity)
+                } else {
+                    Text(verbatim: "\(index)")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(DS.Palette.textSecondary)
+                }
+            }
+            .frame(width: 22, height: 22)
+            Text(heading)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(DS.Palette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(text)
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Ticks the three steps in turn, then shows the preview. Replayed on
+    /// every visit to the pane; still when motion is reduced.
+    private func playSteps() async {
+        guard !reduceMotion else {
+            stepsDone = 3
+            return
+        }
+        for index in 1...3 {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(DS.Motion.easeOut) { stepsDone = index }
+        }
     }
 
     // MARK: - Pieces
@@ -356,7 +402,7 @@ struct WhatsNewView: View {
         }
     }
 
-    /// One line per surface: what it now does with several accounts.
+    /// One line per surface: what it now does with every provider.
     private func featureRow(_ icon: String, _ heading: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.xs) {
             Image(systemName: icon)
@@ -406,6 +452,23 @@ struct WhatsNewView: View {
         }
     }
 
+    /// A pane's action, which opens its sheet over the screen, with a line
+    /// on where to find it later.
+    private func action(
+        _ key: LocalizedStringKey,
+        symbol: String,
+        hint: LocalizedStringKey,
+        perform: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .center, spacing: DS.Spacing.sm) {
+            WhatsNewActionButton(title: key, symbol: symbol, action: perform)
+            Text(hint)
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func primaryButton(_ key: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(key)
@@ -431,8 +494,58 @@ struct WhatsNewView: View {
         .buttonStyle(.plain)
     }
 
+    private func move(by offset: Int) {
+        guard let next = WhatsNewPane(rawValue: pane.rawValue + offset) else { return }
+        // The steps start unticked before the pane shows, so a second
+        // visit does not flash the last one's ticks.
+        stepsDone = reduceMotion ? 3 : 0
+        pane = next
+        now = Date()
+    }
+
     private func finish() {
         settingsStore.markWhatsNewSeen()
+    }
+}
+
+// MARK: - Action button
+
+/// The pane's action: the Settings accent, since every one of them lands in
+/// Settings, with a hover like every clickable element in the window.
+private struct WhatsNewActionButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 10, weight: .semibold))
+            }
+            .foregroundStyle(DS.Palette.textPrimary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(
+                Capsule()
+                    .fill(DS.Palette.accentSettings.opacity(hovering ? 0.26 : 0.18))
+                    .overlay(Capsule().stroke(DS.Palette.accentSettings.opacity(hovering ? 0.6 : 0.42), lineWidth: 1))
+            )
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { inside in
+            withAnimation(reduceMotion ? nil : DS.Motion.springSnap) { hovering = inside }
+        }
     }
 }
 
@@ -446,132 +559,4 @@ private struct WhatsNewContentHeightKey: PreferenceKey {
 private struct WhatsNewViewportHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
-// MARK: - Sample accounts
-
-/// Two made-up accounts for the first pane. Values only: no record, no store,
-/// no file, so the preview can never be mistaken for, or leak into, the
-/// user's own accounts.
-@MainActor
-enum WhatsNewSample {
-    struct Account: Identifiable {
-        let id: AccountID
-        let name: String
-        let colorHex: String
-        let sessionPct: Int
-        let sessionZone: PacingZone
-        /// From now, so the countdowns read like a live bar.
-        let sessionResetIn: TimeInterval
-        let weeklyPct: Int
-        let weeklyZone: PacingZone
-        let weeklyResetIn: TimeInterval
-    }
-
-    static var accounts: [Account] {
-        [
-            Account(
-                id: .main,
-                name: String(localized: "whatsNew.sample.main"),
-                colorHex: AccountPalette.presets[0],
-                sessionPct: 42,
-                sessionZone: .onTrack,
-                sessionResetIn: 2 * 3600 + 14 * 60,
-                weeklyPct: 61,
-                weeklyZone: .onTrack,
-                weeklyResetIn: 3 * 86_400 + 5 * 3600
-            ),
-            Account(
-                id: AccountID(rawValue: "acct-whatsnew-sample"),
-                name: String(localized: "whatsNew.sample.work"),
-                colorHex: AccountPalette.presets[1],
-                sessionPct: 78,
-                sessionZone: .warning,
-                sessionResetIn: 47 * 60,
-                weeklyPct: 35,
-                weeklyZone: .chill,
-                weeklyResetIn: 5 * 86_400 + 2 * 3600
-            ),
-        ]
-    }
-
-    /// The classic layout with the second account's segments added the way
-    /// the add-account sheet adds them, both runs marked with their account.
-    static func menuBar(theme: ThemeStore, settings: SettingsStore) -> MenuBarRenderer.RenderData {
-        let samples = accounts
-        let main = samples[0]
-        let added = samples[1]
-        var data = renderData(
-            for: main,
-            composition: MenuBarComposition.default.addingAccountSegments(added.id),
-            theme: theme,
-            settings: settings
-        )
-        data.accountData[added.id.rawValue] = renderData(
-            for: added, composition: data.composition, theme: theme, settings: settings
-        )
-        var markers: [String: MenuBarRenderer.AccountMarker] = [:]
-        for account in samples {
-            markers[account.id.rawValue] = MenuBarRenderer.AccountMarker(label: account.name, colorHex: account.colorHex)
-        }
-        data.accountMarkers = markers
-        return data
-    }
-
-    private static func renderData(
-        for account: Account,
-        composition: MenuBarComposition,
-        theme: ThemeStore,
-        settings: SettingsStore
-    ) -> MenuBarRenderer.RenderData {
-        let now = Date()
-        let sessionReset = now.addingTimeInterval(account.sessionResetIn)
-        let weeklyReset = now.addingTimeInterval(account.weeklyResetIn)
-        let session = ResetCountdownFormatter.session(from: sessionReset, now: now)
-        return MenuBarRenderer.RenderData(
-            composition: composition,
-            fiveHourPct: account.sessionPct,
-            sevenDayPct: account.weeklyPct,
-            sonnetPct: 0,
-            weeklyPacingDelta: 0,
-            weeklyPacingZone: account.weeklyZone,
-            hasWeeklyPacing: true,
-            sessionPacingDelta: 0,
-            sessionPacingZone: account.sessionZone,
-            hasSessionPacing: true,
-            fablePacingDelta: 0,
-            fablePacingZone: .onTrack,
-            hasFablePacing: false,
-            hasConfig: true,
-            hasError: false,
-            isAwaitingRefresh: false,
-            themeColors: theme.current,
-            thresholds: theme.thresholds,
-            menuBarMonochrome: theme.menuBarMonochrome,
-            fiveHourReset: session.relative,
-            fiveHourResetAbsolute: session.absolute,
-            fiveHourResetDate: sessionReset,
-            sevenDayResetDate: weeklyReset,
-            sonnetResetDate: nil,
-            hasFiveHourBucket: true,
-            resetTextColorHex: settings.resetTextColorHex,
-            sessionPeriodColorHex: settings.sessionPeriodColorHex,
-            smartResetColor: settings.smartColorEnabled,
-            smartColorProfile: settings.smartColorProfile,
-            pacingMargin: Double(settings.pacingMargin),
-            fablePct: 0,
-            hasFable: false,
-            fableResetDate: nil,
-            outageActive: false,
-            outageHealth: .healthy,
-            nextPollSeconds: nil,
-            extraCreditsPct: 0,
-            hasExtraCredits: false,
-            extraCreditsUncappedSpend: nil,
-            extraCreditsUncappedHasSpend: false,
-            codexSession: nil,
-            codexWeekly: nil,
-            visibleProviders: [.claude]
-        )
-    }
 }

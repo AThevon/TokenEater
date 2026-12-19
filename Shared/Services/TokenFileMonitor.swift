@@ -15,25 +15,30 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     private enum Owner: Hashable {
         case claudeMain
         case claudeAccount(AccountID)
-        case codex
+        /// Any provider but Claude, from its source's `watchedPaths`.
+        case provider(ProviderID)
     }
 
     // MARK: - Internal Properties
 
     var tokenChanged: AnyPublisher<Void, Never> { subject.eraseToAnyPublisher() }
-    var codexAuthChanged: AnyPublisher<Void, Never> { codexSubject.eraseToAnyPublisher() }
+    var providerAuthChanged: AnyPublisher<ProviderID, Never> { providerSubject.eraseToAnyPublisher() }
     var accountTokenChanged: AnyPublisher<AccountID, Never> { accountSubject.eraseToAnyPublisher() }
 
     // MARK: - Private Properties
 
     private let subject = PassthroughSubject<Void, Never>()
-    private let codexSubject = PassthroughSubject<Void, Never>()
+    private let providerSubject = PassthroughSubject<ProviderID, Never>()
     private let accountSubject = PassthroughSubject<AccountID, Never>()
     private let queue = DispatchQueue(label: "com.tokeneater.filemonitor", qos: .utility)
     private let queueKey = DispatchSpecificKey<Bool>()
     private let debounceInterval: TimeInterval
-    private let codexAuthURL: URL
-    /// The files watched and whose they are. Mutated only on `queue`.
+    /// The Claude files watched and whose they are, and the other providers'.
+    /// Kept apart so setting one side never drops the other. Mutated only on
+    /// `queue`.
+    private var claudeOwners: [URL: Owner]
+    private var providerOwners: [URL: Owner]
+    /// Both sides together: what is actually watched. Mutated only on `queue`.
     private var owners: [URL: Owner]
     private var watchedFiles: [URL] { Array(owners.keys) }
     private var isMonitoring = false
@@ -43,22 +48,31 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
 
     // MARK: - Initializers
 
-    init(debounceInterval: TimeInterval = 2.0, homeDirectory: URL? = nil, codexHomeURL: URL? = nil) {
+    /// - Parameter providerFiles: the other providers' login files to watch
+    ///   from the start. The app sets them from the stores' sources instead
+    ///   (`setProviderFiles`), once it has them.
+    init(debounceInterval: TimeInterval = 2.0, homeDirectory: URL? = nil, providerFiles: [ProviderID: [URL]] = [:]) {
         self.debounceInterval = debounceInterval
         queue.setSpecific(key: queueKey, value: true)
         let home = homeDirectory ?? URL(fileURLWithPath: getpwuid(getuid()).map {
             String(cString: $0.pointee.pw_dir)
         } ?? NSHomeDirectory())
-        let codexAuthURL = (codexHomeURL ?? CodexAuthReader().codexHomeURL)
-            .appendingPathComponent("auth.json")
-        self.codexAuthURL = codexAuthURL
         let desktopConfigURL = home.appendingPathComponent("Library/Application Support/Claude/config.json")
         self.desktopConfigURL = desktopConfigURL
-        owners = [
+        claudeOwners = [
             desktopConfigURL: .claudeMain,
             home.appendingPathComponent(".claude/.credentials.json"): .claudeMain,
-            codexAuthURL: .codex,
         ]
+        providerOwners = Self.owners(of: providerFiles)
+        owners = claudeOwners.merging(providerOwners) { claude, _ in claude }
+    }
+
+    private static func owners(of files: [ProviderID: [URL]]) -> [URL: Owner] {
+        var owners: [URL: Owner] = [:]
+        for (id, urls) in files where id != .claude {
+            for url in urls { owners[url.standardizedFileURL] = .provider(id) }
+        }
+        return owners
     }
 
     /// Claude Desktop's config, watched for the main account while it reads
@@ -67,26 +81,46 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
 
     /// Swaps the Claude credential files watched: the main account's (its
     /// folder's `.credentials.json`, plus Claude Desktop's config when its
-    /// scope reads it) and each added account's. Codex is unaffected. A file
-    /// that is new to the watch starts from its current state, so swapping
-    /// does not by itself report a change.
+    /// scope reads it) and each added account's. The other providers are
+    /// unaffected. A file that is new to the watch starts from its current
+    /// state, so swapping does not by itself report a change.
     func setClaudeCredentialFiles(main: URL, includeDesktopConfig: Bool, extras: [AccountID: URL]) {
-        let apply = {
-            var next: [URL: Owner] = [self.codexAuthURL: .codex]
+        onQueue {
+            var next: [URL: Owner] = [:]
             for (id, url) in extras where !id.isMain { next[url.standardizedFileURL] = .claudeAccount(id) }
             next[main.standardizedFileURL] = .claudeMain
             if includeDesktopConfig { next[self.desktopConfigURL] = .claudeMain }
-            guard next != self.owners else { return }
-            for url in self.owners.keys where next[url] == nil {
-                self.fingerprints.removeValue(forKey: url)
-            }
-            for url in next.keys where self.owners[url] == nil {
-                self.fingerprints[url] = self.fingerprint(url)
-            }
-            self.owners = next
-            if self.isMonitoring { self.reconcileWatches() }
+            self.claudeOwners = next
+            self.applyOwners()
         }
-        if DispatchQueue.getSpecific(key: queueKey) == true { apply() } else { queue.sync(execute: apply) }
+    }
+
+    /// Swaps the other providers' login files watched, each store's
+    /// `watchedPaths` under its id. Claude's files are unaffected, and a
+    /// Claude file wins if a provider ever names the same one.
+    func setProviderFiles(_ files: [ProviderID: [URL]]) {
+        onQueue {
+            self.providerOwners = Self.owners(of: files)
+            self.applyOwners()
+        }
+    }
+
+    private func onQueue(_ work: @escaping () -> Void) {
+        if DispatchQueue.getSpecific(key: queueKey) == true { work() } else { queue.sync(execute: work) }
+    }
+
+    /// Recomputes what is watched from both sides. Runs on `queue`.
+    private func applyOwners() {
+        let next = claudeOwners.merging(providerOwners) { claude, _ in claude }
+        guard next != owners else { return }
+        for url in owners.keys where next[url] == nil {
+            fingerprints.removeValue(forKey: url)
+        }
+        for url in next.keys where owners[url] == nil {
+            fingerprints[url] = fingerprint(url)
+        }
+        owners = next
+        if isMonitoring { reconcileWatches() }
     }
 
     deinit { stopMonitoring() }
@@ -134,7 +168,7 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
     private func reconcileWatches() -> Bool {
         var directories = Set<URL>()
         // Climb to the nearest existing ancestor so a directory created later
-        // (a first Codex login, say) is still noticed: the ancestor's own
+        // (a provider's first login, say) is still noticed: the ancestor's own
         // vnode reports the new child, and `handleDirectoryChange` re-runs
         // this pass to attach to it. Capped at the real home directory:
         // without a ceiling, a machine with neither provider's directory
@@ -207,9 +241,9 @@ final class TokenFileMonitor: TokenFileMonitorProtocol {
             case .claudeMain:
                 let publisher = subject
                 work = DispatchWorkItem { publisher.send(()) }
-            case .codex:
-                let publisher = codexSubject
-                work = DispatchWorkItem { publisher.send(()) }
+            case .provider(let id):
+                let publisher = providerSubject
+                work = DispatchWorkItem { publisher.send(id) }
             case .claudeAccount(let id):
                 let publisher = accountSubject
                 work = DispatchWorkItem { publisher.send(id) }

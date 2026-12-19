@@ -79,6 +79,13 @@ final class UpdateStore: ObservableObject {
         }
     }
 
+    /// Starts over from the check after any failure: the download link may
+    /// have changed, and a check that failed has nothing to download yet.
+    func retryAfterError() {
+        updateState = .idle
+        checkForUpdates()
+    }
+
     /// Kick off a background fetch of the GitHub release notes for a version.
     /// The fetch is best-effort: on failure, `releaseNotes` stays `nil` and the
     /// modal shows a "View on GitHub" link instead of the rendered notes.

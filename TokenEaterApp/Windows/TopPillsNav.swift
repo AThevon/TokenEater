@@ -12,6 +12,8 @@ import SwiftUI
 /// geometry for a plain opacity crossfade.
 struct TopPillsNav: View {
     @Binding var selection: AppSpace
+    /// Off in a narrow window: the icons alone, each named by its tooltip.
+    var showsLabels = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pillNamespace
     @State private var hoveredPill: AppSpace? = nil
@@ -54,10 +56,12 @@ struct TopPillsNav: View {
                 // and only swap the visible weight via opacity. Without this,
                 // toggling weight between regular and semibold would resize
                 // the text and shift the whole nav box.
-                Text(space.label)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                if showsLabels {
+                    Text(space.label)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             .foregroundStyle(foreground(isActive: isActive, isHovered: isHovered))
             .padding(.horizontal, DS.Spacing.md)
@@ -87,6 +91,9 @@ struct TopPillsNav: View {
             .scaleEffect(isHovered && !isActive ? 1.02 : 1.0)
         }
         .buttonStyle(.plain)
+        .help(showsLabels ? "" : space.label)
+        .accessibilityLabel(space.label)
+        .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) {
                 if hovering {

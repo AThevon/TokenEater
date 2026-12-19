@@ -11,7 +11,7 @@ struct DisplaySettingsStoreTests {
         "smartColorEnabled", "smartResetColor", "smartColorProfile", "glowIntensity",
         "menuBarStyle", "pacingShape", "sessionPacingDisplayMode", "weeklyPacingDisplayMode",
         "pacingDisplayMode", "resetTextColorHex", "sessionPeriodColorHex",
-        "displaySonnet", "showSessionReset",
+        "displaySonnet", "showSessionReset", "showMenuBarAccountRings",
     ]
     private func clean() { displayKeys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
 
@@ -33,6 +33,15 @@ struct DisplaySettingsStoreTests {
         #expect(store.resetTextColorHex == "")
         #expect(store.sessionPeriodColorHex == "")
         #expect(store.displaySonnet == false)
+    }
+
+    @Test("the menu bar's account rings are shown by default, and hiding them is remembered")
+    func menuBarAccountRingsPersist() {
+        clean(); defer { clean() }
+        let store = DisplaySettingsStore(sharedFileService: MockSharedFileService())
+        #expect(store.showMenuBarAccountRings)
+        store.showMenuBarAccountRings = false
+        #expect(!DisplaySettingsStore(sharedFileService: MockSharedFileService()).showMenuBarAccountRings)
     }
 
     @Test("changing menuBarStyle persists to UserDefaults")
@@ -131,5 +140,19 @@ struct DisplaySettingsStoreTests {
         parent.display.menuBarStyle = .badge
         #expect(fired == true)
         _ = c
+    }
+}
+
+@Suite("Pacing margin mirror", .serialized)
+@MainActor
+struct PacingMarginMirrorTests {
+    @Test("the pacing margin reaches the shared file, so the widgets draw the app's zones")
+    func marginReachesTheWidget() {
+        UserDefaults.standard.removeObject(forKey: "pacingMargin")
+        defer { UserDefaults.standard.removeObject(forKey: "pacingMargin") }
+        let shared = MockSharedFileService()
+        let store = PacingSettingsStore(sharedFileService: shared)
+        store.margin = 5
+        #expect(shared.pacingMargin == 5)
     }
 }

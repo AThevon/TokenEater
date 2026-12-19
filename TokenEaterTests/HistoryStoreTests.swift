@@ -97,6 +97,26 @@ struct HistoryStoreTests {
         #expect(ranked.map(\.path) == ["/a", "/b"])
     }
 
+    @Test("one project on the Mac and on a Linux box is one row, ranked by its summed tokens")
+    func rankedProjectsMergeByDisplayedName() {
+        let buckets = [
+            Self.bucket(2026, 5, 25, byModel: [.opus48: 100],
+                        byProject: ["/Users/x/projects/TokenEater": 70, "/Users/x/projects/other": 90]),
+            Self.bucket(2026, 5, 26, byModel: [.sonnet: 80],
+                        byProject: ["/home/x/projects/TokenEater": 50, "/home/x/projects/TokenEater/": 5])
+        ]
+        let ranked = HistoryStore.rankedProjects(in: buckets)
+        #expect(ranked.map(\.name) == ["TokenEater", "other"])
+        #expect(ranked.map(\.tokens) == [125, 90])
+        #expect(ranked[0].path == "/Users/x/projects/TokenEater")
+        #expect(ranked[0].paths == [
+            "/Users/x/projects/TokenEater",
+            "/home/x/projects/TokenEater",
+            "/home/x/projects/TokenEater/",
+        ])
+        #expect(ranked[1].paths == ["/Users/x/projects/other"])
+    }
+
     @Test("rankedProjects is empty for empty input")
     func rankedProjectsEmpty() {
         #expect(HistoryStore.rankedProjects(in: []).isEmpty)
@@ -124,5 +144,56 @@ struct HistoryStoreTests {
             #expect(tab.labelKey == "history.tab.\(tab.rawValue)")
         }
         #expect(HistoryStatsTab.allCases.first == .tokens)
+    }
+    // MARK: - Summary: average per day, input and output
+
+    private static var utc: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        return cal
+    }
+
+    @Test("periodCount runs from the first bucket with tokens to today, both counted")
+    func periodCountFromFirstBucket() {
+        let buckets = [
+            Self.bucket(2026, 12, 10, byModel: [:]),
+            Self.bucket(2026, 12, 15, byModel: [.opus55: 100]),
+            Self.bucket(2026, 12, 16, byModel: [.opus55: 50]),
+        ]
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9))!
+        #expect(HistorySummary.periodCount(of: buckets, range: .thirtyDays, now: now, calendar: Self.utc) == 3)
+    }
+
+    @Test("periodCount is capped by the range and zero with no tokens")
+    func periodCountCapped() {
+        let old = [Self.bucket(2026, 11, 1, byModel: [.opus55: 100])]
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9))!
+        #expect(HistorySummary.periodCount(of: old, range: .sevenDays, now: now, calendar: Self.utc) == 7)
+        #expect(HistorySummary.periodCount(of: [], range: .sevenDays, now: now, calendar: Self.utc) == 0)
+    }
+
+    @Test("periodCount counts hours on the 24h range")
+    func periodCountHourly() {
+        let start = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 6))!
+        let bucket = HistoryBucket(date: start, tokensByModel: [.opus55: 10], tokensByProject: [:], sessionsCount: 1,
+                                   inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreateTokens: 0)
+        let now = Self.utc.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 9, minute: 30))!
+        #expect(HistorySummary.periodCount(of: [bucket], range: .twentyFourHours, now: now, calendar: Self.utc) == 4)
+    }
+
+    @Test("averagePerPeriod divides the active total by the days covered")
+    func averagePerPeriod() {
+        let summary = HistorySummary(totalActive: 900, totalCached: 0, previousPeriodActive: 0, heaviestBucket: nil,
+                                     topModel: nil, topProject: nil, sessionsCount: 3, periodCount: 3)
+        #expect(summary.averagePerPeriod == 300)
+        #expect(HistorySummary.empty.averagePerPeriod == 0)
+    }
+
+    @Test("inputShare is input over input plus output, nil with no traffic")
+    func inputShare() {
+        let summary = HistorySummary(totalActive: 100, totalCached: 0, previousPeriodActive: 0, heaviestBucket: nil,
+                                     topModel: nil, topProject: nil, sessionsCount: 1, inputTokens: 75, outputTokens: 25)
+        #expect(summary.inputShare == 0.75)
+        #expect(HistorySummary.empty.inputShare == nil)
     }
 }

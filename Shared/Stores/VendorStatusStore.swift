@@ -14,7 +14,7 @@ final class VendorStatusStore: ObservableObject {
     var healthyPollInterval: TimeInterval = 300
 
     /// Live notification-toggle bundle provider, wired by `StatusBarController`
-    /// once `SettingsStore` is available — same pattern as `UsageStore`.
+    /// once `SettingsStore` is available - same pattern as `UsageStore`.
     var notifTogglesProvider: (() -> NotificationToggles?)?
 
     /// Outage cadence: poll fast while degraded so recovery is caught quickly

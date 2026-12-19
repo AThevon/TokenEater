@@ -54,6 +54,18 @@ final class OnboardingViewModel: ObservableObject {
     /// mirror back here, and progress stays accurate either way.
     @Published var codexEnabled: Bool
     @Published var claudeEnabled: Bool
+    /// The switches of every provider but Claude and Codex that are on,
+    /// mirrored the same way (`syncTracking(from:)`).
+    @Published var trackedProviders: Set<ProviderID>
+    /// What each provider but Claude and Codex reported when last asked
+    /// (`checkProvider(_:)`): silently, through its source's `authState()`.
+    /// A provider missing here has not answered yet.
+    @Published var providerStatuses: [ProviderID: ProviderAuthState] = [:]
+    /// Whether each such provider's own tool was found on this Mac
+    /// (`UsageSource.suggestsTracking()`), asked with its login. Missing
+    /// reads as found, so a provider whose source makes no difference is
+    /// offered on its login alone.
+    @Published var providerSigns: [ProviderID: Bool] = [:]
     @Published var claudeCodeStatus: ClaudeCodeStatus = .checking
     @Published var connectionStatus: ConnectionStatus = .idle
     @Published var notificationStatus: NotificationStatus = .unknown
@@ -64,14 +76,29 @@ final class OnboardingViewModel: ObservableObject {
     /// onboarding shows the user's existing preference.
     @Published var watcherEnabled: Bool
 
-    /// Cards that can reach a ready state: one per provider the user is
-    /// tracking, plus the two feature cards.
+    /// The steps the wizard needs: one per provider the user is tracking.
+    /// The feature cards (notifications, Agent Watchers) are optional and
+    /// never counted: a wizard that said "2 / 4 ready" over a finished setup
+    /// read as unfinished.
     ///
-    /// A provider switched off is not an unfinished step. Counting it was what
-    /// left the bar permanently short of full for anyone who only uses one of
-    /// the two, which reads as "you did not finish" on a wizard they did in
-    /// fact finish.
-    var totalSteps: Int { (claudeEnabled ? 1 : 0) + (codexEnabled ? 1 : 0) + 2 }
+    /// A provider switched off is not an unfinished step either. Counting it
+    /// left the bar permanently short of full for anyone who only uses one
+    /// of the two.
+    var totalSteps: Int { ProviderRegistry.ids.filter(isTracked).count }
+
+    /// Whether the user tracks `provider`, as the switches mirrored here say.
+    func isTracked(_ provider: ProviderID) -> Bool {
+        switch provider {
+        case .claude: return claudeEnabled
+        case .codex: return codexEnabled
+        default: return trackedProviders.contains(provider)
+        }
+    }
+
+    /// `provider` is usable and tracked: one finished step.
+    func isReady(_ provider: ProviderID) -> Bool {
+        isTracked(provider) && setupState(for: provider) == .ready
+    }
 
     /// Where each provider stands. One vocabulary, so the two cards are the
     /// same card: see `ProviderSetupState`.
@@ -106,6 +133,40 @@ final class OnboardingViewModel: ObservableObject {
             case .noCredentials, .apiKeyOnly: return .needsAction
             case .chatgpt:                   return .ready
             }
+
+        // Any other provider: what its source reported, in the same five
+        // states, read the way Codex's are. Not asked yet reads as checking.
+        default:
+            guard let auth = providerStatuses[provider] else { return .checking }
+            return Self.setupState(of: auth, provider: provider, command: providerCommandReader?(provider))
+        }
+    }
+
+    /// The setup state a provider's login puts it in, for every provider but
+    /// Claude and Codex. Expiry first, as for Codex: an expired login is
+    /// still a signed-in one, and calling it ready would put "signed in"
+    /// over an app that cannot read anything.
+    /// `command` is the one the provider's source names for the login it
+    /// reads now (`UsageSource.loginCommand`), nil for its descriptor's.
+    static func setupState(of auth: ProviderAuthState, provider: ProviderID, command: String? = nil, now: Date = Date()) -> ProviderSetupState {
+        if auth.isExpired(now: now) {
+            let hint = ProviderRegistry.descriptor(for: provider).map { ProviderConnectionSummary.expiredHint(for: $0, command: command) }
+            return .failed(hint ?? String(localized: "provider.status.expired"))
+        }
+        switch auth {
+        case .notInstalled:                       return .notInstalled
+        case .noCredentials, .untrackableLogin:   return .needsAction
+        case .signedIn:                           return .ready
+        }
+    }
+
+    /// The providers' setup cards in rows: every provider in one row up to
+    /// three, two rows of two for four (three and one would leave a lone
+    /// card under a full row), rows of three after that.
+    static func setupRows(_ providers: [ProviderID]) -> [[ProviderID]] {
+        let perRow = providers.count == 4 ? 2 : 3
+        return stride(from: 0, to: providers.count, by: perRow).map {
+            Array(providers[$0..<min($0 + perRow, providers.count)])
         }
     }
 
@@ -115,13 +176,35 @@ final class OnboardingViewModel: ObservableObject {
     /// Codex is usable and tracked.
     var codexReady: Bool { codexEnabled && setupState(for: .codex) == .ready }
 
-    /// Pulls both switches back from the live store after a card wrote to it.
+    /// Pulls every switch back from the live store after a card wrote to it.
     func syncTracking(from store: SettingsStore) {
         claudeEnabled = store.claudeEnabled
         codexEnabled = store.codexEnabled
+        let tracked = Self.trackedOthers(in: store)
+        if tracked != trackedProviders { trackedProviders = tracked }
+    }
+
+    private static func trackedOthers(in store: SettingsStore) -> Set<ProviderID> {
+        Set(ProviderRegistry.ids.filter { $0 != .claude && $0 != .codex && store.isProviderEnabled($0) })
     }
 
     private let codexAuthStateProvider: () -> CodexAuthState
+    /// Reads a provider's login silently, for every provider but Claude and
+    /// Codex; nil when the provider has no store to ask. Given by a test, or
+    /// bound to the app's `ProvidersStore` by the first card that appears
+    /// (`useProviders(_:)`), since a `@StateObject` initializer cannot reach
+    /// an environment object.
+    private var providerAuthReader: ((ProviderID) -> ProviderAuthState?)?
+    /// The login command each provider's source names now, bound with the
+    /// reader (`useProviders(_:)`).
+    private var providerCommandReader: ((ProviderID) -> String?)?
+    /// The app's reader, bound by `useProviders(_:)`: each provider's store,
+    /// asked off the main actor.
+    private var backgroundAuthReader: (@MainActor (ProviderID) async -> (ProviderAuthState, Bool)?)?
+    /// A test's answer to "is the provider's own tool here"; nil reads as
+    /// yes. The app's comes with each store's login (`backgroundAuthReader`).
+    private let providerSignReader: ((ProviderID) -> Bool)?
+    private let readerWasInjected: Bool
     /// Builds the main account's provider. Asked again on every detection,
     /// so pointing the main account at a custom config folder from the
     /// Claude card (#294) is followed by the next check and the next connect.
@@ -143,8 +226,11 @@ final class OnboardingViewModel: ObservableObject {
         repository: UsageRepositoryProtocol = UsageRepository(),
         notificationService: NotificationServiceProtocol = NotificationService(),
         settingsStore: SettingsStore? = nil,
-        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() }
+        codexAuthStateProvider: @escaping () -> CodexAuthState = { CodexAuthReader().authState() },
+        providerAuthReader: ((ProviderID) -> ProviderAuthState?)? = nil,
+        providerSignReader: ((ProviderID) -> Bool)? = nil
     ) {
+        self.providerSignReader = providerSignReader
         let factory: () -> TokenProviderProtocol = tokenProviderFactory
             ?? tokenProvider.map { pinned in { pinned } }
             ?? { TokenProvider.forMainAccount() }
@@ -164,6 +250,81 @@ final class OnboardingViewModel: ObservableObject {
         self.watcherEnabled = store.overlayEnabled
         self.codexEnabled = store.codexEnabled
         self.claudeEnabled = store.claudeEnabled
+        self.trackedProviders = Self.trackedOthers(in: store)
+        self.providerAuthReader = providerAuthReader
+        self.readerWasInjected = providerAuthReader != nil
+        if providerAuthReader != nil {
+            for descriptor in ProviderRegistry.others where descriptor.id != .codex {
+                checkProvider(descriptor.id)
+            }
+        }
+    }
+
+    /// Reads the other providers' logins through the app's stores, unless a
+    /// test already gave its own reader. Holds the stores weakly: the
+    /// wizard never outlives them, and must not keep them alive if it did.
+    func useProviders(_ providers: ProvidersStore) {
+        guard !readerWasInjected else { return }
+        let firstUse = backgroundAuthReader == nil
+        // The app's stores read off the main actor: a source may ask the
+        // Keychain, and the wizard must not freeze while it answers.
+        backgroundAuthReader = { [weak providers] id in
+            guard let store = providers?.store(for: id) else { return nil }
+            let state = await store.detectAuthStateInBackground()
+            return (state, store.suggestsTracking)
+        }
+        providerCommandReader = { [weak providers] id in
+            providers?.store(for: id)?.loginCommand
+        }
+        // A provider offered on detection has no card until its login is
+        // found, so nothing else would ask: look for each one now.
+        if firstUse {
+            for descriptor in ProviderRegistry.others where ProviderOffer.isOfferedOnDetection(descriptor.id) {
+                checkProvider(descriptor.id)
+            }
+        }
+    }
+
+    /// The providers that get a setup card: Claude, Codex and the user's
+    /// own sources always, a later built-in provider (GitHub Copilot) once
+    /// its login and its own tool are found, or while it is tracked.
+    var offeredProviders: [ProviderID] {
+        ProviderRegistry.ids.filter {
+            ProviderOffer.offersSetup(
+                provider: $0,
+                auth: providerStatuses[$0],
+                suggests: providerSigns[$0] ?? true,
+                isTracked: isTracked($0)
+            )
+        }
+    }
+
+    /// Looks at one provider again: Claude's Keychain-free detection,
+    /// Codex's file read, or any other provider's source, all silent.
+    func checkProvider(_ provider: ProviderID) {
+        switch provider {
+        case .claude: checkClaudeCode()
+        case .codex: checkCodex()
+        default:
+            // A provider with no store to ask is not on this Mac as far as
+            // the app can tell: say so rather than spin forever.
+            if let providerAuthReader {
+                let state = providerAuthReader(provider) ?? .notInstalled
+                publish(provider, state: state, sign: providerSignReader?(provider) ?? true)
+            } else if let backgroundAuthReader {
+                Task { @MainActor [weak self] in
+                    let found = await backgroundAuthReader(provider)
+                    self?.publish(provider, state: found?.0 ?? .notInstalled, sign: found?.1 ?? true)
+                }
+            } else {
+                publish(provider, state: .notInstalled, sign: true)
+            }
+        }
+    }
+
+    private func publish(_ provider: ProviderID, state: ProviderAuthState, sign: Bool) {
+        if providerStatuses[provider] != state { providerStatuses[provider] = state }
+        if providerSigns[provider] != sign { providerSigns[provider] = sign }
     }
 
     /// Whether the user might see a Keychain dialog (first connection attempt)
@@ -174,20 +335,15 @@ final class OnboardingViewModel: ObservableObject {
     /// It used to require Claude specifically, which locked out someone whose
     /// only subscription is ChatGPT. The app tracks whatever the person
     /// actually uses, so one working provider is enough to be useful.
-    var canFinish: Bool { claudeReady || codexReady }
+    var canFinish: Bool { ProviderRegistry.ids.contains(where: isReady) }
 
-    /// How many of the cards on screen are in their ready state. One per
-    /// tracked provider, since detection and authorization are one card now,
-    /// plus the feature toggles, which count when on (Watchers) or authorized
-    /// (Notifications).
-    var readyCount: Int {
-        var count = 0
-        if claudeReady { count += 1 }
-        if codexReady { count += 1 }
-        if notificationStatus == .authorized { count += 1 }
-        if watcherEnabled { count += 1 }
-        return min(count, totalSteps)
-    }
+    /// How many tracked providers are ready, out of `totalSteps`.
+    var readyCount: Int { ProviderRegistry.ids.filter(isReady).count }
+
+    /// Finish only stands out once every tracked provider is ready. It stays
+    /// usable as soon as one is (`canFinish`), but while another still waits
+    /// for its Authorize, the brighter button must be that one.
+    var finishIsProminent: Bool { canFinish && readyCount == totalSteps }
 
     /// Updates `SettingsStore.overlayEnabled` whenever the user flicks the
     /// Watchers toggle. Called from `WatchersCard`.

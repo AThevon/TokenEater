@@ -101,6 +101,22 @@ enum JSONLParser {
         isoFormatter.date(from: string) ?? isoFormatterNoFrac.date(from: string)
     }
 
+    private struct TitleEvent: Decodable {
+        let type: String
+        let aiTitle: String?
+    }
+
+    /// The most recent title Claude Code wrote in `content`, nil when none is
+    /// in it.
+    static func lastTitle(in content: String) -> String? {
+        for line in content.split(separator: "\n").reversed() where line.contains("\"ai-title\"") {
+            guard let event = try? JSONDecoder().decode(TitleEvent.self, from: Data(line.utf8)),
+                  event.type == "ai-title", let title = event.aiTitle, !title.isEmpty else { continue }
+            return title
+        }
+        return nil
+    }
+
     static func parseLastState(from content: String) -> JSONLParseResult? {
         let lines = content.split(separator: "\n", omittingEmptySubsequences: true)
         guard !lines.isEmpty else { return nil }

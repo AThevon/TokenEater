@@ -33,8 +33,10 @@ protocol NotificationStateStore: AnyObject {
     /// window reports on every poll (see `CodexResetDetector`).
     func lastUtilization(forKey key: String) -> Double?
     func setLastUtilization(_ value: Double, forKey key: String)
-    func codexTokenExpiredFiredAt() -> Date?
-    func setCodexTokenExpiredFiredAt(_ date: Date)
+    /// When a provider's token alert last fired, under that provider's key
+    /// (`lastCodexTokenExpiredFiredAt` for Codex), for its once-an-hour budget.
+    func tokenAlertFiredAt(forKey key: String) -> Date?
+    func setTokenAlertFiredAt(_ date: Date, forKey key: String)
 }
 
 final class UserDefaultsNotificationStateStore: NotificationStateStore {
@@ -64,6 +66,6 @@ final class UserDefaultsNotificationStateStore: NotificationStateStore {
     func setLoginExpiredAlertedFor(_ expiresAt: Date) { defaults.set(expiresAt, forKey: k("lastLoginExpiredEpisode")) }
     func lastUtilization(forKey key: String) -> Double? { defaults.object(forKey: k(key)) as? Double }
     func setLastUtilization(_ value: Double, forKey key: String) { defaults.set(value, forKey: k(key)) }
-    func codexTokenExpiredFiredAt() -> Date? { defaults.object(forKey: k("lastCodexTokenExpiredFiredAt")) as? Date }
-    func setCodexTokenExpiredFiredAt(_ date: Date) { defaults.set(date, forKey: k("lastCodexTokenExpiredFiredAt")) }
+    func tokenAlertFiredAt(forKey key: String) -> Date? { defaults.object(forKey: k(key)) as? Date }
+    func setTokenAlertFiredAt(_ date: Date, forKey key: String) { defaults.set(date, forKey: k(key)) }
 }

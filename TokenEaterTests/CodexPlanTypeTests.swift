@@ -17,6 +17,11 @@ struct CodexPlanTypeTests {
         #expect(CodexPlanType(rawPlan: "hc") == .enterprise)
     }
 
+    @Test("Enterprise's industry and consumption plans wear the Enterprise badge", arguments: ["hc_consumption", "law", "finserv"])
+    func enterpriseVariants(raw: String) {
+        #expect(CodexPlanType(rawPlan: raw) == .enterprise)
+    }
+
     @Test("Go is its own plan, not folded into Plus")
     func goIsDistinct() {
         #expect(CodexPlanType(rawPlan: "go") == .go)
@@ -52,7 +57,6 @@ struct CodexPlanTypeTests {
         #expect(CodexPlanType.plus.displayLabel == "PLUS")
         #expect(CodexPlanType.enterprise.displayLabel == "ENTERPRISE")
         #expect(CodexPlanType.proMax.displayLabel == "PRO MAX")
-        #expect(CodexPlanType.proMax.badgeColor == CodexPlanType.pro.badgeColor)
     }
 
     @Test("the auth state derives the plan from its claim")

@@ -51,11 +51,14 @@ extension NSColor {
 extension Date {
     private static let relativeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
+        // `.abbreviated` reads "-24 s" in French, which looks like a
+        // countdown.
+        formatter.unitsStyle = .short
         return formatter
     }()
 
     var relativeFormatted: String {
-        Self.relativeFormatter.localizedString(for: self, relativeTo: Date())
+        guard abs(timeIntervalSinceNow) >= 10 else { return String(localized: "relative.justNow", defaultValue: "just now") }
+        return Self.relativeFormatter.localizedString(for: self, relativeTo: Date())
     }
 }

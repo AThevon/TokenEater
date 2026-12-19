@@ -14,18 +14,31 @@ struct ProviderModeTests {
         "dashboardComposition", "dashboardComposition.claude", "dashboardComposition.codex",
         "activeProviderMode", "codexEnabled", "claudeEnabled",
         "claudeAccounts.v1", "focusedClaudeAccount", "heroWindows",
-        "sectionOrder", "dashboardLayout",
+        "sectionOrder", "dashboardLayout", SettingsStore.codexSeededInAllKey,
     ]
 
     private func clean() {
         let defaults = UserDefaults.standard
         for key in Self.keys { defaults.removeObject(forKey: key) }
-        // Every per-account layout a test left behind, and the keys of the
-        // second-account prototype (#284) earlier runs may have left.
+        // Every per-account layout a test left behind, the keys of the
+        // second-account prototype (#284) earlier runs may have left, and the
+        // layouts of the test-only provider of `FakeProviderTests`, and any
+        // other provider's mode layouts (GitHub Copilot's, which a test
+        // visits with every mode, or a provider another branch's run left).
         for key in defaults.dictionaryRepresentation().keys
-        where key.contains(".acct-") || key.hasSuffix(".claudeWork") {
+        where key.contains(".acct-") || key.hasSuffix(".claudeWork") || key.hasSuffix(".fake-monthly")
+            || Self.isOtherProviderLayout(key) {
             defaults.removeObject(forKey: key)
         }
+    }
+
+    /// A mode layout of a provider other than Claude and Codex.
+    private static func isOtherProviderLayout(_ key: String) -> Bool {
+        for base in ["popoverComposition.", "menuBarComposition.", "dashboardComposition."] where key.hasPrefix(base) {
+            let suffix = key.dropFirst(base.count)
+            return suffix != "claude" && suffix != "codex" && !suffix.hasPrefix("claude.")
+        }
+        return false
     }
 
     private static let work = AccountID(rawValue: "acct-work")
@@ -141,6 +154,8 @@ struct ProviderModeTests {
     func restoreLoadsTheModeLayout() {
         let store = makeStore()
         defer { clean() }
+        // A launch reopens a provider's mode only while that provider is on.
+        store.codexEnabled = true
 
         store.popoverComposition = PopoverBuiltinTemplate.minimalist.composition
         store.activeProviderMode = .codex
@@ -605,7 +620,7 @@ struct ProviderModeTests {
         store.setSectionOrder([.codex, .claude(Self.side), .claude(.main), .claude(Self.work)])
         #expect(store.activeClaudeAccounts.map(\.id) == [Self.side, .main, Self.work])
         #expect(store.modeChoices.map(\.id) == ["all", "codex", "claude.acct-side", "claude", "claude.acct-work"])
-        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work"])
+        #expect(UserDefaults.standard.stringArray(forKey: "sectionOrder") == ["codex", "acct-side", "main", "acct-work", "copilot", "gemini"])
 
         // The dashboard's sections in All follow it as well.
         #expect(MonitoringColumns.columns(mode: .all, focused: .main, sections: store.runningSections)
@@ -652,7 +667,7 @@ struct ProviderModeTests {
         let relaunched = SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())
         relaunched.codexEnabled = true
         #expect(relaunched.homeLayout == .twoColumns)
-        #expect(relaunched.orderedSections == [.codex, .claude(.main)])
+        #expect(relaunched.orderedSections == [.codex, .claude(.main), .provider(.copilot), .provider(.gemini)])
         #expect(relaunched.runningSections == [.codex, .claude(.main)])
 
         UserDefaults.standard.set("sideways", forKey: "dashboardLayout")
@@ -670,7 +685,8 @@ struct ProviderModeReconciliationTests {
     private func makeStore() -> SettingsStore {
         for key in ["claudeEnabled", "codexEnabled", "activeProviderMode",
                     "popoverComposition", "popoverComposition.claude", "popoverComposition.codex",
-                    "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex"] {
+                    "menuBarComposition", "menuBarComposition.claude", "menuBarComposition.codex",
+                    SettingsStore.codexSeededInAllKey] {
             UserDefaults.standard.removeObject(forKey: key)
         }
         return SettingsStore(notificationService: MockNotificationService(), tokenProvider: MockTokenProvider())

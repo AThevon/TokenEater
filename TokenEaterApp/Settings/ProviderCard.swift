@@ -113,7 +113,7 @@ struct ProviderCard<Action: View, Footer: View>: View {
 
             Spacer(minLength: DS.Spacing.xs)
 
-            Toggle("", isOn: $enabled)
+            Toggle(name, isOn: $enabled)
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .scaleEffect(0.8)
@@ -131,20 +131,18 @@ struct ProviderCard<Action: View, Footer: View>: View {
             // Chips and the action share one line. They were stacked, which
             // cost a whole row of height per card for a row that was mostly
             // empty on both sides.
-            HStack(alignment: .center, spacing: 6) {
-                ForEach(chips, id: \.self) { chip in
-                    Text(chip)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(DS.Palette.textSecondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(
-                            Capsule().fill(Color.white.opacity(0.06))
-                                .overlay(Capsule().stroke(Color.white.opacity(0.07), lineWidth: 1))
-                        )
+            // Narrower, they go back to two lines rather than squeeze a label.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 6) {
+                    chipRow
+                    Spacer(minLength: DS.Spacing.xs)
+                    action()
                 }
-                Spacer(minLength: DS.Spacing.xs)
-                action()
+                VStack(alignment: .leading, spacing: 6) {
+                    chipRow
+                    action()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
 
             if !lockedReason.isEmpty {
@@ -158,6 +156,23 @@ struct ProviderCard<Action: View, Footer: View>: View {
         }
         .padding(.top, DS.Spacing.xs)
         .padding(.leading, 34)
+    }
+
+    private var chipRow: some View {
+        HStack(spacing: 6) {
+            ForEach(chips, id: \.self) { chip in
+                Text(chip)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(DS.Palette.textSecondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule().fill(Color.white.opacity(0.06))
+                            .overlay(Capsule().stroke(Color.white.opacity(0.07), lineWidth: 1))
+                    )
+            }
+        }
     }
 }
 

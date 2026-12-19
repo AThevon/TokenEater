@@ -16,8 +16,11 @@ import SwiftUI
 struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var accountsStore: AccountsStore
+    /// The add menu lists the windows each provider reports and says why
+    /// one would not draw, so it follows every provider's store.
+    @StateObject private var providerStores = MenuBarProvidersObserver()
 
     @State private var selectedSegmentID: UUID?
     @State private var showSaveDialog = false
@@ -45,6 +48,7 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
         } message: {
             Text(String(localized: "menuBar.editor.saveTemplate.message"))
         }
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     // MARK: - Layouts
@@ -247,8 +251,8 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
                 }
             }
             Section(String(localized: "menuBar.editor.family.status")) {
-                addButton(for: .sessionReset)
-                addButton(for: .serviceStatus)
+                addButton(.added(kind: .sessionReset, account: nil))
+                addButton(.added(kind: .serviceStatus, account: nil))
             }
         }
     }
@@ -259,20 +263,45 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
     /// already says whose.
     @ViewBuilder
     private func familySections(_ provider: MetricProvider, account: AccountID?, titled: Bool) -> some View {
-        let metrics = MenuBarSegmentKind.allCases.filter {
-            $0.provider == provider && !$0.isPacing
-        }
-        let pacing = MenuBarSegmentKind.allCases.filter {
-            $0.provider == provider && $0.isPacing
-        }
+        let offered = offeredSegments(provider, account: account)
+        let metrics = offered.filter { !$0.kind.isPacing }
+        let pacing = offered.filter { $0.kind.isPacing }
         if !metrics.isEmpty {
             Section(titled ? pickerSectionTitle(provider, "menuBar.editor.family.metrics") : String(localized: "menuBar.editor.family.metrics")) {
-                ForEach(metrics) { addButton(for: $0, account: account) }
+                ForEach(metrics) { addButton($0) }
             }
         }
         if !pacing.isEmpty {
             Section(titled ? pickerSectionTitle(provider, "menuBar.editor.family.pacing") : String(localized: "menuBar.editor.family.pacing")) {
-                ForEach(pacing) { addButton(for: $0, account: account) }
+                ForEach(pacing) { addButton($0) }
+            }
+        }
+    }
+
+    /// What the add menu offers for a provider, as the segments it would
+    /// add. Claude: its fixed kinds. Any other provider: one usage and one
+    /// pacing segment per window it seeds or reports
+    /// (`MenuBarSegment.offeredWindows`), built through
+    /// `MenuBarSegment.metric`, so Codex's session and weekly windows come
+    /// out as Codex's own four kinds, in the order 6.x listed them. Pacing
+    /// only for a provider that paces.
+    private func offeredSegments(_ provider: MetricProvider, account: AccountID?) -> [MenuBarSegment] {
+        guard provider != .claude else {
+            return MenuBarSegmentKind.allCases
+                .filter { $0.provider == .claude }
+                .map { MenuBarSegment.added(kind: $0, account: account) }
+        }
+        guard let descriptor = ProviderRegistry.descriptor(for: provider) else { return [] }
+        let store = providersStore.store(for: provider)
+        let reported = (store?.windowSnapshots.map(\.id) ?? []) + (store?.payload?.windows.map(\.id) ?? [])
+        let windows = MenuBarSegment.offeredWindows(for: descriptor, reportedIDs: reported)
+        var measures: [MetricMeasure] = [.usage]
+        if descriptor.supports(.pacing) { measures.append(.pacing) }
+        return measures.flatMap { measure in
+            windows.compactMap { window in
+                let ref = MetricRef(provider: provider, window: window, measure: measure)
+                let style = (measure == .usage ? MenuBarSegmentKind.providerUsage : .providerPacing).allowedStyles.first ?? .text
+                return MenuBarSegment.metric(ref, style: style)
             }
         }
     }
@@ -297,34 +326,38 @@ struct MenuBarEditorView<PreviewHeader: View, PreviewFooter: View>: View {
         return "\(provider.displayName) · \(family)"
     }
 
+    /// `template` is the segment to add; each click adds a copy with an id
+    /// of its own.
     @ViewBuilder
-    private func addButton(for kind: MenuBarSegmentKind, account: AccountID? = nil) -> some View {
+    private func addButton(_ template: MenuBarSegment) -> some View {
         // Not disabled when unavailable: let the user pre-place a metric the
         // account does not have yet so the layout is future-proof; the
         // renderer keeps it hidden until the data actually shows up. The label
         // says why it would not draw, in the words of the actual reason.
-        let blocked = unavailability(MenuBarSegment.added(kind: kind, account: account))
+        let blocked = unavailability(template)
+        let name = template.editorLabel(window: template.metricRef.flatMap { providersStore.resolve($0)?.window })
         Button {
-            addSegment(kind, account: account)
+            var segment = template
+            segment.id = UUID()
+            addSegment(segment)
         } label: {
             Label(
-                blocked.map { "\(kind.localizedLabel) (\($0.label))" } ?? kind.localizedLabel,
-                systemImage: kind.symbolName
+                blocked.map { "\(name) (\($0.label))" } ?? name,
+                systemImage: template.kind.symbolName
             )
         }
     }
 
-    /// Why this kind would draw nothing, or nil when it draws. Asked of the
-    /// same gate the renderer uses, so the menu and the menu bar cannot
+    /// Why this segment would draw nothing, or nil when it draws. Asked of
+    /// the same gate the renderer uses, so the menu and the menu bar cannot
     /// disagree about what an account has.
     private func unavailability(_ segment: MenuBarSegment) -> EditorUnavailability? {
         EditorUnavailability.reason(
-            for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+            for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
         )
     }
 
-    private func addSegment(_ kind: MenuBarSegmentKind, account: AccountID?) {
-        let segment = MenuBarSegment.added(kind: kind, account: account)
+    private func addSegment(_ segment: MenuBarSegment) {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
             settingsStore.menuBarComposition.segments.insert(segment, at: 0)
         }
@@ -353,13 +386,13 @@ private struct MenuBarTemplateCard: View {
 
     private var fill: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.16) }
-        if hovering { return Color.blue.opacity(0.12) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.12) }
         return Color.white.opacity(0.03)
     }
 
     private var stroke: Color {
         if isActive { return DS.Palette.accentStudio.opacity(0.6) }
-        if hovering { return Color.blue.opacity(0.5) }
+        if hovering { return DS.Palette.accentStudio.opacity(0.5) }
         return Color.white.opacity(0.07)
     }
 
@@ -373,7 +406,7 @@ private struct MenuBarTemplateCard: View {
                         Image(systemName: "person.fill").font(.system(size: 7)).foregroundStyle(.white.opacity(0.4))
                     }
                     Text(name).font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(1)
+                        .foregroundStyle(isActive || hovering ? .white : .white.opacity(0.65)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.85)
                 }
             }
             .padding(8)
@@ -461,7 +494,7 @@ private struct MenuBarTemplateSchematic: View {
             HStack(spacing: Self.spacing) {
                 ForEach(Array(segments.enumerated()), id: \.offset) { i, segment in
                     RoundedRectangle(cornerRadius: segment.effectiveStyle == .pill ? 4 : 2)
-                        .fill(highlighted ? Color.blue.opacity(0.55) : Color.white.opacity(0.22))
+                        .fill(highlighted ? DS.Palette.accentStudio.opacity(0.55) : Color.white.opacity(0.22))
                         .frame(width: max(available * weights[i] / total, 2), height: 10)
                 }
             }
@@ -483,7 +516,7 @@ private struct MenuBarTemplateSchematic: View {
 
 private struct MenuBarLivePreview: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
@@ -492,6 +525,8 @@ private struct MenuBarLivePreview: View {
     /// The preview draws every running account's numbers, not only the
     /// main account's in the environment.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// And every provider's, whichever providers the layout shows.
+    @StateObject private var providerStores = MenuBarProvidersObserver()
 
     @Binding var selectedSegmentID: UUID?
 
@@ -500,7 +535,7 @@ private struct MenuBarLivePreview: View {
     var body: some View {
         let data = MenuBarRenderer.RenderData.live(
             usage: usageStore, theme: themeStore, settings: settingsStore, vendor: vendorStatusStore,
-            codex: codexStore, accounts: accountsStore
+            providers: providersStore, accounts: accountsStore
         )
         let rendered = MenuBarRenderer.renderWithHitRects(data)
         let w = rendered.image.size.width * scale
@@ -526,8 +561,8 @@ private struct MenuBarLivePreview: View {
                         ZStack {
                             if selectedSegmentID == hit.id {
                                 RoundedRectangle(cornerRadius: 5)
-                                    .stroke(Color.blue, lineWidth: 1.5)
-                                    .background(RoundedRectangle(cornerRadius: 5).fill(Color.blue.opacity(0.12)))
+                                    .stroke(DS.Palette.accentStudio, lineWidth: 1.5)
+                                    .background(RoundedRectangle(cornerRadius: 5).fill(DS.Palette.accentStudio.opacity(0.12)))
                             }
                             Color.clear.contentShape(Rectangle())
                         }
@@ -577,8 +612,8 @@ private struct MenuBarLivePreview: View {
 
             // Accounts are told apart by their ring's colour alone, which a
             // monochrome bar does not have: it adds each account's initial,
-            // and says so here.
-            if settingsStore.showsAccountMarkers && themeStore.menuBarMonochrome {
+            // and says so here, unless the rings are hidden.
+            if settingsStore.showsAccountMarkers && settingsStore.showMenuBarAccountRings && themeStore.menuBarMonochrome {
                 Text("menuBar.editor.accounts.monochrome")
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.3))
@@ -589,6 +624,7 @@ private struct MenuBarLivePreview: View {
         }
         .frame(maxWidth: .infinity)
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 }
 
@@ -597,10 +633,12 @@ private struct MenuBarLivePreview: View {
 private struct MenuBarSegmentListEditor: View {
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The availability badges read the added accounts' stores too.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// And every provider's, for the rows of providers other than Claude.
+    @StateObject private var providerStores = MenuBarProvidersObserver()
 
     @Binding var selectedSegmentID: UUID?
     @State private var draggingID: UUID?
@@ -615,6 +653,7 @@ private struct MenuBarSegmentListEditor: View {
         }
         .onDrop(of: [.text], delegate: ReorderGapDropDelegate(draggingID: $draggingID))
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 
     private var emptyHint: some View {
@@ -629,6 +668,7 @@ private struct MenuBarSegmentListEditor: View {
         ForEach(settingsStore.menuBarComposition.segments) { segment in
             MenuBarSegmentRow(
                 segment: segment,
+                label: segment.editorLabel(window: segment.metricRef.flatMap { providersStore.resolve($0)?.window }),
                 isSelected: selectedSegmentID == segment.id,
                 isDragging: draggingID == segment.id,
                 unavailable: unavailability(segment),
@@ -672,7 +712,7 @@ private struct MenuBarSegmentListEditor: View {
             var weekly = segment
             weekly.kind = segment.kind == .sessionPacing ? .weeklyPacing : .weekly
             return EditorUnavailability.reason(
-                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: weekly, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
             )
         case .shownBySessionSlot:
             return nil
@@ -680,7 +720,7 @@ private struct MenuBarSegmentListEditor: View {
             return .noSessionWindow(rowStore(segment).map(EditorUnavailability.planName(of:)) ?? MetricProvider.claude.displayName)
         case .unchanged, nil:
             return EditorUnavailability.reason(
-                for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, codex: codexStore
+                for: segment, settings: settingsStore, accounts: accountsStore, usage: usageStore, providers: providersStore
             )
         }
     }
@@ -688,7 +728,7 @@ private struct MenuBarSegmentListEditor: View {
     /// The store a row reads, as the bar resolves it.
     private func rowStore(_ segment: MenuBarSegment) -> UsageStore? {
         EditorUnavailability.store(
-            declared: segment.account, provider: segment.kind.provider,
+            declared: segment.account, provider: segment.provider,
             settings: settingsStore, accounts: accountsStore, fallback: usageStore
         )
     }
@@ -712,7 +752,7 @@ private struct MenuBarSegmentListEditor: View {
     /// The account a Claude row belongs to, for its dot and its account
     /// menu, in All once two accounts run. Nil everywhere else.
     private func accountMark(for segment: MenuBarSegment) -> ClaudeAccountSummary? {
-        guard segment.kind.provider == .claude,
+        guard segment.provider == .claude,
               settingsStore.activeProviderMode == .all,
               settingsStore.showsAccountMarkers else { return nil }
         return settingsStore.claudeAccount(segment.account ?? .main)
@@ -741,6 +781,8 @@ private struct MenuBarSegmentListEditor: View {
 
 private struct MenuBarSegmentRow: View {
     let segment: MenuBarSegment
+    /// The row's name: the kind's, or the window a generic segment reads.
+    let label: String
     let isSelected: Bool
     let isDragging: Bool
     let unavailable: EditorUnavailability?
@@ -775,8 +817,8 @@ private struct MenuBarSegmentRow: View {
                                 .opacity(segment.isHidden || account.isPaused ? 0.4 : 1)
                         }
                         KindLabel(
-                            provider: segment.kind.provider,
-                            text: segment.kind.localizedLabel,
+                            provider: segment.provider,
+                            text: label,
                             color: isDimmed ? .white.opacity(0.35) : .white.opacity(0.9)
                         )
                     }
@@ -792,15 +834,19 @@ private struct MenuBarSegmentRow: View {
                 Button(action: onToggleHidden) {
                     Image(systemName: segment.isHidden ? "eye.slash.fill" : "eye.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(segment.isHidden ? .white.opacity(0.35) : .blue)
+                        .foregroundStyle(segment.isHidden ? .white.opacity(0.35) : DS.Palette.accentStudio)
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: segment.isHidden ? "editor.show" : "editor.hide"))
+                .accessibilityLabel(Text(segment.isHidden ? "editor.show" : "editor.hide"))
                 Button(action: onDelete) {
                     Image(systemName: "trash").font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.4)).frame(width: 20, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(String(localized: "editor.remove"))
+                .accessibilityLabel(Text("editor.remove"))
             }
 
             HStack(spacing: 8) {
@@ -824,13 +870,13 @@ private struct MenuBarSegmentRow: View {
     }
 
     private var rowFill: Color {
-        if isDragging { return Color.blue.opacity(0.12) }
-        if isSelected { return Color.blue.opacity(0.08) }
+        if isDragging { return DS.Palette.accentStudio.opacity(0.12) }
+        if isSelected { return DS.Palette.accentStudio.opacity(0.08) }
         return segment.isHidden ? Color.white.opacity(0.015) : Color.white.opacity(0.04)
     }
 
     private var rowStroke: Color {
-        if isDragging || isSelected { return Color.blue.opacity(0.6) }
+        if isDragging || isSelected { return DS.Palette.accentStudio.opacity(0.6) }
         return segment.isHidden ? Color.white.opacity(0.04) : Color.white.opacity(0.08)
     }
 
@@ -946,16 +992,22 @@ struct AccountPickerMenu: View {
 @MainActor
 enum MenuBarSegmentAvailability {
     static func isAvailable(
-        _ kind: MenuBarSegmentKind,
+        _ segment: MenuBarSegment,
         settings: SettingsStore,
         usage: UsageStore,
-        codex: CodexUsageStore
+        providers: ProvidersStore
     ) -> Bool {
-        if let provider = kind.provider {
+        if let provider = segment.provider {
             guard settings.activeProviders.contains(provider) else { return false }
             guard settings.activeProviderMode.shows(provider) else { return false }
+            // Every other provider, Codex included: drawn when its store
+            // reports the window the segment names.
+            if provider != .claude {
+                guard let ref = segment.metricRef else { return false }
+                return providers.store(for: provider)?.snapshot(for: ref.window) != nil
+            }
         }
-        switch kind {
+        switch segment.kind {
         // Mirrors the renderer: no 5-hour window, no session segment as such
         // (the bar may still draw the week in its slot, which the row says).
         case .session: return usage.hasSessionWindow
@@ -963,10 +1015,6 @@ enum MenuBarSegmentAvailability {
         case .sonnet: return usage.hasSonnet
         case .fable, .fablePacing: return usage.hasFable
         case .extraCredits: return usage.hasExtraCredits
-        case .codexSession, .codexSessionPacing:
-            return codex.windows.contains { $0.kind == .session }
-        case .codexWeekly, .codexWeeklyPacing:
-            return codex.windows.contains { $0.kind == .weekly }
         default: return true
         }
     }

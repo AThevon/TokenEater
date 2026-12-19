@@ -15,9 +15,18 @@ struct StudioSurfaceSwitcher: View {
     /// and drives the app's live mode. Studio's thumbnails and previews render
     /// the live composition, so they follow it for free.
     private var surfaceCards: some View {
+        // Four cards with their miniatures need most of the default window;
+        // in a narrower one they fall back to their names alone.
+        ViewThatFits(in: .horizontal) {
+            cards(showsPreview: true)
+            cards(showsPreview: false)
+        }
+    }
+
+    private func cards(showsPreview: Bool) -> some View {
         HStack(spacing: DS.Spacing.sm) {
             ForEach(StudioSection.allCases, id: \.rawValue) { surface in
-                StudioSurfaceCard(surface: surface, isActive: surface == selection) {
+                StudioSurfaceCard(surface: surface, isActive: surface == selection, showsPreview: showsPreview) {
                     guard selection != surface else { return }
                     withAnimation(DS.Motion.springSnap) {
                         selection = surface
@@ -33,9 +42,14 @@ struct StudioSurfaceSwitcher: View {
 private struct StudioSurfaceCard: View {
     let surface: StudioSection
     let isActive: Bool
+    let showsPreview: Bool
     let action: () -> Void
 
     @State private var isHovering = false
+
+    /// What a card with its miniature needs: the hint's words whole next to
+    /// it. Below that the switcher drops the miniatures.
+    private static let previewCardWidth: CGFloat = 196
 
     var body: some View {
         // Same card language as the Monitoring tiles: panel fill + material,
@@ -47,39 +61,46 @@ private struct StudioSurfaceCard: View {
         let washOpacity = isActive ? 0.12 : (isHovering ? 0.07 : 0.04)
 
         Button(action: action) {
-            HStack(spacing: DS.Spacing.sm) {
-                VStack(alignment: .leading, spacing: DS.Spacing.xxs) {
-                    HStack(spacing: DS.Spacing.xs) {
-                        Image(systemName: surface.iconName)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(isActive ? accent : DS.Palette.textTertiary)
-                        Text(surface.label)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                    Text(surface.hint)
-                        .font(DS.Typography.micro)
-                        .foregroundStyle(DS.Palette.textTertiary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
+            // The name has the card's whole width, the miniature sits under
+            // it: side by side, the fourth surface left the names one letter.
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                HStack(spacing: DS.Spacing.xs) {
+                    Image(systemName: surface.iconName)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(isActive ? accent : DS.Palette.textTertiary)
+                    Text(surface.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(isActive ? DS.Palette.textPrimary : DS.Palette.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
-
-                Spacer(minLength: DS.Spacing.xs)
-
-                preview
-                    .frame(width: 112, height: 64)
-                    .allowsHitTesting(false)
+                if showsPreview {
+                    HStack(alignment: .top, spacing: DS.Spacing.xs) {
+                        Text(surface.hint)
+                            .font(DS.Typography.micro)
+                            .foregroundStyle(DS.Palette.textTertiary)
+                            .lineLimit(3)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        preview
+                            .frame(width: 100, height: 56)
+                            .allowsHitTesting(false)
+                    }
+                }
             }
             .padding(DS.Spacing.sm)
-            .frame(maxWidth: .infinity)
-            .frame(height: 88)
+            .frame(
+                minWidth: showsPreview ? Self.previewCardWidth : nil,
+                idealWidth: showsPreview ? Self.previewCardWidth : nil,
+                maxWidth: .infinity,
+                alignment: showsPreview ? .leading : .center
+            )
             .contentShape(RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous))
             .background(
                 ZStack {
                     RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                         .fill(DS.Palette.bgPanel.opacity(0.92))
+                        .dsShadow(isActive || isHovering ? DS.Shadow.lift : DS.Shadow.subtle)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous))
                     RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                         .fill(LinearGradient(colors: [accent.opacity(washOpacity), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -89,9 +110,10 @@ private struct StudioSurfaceCard: View {
                 RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous)
                     .stroke(accent.opacity(strokeOpacity), lineWidth: 1)
             )
-            .dsShadow(isActive || isHovering ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovering, accent: accent, cornerRadius: DS.Radius.card))
+        .help(showsPreview ? "" : surface.hint)
+        .accessibilityAddTraits(isActive ? [.isSelected] : [])
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovering = hovering }
         }
@@ -139,13 +161,15 @@ private struct StudioPopoverThumbnail: View {
 /// through the shared `RenderData.live` path, on a simulated dark menu bar.
 private struct StudioMenuBarThumbnail: View {
     @EnvironmentObject private var usageStore: UsageStore
-    @EnvironmentObject private var codexStore: CodexUsageStore
+    @EnvironmentObject private var providersStore: ProvidersStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var vendorStatusStore: VendorStatusStore
     @EnvironmentObject private var accountsStore: AccountsStore
     /// The thumbnail draws every running account's numbers.
     @StateObject private var accountStores = UsageStoresObserver()
+    /// And every other provider's.
+    @StateObject private var providerStores = MenuBarProvidersObserver()
 
     var body: some View {
         let data = MenuBarRenderer.RenderData.live(
@@ -153,7 +177,7 @@ private struct StudioMenuBarThumbnail: View {
             theme: themeStore,
             settings: settingsStore,
             vendor: vendorStatusStore,
-            codex: codexStore,
+            providers: providersStore,
             accounts: accountsStore
         )
         // Same RenderData as the real status item -> `render(_:)` is the
@@ -176,6 +200,7 @@ private struct StudioMenuBarThumbnail: View {
         }
         .environment(\.colorScheme, .dark)
         .followingAccountStores(accountStores, accounts: accountsStore, accountList: settingsStore.claudeAccounts)
+        .followingProviderStores(providerStores, providers: providersStore)
     }
 }
 

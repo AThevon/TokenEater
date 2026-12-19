@@ -60,6 +60,17 @@ final class HistoryStore: ObservableObject {
 
     @Published private(set) var isLoading: Bool = false
 
+    /// How far the load under way is through the transcripts it has to
+    /// parse, once that is at least `progressThreshold` files: a big folder
+    /// read for the first time (a History folder just added) says how far it
+    /// is rather than showing an empty page. Nil otherwise, and once the load
+    /// lands.
+    @Published private(set) var parseProgress: HistoryParseProgress.Snapshot?
+
+    /// Below this many files to parse a load is quick, and the bar at the top
+    /// of the page says enough.
+    nonisolated static let progressThreshold = 20
+
     /// True once we attempted at least one load; prevents the empty-state from
     /// flashing during the cold load.
     @Published private(set) var hasLoadedOnce: Bool = false
@@ -76,17 +87,21 @@ final class HistoryStore: ObservableObject {
     /// (see `ProjectTotal`), so it only changes with the range, not the filter.
     @Published private(set) var projectTotals: [ProjectTotal] = []
 
+    /// Claude's fixed families, then each other provider's models found in
+    /// the range, grouped by provider (their raw values start with its id).
+    /// A provider's mode offers its own models only.
     var availableFamilies: [ModelFamily] {
-        let codex = activeFamilies.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        let others = activeFamilies.filter { $0.provider != .claude }.sorted { $0.rawValue < $1.rawValue }
         switch providerMode.provider {
-        case .claude: return ModelFamily.allCases
-        case .codex:  return codex
-        case nil:     return ModelFamily.allCases + codex
+        case nil:             return ModelFamily.allCases + others
+        case .claude:         return ModelFamily.allCases
+        case let provider?:   return others.filter { $0.provider == provider }
         }
     }
 
     var sortedModelKinds: [ModelKind] {
-        ModelKind.stackOrder + totalsByKind.keys.filter(\.isCodex).sorted { $0.rawValue < $1.rawValue }
+        ModelKind.stackOrder
+            + totalsByKind.keys.filter { $0.provider != .claude }.sorted { $0.rawValue < $1.rawValue }
     }
 
     // MARK: - Wiring
@@ -94,6 +109,7 @@ final class HistoryStore: ObservableObject {
     private let serviceFactory: (AccountID?) -> SessionHistoryServiceProtocol
     private var service: SessionHistoryServiceProtocol
     private var loadTask: Task<Void, Never>?
+    private var progressTask: Task<Void, Never>?
 
     /// - Parameter serviceFactory: the history for one account, or for all
     ///   of them with nil. Every tracked account's folder by default.
@@ -118,14 +134,22 @@ final class HistoryStore: ObservableObject {
         let range = self.range
         let service = self.service
         isLoading = true
+        let progress = HistoryParseProgress()
+        followProgress(progress)
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
+                // Both loads count into one progress: on a cold folder they
+                // parse at the same time, and the page waits for both.
                 async let bucketsTask = Task.detached(priority: .utility) {
-                    try await service.loadHistory(range: range)
+                    try await HistoryParseProgress.$current.withValue(progress) {
+                        try await service.loadHistory(range: range)
+                    }
                 }.value
                 async let previousTask = Task.detached(priority: .utility) {
-                    try await service.loadPreviousPeriodActiveTokens(range: range)
+                    try await HistoryParseProgress.$current.withValue(progress) {
+                        try await service.loadPreviousPeriodActiveTokens(range: range)
+                    }
                 }.value
 
                 let buckets = try await bucketsTask
@@ -134,6 +158,7 @@ final class HistoryStore: ObservableObject {
                 if Task.isCancelled { return }
                 await MainActor.run {
                     self.applyResult(buckets: buckets, previousActive: previousActive)
+                    self.stopFollowingProgress()
                 }
             } catch is CancellationError {
                 return
@@ -144,9 +169,38 @@ final class HistoryStore: ObservableObject {
                     self.projectTotals = []
                     self.isLoading = false
                     self.hasLoadedOnce = true
+                    self.stopFollowingProgress()
                 }
             }
         }
+    }
+
+    /// Polls the load's progress four times a second while it runs, and
+    /// publishes it only past the threshold and when it moved.
+    private func followProgress(_ progress: HistoryParseProgress) {
+        progressTask?.cancel()
+        parseProgress = nil
+        progressTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard let self, !Task.isCancelled else { return }
+                let snapshot = progress.snapshot
+                if Self.showsProgress(snapshot), self.parseProgress != snapshot {
+                    self.parseProgress = snapshot
+                }
+            }
+        }
+    }
+
+    private func stopFollowingProgress() {
+        progressTask?.cancel()
+        progressTask = nil
+        parseProgress = nil
+    }
+
+    /// Whether a load's progress is worth showing: enough files to parse.
+    nonisolated static func showsProgress(_ snapshot: HistoryParseProgress.Snapshot) -> Bool {
+        snapshot.total >= progressThreshold
     }
 
     func setFilter(_ newFilter: HistoryFilter) {
@@ -194,6 +248,8 @@ final class HistoryStore: ObservableObject {
         let totalActive = filtered.reduce(0) { $0 + $1.totalActive }
         let totalCached = filtered.reduce(0) { $0 + $1.cachedTokens }
         let sessionsCount = filtered.reduce(0) { $0 + $1.sessionsCount }
+        let inputTokens = filtered.reduce(0) { $0 + $1.inputTokens + $1.cacheCreateTokens }
+        let outputTokens = filtered.reduce(0) { $0 + $1.outputTokens }
 
         let heaviest = filtered.max(by: { $0.totalActive < $1.totalActive })
 
@@ -228,7 +284,10 @@ final class HistoryStore: ObservableObject {
             heaviestBucket: heaviest,
             topModel: topModel,
             topProject: topProject,
-            sessionsCount: sessionsCount
+            sessionsCount: sessionsCount,
+            inputTokens: inputTokens,
+            outputTokens: outputTokens,
+            periodCount: HistorySummary.periodCount(of: filtered, range: range)
         )
     }
 
@@ -243,9 +302,8 @@ final class HistoryStore: ObservableObject {
     /// mode; scaling them by the surviving share would invent numbers.
     nonisolated static func gate(_ buckets: [HistoryBucket], to mode: ProviderMode) -> [HistoryBucket] {
         guard let provider = mode.provider else { return buckets }
-        let wantsCodex = provider == .codex
         return buckets.compactMap { bucket in
-            let kept = bucket.tokensByModel.filter { $0.key.isCodex == wantsCodex }
+            let kept = bucket.tokensByModel.filter { $0.key.provider == provider }
             guard !kept.isEmpty else { return nil }
             var copy = bucket
             copy.tokensByModel = kept
@@ -299,8 +357,11 @@ final class HistoryStore: ObservableObject {
     }
 
     /// Ranked project totals (active tokens, highest first) across the given
-    /// buckets. Ties break on path so the ordering is deterministic. Pure and
-    /// static so it can be unit-tested without a MainActor store instance.
+    /// buckets, one per displayed name: the same project read from this Mac
+    /// (`/Users/me/foo`) and from another machine's synced transcripts
+    /// (`/home/me/foo`) is one row, not two "foo". Ties break on path so the
+    /// ordering is deterministic. Pure and static so it can be unit-tested
+    /// without a MainActor store instance.
     nonisolated static func rankedProjects(in buckets: [HistoryBucket]) -> [ProjectTotal] {
         var totals: [String: Int] = [:]
         for bucket in buckets {
@@ -308,8 +369,19 @@ final class HistoryStore: ObservableObject {
                 totals[path, default: 0] += tokens
             }
         }
-        return totals
-            .map { ProjectTotal(path: $0.key, tokens: $0.value) }
+        let byPathWeight: ((key: String, value: Int), (key: String, value: Int)) -> Bool = {
+            $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key
+        }
+        return Dictionary(grouping: totals, by: { ProjectTotal.displayName(for: $0.key) })
+            .values
+            .map { group in
+                let sorted = group.sorted(by: byPathWeight)
+                return ProjectTotal(
+                    path: sorted[0].key,
+                    tokens: sorted.reduce(0) { $0 + $1.value },
+                    paths: sorted.map(\.key)
+                )
+            }
             .sorted { $0.tokens != $1.tokens ? $0.tokens > $1.tokens : $0.path < $1.path }
     }
 

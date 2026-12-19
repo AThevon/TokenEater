@@ -1,15 +1,17 @@
 # Usage API contract check
 
-TokenEater decodes the Claude and Codex usage responses tolerantly: a renamed key or a changed type empties a card instead of failing. This canary catches that once a week and turns it into a pull request, with no babysitting.
+TokenEater decodes the Claude, Codex and GitHub Copilot usage responses tolerantly: a renamed key or a changed type empties a card instead of failing. This canary catches that once a week and turns it into a pull request, with no babysitting.
 
 | Part | Where it runs | What it watches |
 |------|---------------|-----------------|
-| `contract-check` (Swift, `Sources/`) | The maintainer's Mac, hourly launchd job, real check weekly | The live Claude usage response, and the live Codex one when a Codex login exists |
-| `contract-upstream.yml` | GitHub Actions, Mondays | The openai/codex model files that define the Codex payload (no credential) |
+| `contract-check` (Swift, `Sources/`) | The maintainer's Mac, hourly launchd job, real check weekly | The live Claude usage response, the live Codex one when a Codex login exists, and the live Copilot one when the GitHub CLI holds a login |
+| `contract-upstream.yml` | GitHub Actions, Mondays | The openai/codex model files that define the Codex payload (no credential). `upstream-check.py --lock gemini` checks gemini-cli's Code Assist types the same way; the workflow has yet to run it |
 | `contract-heartbeat.yml` | GitHub Actions, daily | That the local job is still reporting |
 | `contract-drift-pr.yml` | GitHub Actions, on push | Turns the local job's drift branch into a PR, deletes bot branches after merge |
 
 The Claude check has to run locally: the usage endpoint only accepts the Claude Code login (a `claude setup-token` token lacks the `user:profile` scope), and copying that login to CI would break the laptop session. It only reads the login, exactly like the app: Keychain through `/usr/bin/security` first, then `~/.claude/.credentials.json`. With `CLAUDE_CONFIG_DIR` set it reads that folder's login instead, like an account added in the app: the suffixed Keychain service, then the folder's own `.credentials.json`, never `~/.claude`. It never refreshes a token.
+
+The Copilot check reads the GitHub CLI's github.com login the way the app does: gh's Keychain item `gh:github.com` through `/usr/bin/security` (the account-less active slot first, decoded from go-keyring's `go-keyring-base64:`), then `~/.config/gh/hosts.yml`. It never runs `gh` and skips a classic `ghp_` token. With no gh login it reports `no-login` and checks nothing, like Codex. `copilot_internal/user` is undocumented, which is why it is watched: the first capture writes `baselines/copilot-usage.json`, and every later change to a path in the `copilot-usage` read set opens the drift PR. The response carries the account's `login`; like every string that is not a classification field, only its type is recorded.
 
 ## Install
 
@@ -36,24 +38,29 @@ Uninstall:
 Tools/contract-check/install.sh --uninstall
 ```
 
+## Gemini
+
+Gemini is described in `read-set.json` (`gemini-agy-usage`, `gemini-code-assist-load`, `gemini-code-assist-quota`) so `scripts/check-docs.py` holds every key its decoders read, but the local job does not capture it: that would mean running `agy` or reading Gemini CLI's login on the maintainer's Mac. What is watched instead is upstream: gemini-cli's `code_assist/types.ts` defines both Code Assist calls, and `python3 Tools/contract-check/upstream-check.py --lock gemini --body /tmp/body.md` compares it with `upstream/gemini.lock.json` and lists the wire names that came or went, checked against the read set. `agy usage --json` has no public source to watch; its shape follows Google's CLI docs and CodexBar's parser.
+
 ## One-time setup on GitHub
 
 1. Settings > Actions > General > Workflow permissions: tick **Allow GitHub Actions to create and approve pull requests**. Without it the two PR workflows fail (visibly) at `gh pr create`.
 2. Push from a `gh` login that has the `workflow` scope (`gh auth refresh -s workflow`), since this adds workflow files.
-3. Install the local job soon after merging: the heartbeat watchdog opens an issue on its first daily run if the `CONTRACT_CHECK_HEARTBEAT` variable does not exist yet.
+3. Install the local job soon after merging: the heartbeat watchdog fails its first daily run if the `CONTRACT_CHECK_HEARTBEAT` variable does not exist yet.
 
 ## What lands where
 
 | Thing | Location |
 |-------|----------|
-| Committed baselines | `baselines/claude-usage.json`, `baselines/codex-usage.json` (created by the first Codex capture) |
+| Committed baselines | `baselines/claude-usage.json`, `baselines/codex-usage.json` and `baselines/copilot-usage.json` (each created by its provider's first capture) |
 | Paths the app decodes | `read-set.json` (`scripts/check-docs.py` fails when a `CodingKey` name ends no path here; it matches names, not parents, so a known key decoded under a new parent still needs its path added by hand) |
 | openai/codex watch lock | `upstream/codex.lock.json` |
+| gemini-cli watch lock | `upstream/gemini.lock.json` (`packages/core/src/code_assist/types.ts`) |
 | Pending drift | branch `bot/contract-drift`, PR labelled `contract-drift` |
 | Pending upstream change | branch `bot/contract-upstream`, PR labelled `contract-upstream` |
 | Last acknowledged drift report | `reports/latest-drift.md` (lands on main with the merge) |
 | Heartbeat | repository variable `CONTRACT_CHECK_HEARTBEAT` (statuses and dates only) |
-| Job down | issue labelled `contract-check-down`, closed automatically once the job reports again |
+| Job down | a failed `contract-heartbeat.yml` run, mailed to the maintainer only; nothing public, and the run's public log only says that something is wrong |
 | Local state and log | `~/Library/Application Support/TokenEaterContractCheck/state.json`, `~/Library/Logs/tokeneater-contract-check.log` |
 
 A baseline records, for every JSON path, the set of types it has been seen with (`object`, `array`, `string`, `number`, `bool`, `null`, `absent`). Values are recorded only for classification fields (limit kinds and groups, model display names, Codex plan types, window durations, per-model limit names). Never emails, ids, tokens or amounts.
@@ -86,9 +93,9 @@ The local job writes the new baseline and the report to `bot/contract-drift` thr
 ~/Library/Application\ Support/TokenEaterContractCheck/contract-check --force
 ```
 
-`--provider claude|codex` limits any of these to one provider. The upstream and heartbeat workflows can be started by hand from the Actions tab.
+`--provider claude|codex|copilot` limits any of these to one provider. The upstream and heartbeat workflows can be started by hand from the Actions tab.
 
-To rehearse the publishing path without touching this repo or calling an endpoint, point it at a fork, a scratch state folder and saved raw responses (`claude-usage.json`, `codex-usage.json`):
+To rehearse the publishing path without touching this repo or calling an endpoint, point it at a fork, a scratch state folder and saved raw responses (`claude-usage.json`, `codex-usage.json`, `copilot-usage.json`):
 
 ```bash
 CONTRACT_CHECK_REPO=you/TokenEater-fork CONTRACT_CHECK_HOME=/tmp/cc-state \
@@ -98,7 +105,7 @@ CONTRACT_CHECK_REPLAY=/tmp/cc-responses \
 
 ## When something goes wrong
 
-- **A `contract-check-down` issue opened.** Most often Claude Code has not been opened for a while and its token expired: open it once and the next hourly run catches up. Otherwise check the log, `gh auth status`, and that the job is loaded.
+- **The heartbeat workflow failed.** Most often Claude Code has not been opened for a while and its token expired: open it once and the next hourly run catches up. Otherwise check the log, `gh auth status`, and that the job is loaded.
 - **The job logs `gh not found`.** `gh` moved; rerun `install.sh`.
 - **GitHub disabled a scheduled workflow for inactivity.** The local job turns `contract-heartbeat.yml` and `contract-upstream.yml` back on each time it writes the heartbeat: after each weekly check, and at most daily while waiting for a token.
 - **The upstream workflow fails with a missing file.** openai/codex moved a model file: point `upstream/codex.lock.json` at the new path by hand.

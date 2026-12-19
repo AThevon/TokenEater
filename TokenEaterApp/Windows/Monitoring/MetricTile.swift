@@ -94,6 +94,7 @@ struct MetricTile: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: DS.Radius.card)
                         .fill(DS.Palette.bgPanel.opacity(0.92))
+                        .dsShadow(isHovered ? DS.Shadow.lift : DS.Shadow.subtle)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DS.Radius.card))
                     RoundedRectangle(cornerRadius: DS.Radius.card)
                         .fill(LinearGradient(colors: [color.opacity(isHovered ? 0.10 : 0.05), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
@@ -103,9 +104,10 @@ struct MetricTile: View {
                 RoundedRectangle(cornerRadius: DS.Radius.card)
                     .stroke(color.opacity(isHovered ? 0.40 : 0.18), lineWidth: 1)
             )
-            .dsShadow(isHovered ? DS.Shadow.lift : DS.Shadow.subtle)
         }
         .buttonStyle(CardPressStyle(isHovered: isHovered, accent: color, cornerRadius: DS.Radius.card))
+        .help(String(localized: "dashboard.flip.hint"))
+        .accessibilityHint(Text("dashboard.flip.hint"))
         .onHover { hovering in
             withAnimation(DS.Motion.springSnap) { isHovered = hovering }
         }
@@ -133,8 +135,23 @@ struct MetricTile: View {
                 if hasNumbers {
                     Text("%")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(color.opacity(0.55))
+                        .foregroundStyle(color.opacity(0.8))
                         .baselineOffset(3)
+                }
+                // Why the card is orange or red, on the number's line so the
+                // card keeps its height. Dropped whole rather than cut when
+                // the card is too narrow; the tooltip keeps it.
+                if let reason = colorReason {
+                    Spacer(minLength: DS.Spacing.sm)
+                    ViewThatFits(in: .horizontal) {
+                        Text(reason)
+                            .font(DS.Typography.label)
+                            .foregroundStyle(color.opacity(0.9))
+                            .lineLimit(1)
+                            .fixedSize()
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .help(reason)
                 }
             }
 
@@ -178,6 +195,21 @@ struct MetricTile: View {
             }
             .lineLimit(1)
         }
+    }
+
+    /// Why the tile is orange or red, nil while it is calm or has no live
+    /// numbers. Same decision as the colour (`GaugeColorResolver`).
+    private var colorReason: String? {
+        guard lastNumbersDate == nil, hasNumbers else { return nil }
+        return GaugeColorResolver.reason(
+            mode: GaugeColorResolver.mode(smartColorEnabled: smartEnabled, windowDuration: windowDuration),
+            utilization: pct,
+            resetDate: resetDate,
+            windowDuration: windowDuration,
+            thresholds: themeStore.thresholds,
+            pacingMargin: pacingMargin,
+            profile: smartProfile
+        )
     }
 
     /// The tile's label, with the column's name in front while it fits and
@@ -302,7 +334,8 @@ struct MetricTile: View {
                 if let delta = insights?.deltaPercent {
                     Text(String(format: "%+.0f%%", delta))
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(delta >= 0 ? DS.Palette.semanticWarning : DS.Palette.brandPrimary)
+                        // Neutral: a busier week is not a warning by itself.
+                        .foregroundStyle(DS.Palette.textSecondary)
                         .monospacedDigit()
                 }
             }
@@ -311,7 +344,7 @@ struct MetricTile: View {
                 richBackBody(snapshot: snapshot, color: color)
             } else if !insightsLoaded {
                 Spacer(minLength: 0)
-                Text("Loading...")
+                Text(String(localized: "metric.back.loading"))
                     .font(.system(size: 10))
                     .foregroundStyle(DS.Palette.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -331,7 +364,7 @@ struct MetricTile: View {
 
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("TOTAL")
+                Text(String(localized: "metric.back.total"))
                     .font(.system(size: 8, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(DS.Palette.textTertiary)
@@ -342,7 +375,7 @@ struct MetricTile: View {
             }
             if let heaviest = snapshot.heaviestDay {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("PEAK")
+                    Text(String(localized: "metric.back.peak"))
                         .font(.system(size: 8, weight: .bold))
                         .tracking(1)
                         .foregroundStyle(DS.Palette.textTertiary)
@@ -369,7 +402,7 @@ struct MetricTile: View {
         Spacer(minLength: 0)
         if let resetDate {
             VStack(alignment: .leading, spacing: 2) {
-                Text("RESETS")
+                Text(String(localized: "metric.back.resets"))
                     .font(.system(size: 8, weight: .bold))
                     .tracking(1)
                     .foregroundStyle(DS.Palette.textTertiary)
@@ -410,9 +443,9 @@ struct MetricTile: View {
 
     private var windowText: String {
         let hours = Int(windowDuration / 3600)
-        if hours <= 24 { return "\(hours)h rolling" }
+        if hours <= 24 { return String(format: String(localized: "metric.back.rolling.hours"), hours) }
         let days = Int(windowDuration / 86_400)
-        return "\(days)d rolling"
+        return String(format: String(localized: "metric.back.rolling.days"), days)
     }
 
     private func triggerFlip() {

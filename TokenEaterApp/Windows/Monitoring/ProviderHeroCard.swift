@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Codex's hero, sized and dressed exactly like Claude's so the two sit as
-/// peers in the glance band.
+/// The glance card of any provider but Claude, sized and dressed exactly like
+/// Claude's so the two sit as peers in the glance band. Codex's is this card
+/// over Codex's store.
 ///
-/// It shows the window closest to its cap rather than always the session one:
-/// Codex plans do not all have a 5-hour window, and on a weekly-only plan the
-/// session slot would otherwise be permanently empty.
+/// It shows the shortest window the provider reports, unless the user pinned
+/// another (`ProviderHeroWindow`): Codex plans do not all have a 5-hour
+/// window, and a provider that meters by month shows its month, named by its
+/// cadence ("Monthly").
 ///
 /// The face itself comes from `ProviderHeroFace`, the same one Claude wears.
 /// It used to be a separate approximation and the two drifted where it shows
@@ -15,15 +17,17 @@ import SwiftUI
 ///
 /// No flip yet, deliberately. Claude's back face shows a usage trajectory and
 /// a live column built from `sessionSamples`, which is Claude-only data the
-/// Codex pipeline does not produce. Faking that face would be worse than not
-/// having it; the card is the same size and weight either way, which is what
-/// the symmetry actually rests on.
-struct CodexHeroCard: View {
-    @EnvironmentObject private var codexStore: CodexUsageStore
+/// other providers' pipeline does not produce. Faking that face would be worse
+/// than not having it; the card is the same size and weight either way, which
+/// is what the symmetry actually rests on.
+struct ProviderHeroCard: View {
+    @ObservedObject var store: ProviderUsageStore
     @EnvironmentObject private var themeStore: ThemeStore
     @EnvironmentObject private var settingsStore: SettingsStore
 
     @State private var hovering = false
+
+    private var provider: ProviderID { store.descriptor.id }
 
     /// The shortest window the plan actually has, unless the user pinned one.
     ///
@@ -33,12 +37,28 @@ struct CodexHeroCard: View {
     /// minutes. Same rule on both sides now, and the fallback still covers
     /// the case the old rule existed for, a Pro plan with no 5-hour window at
     /// all, because shortest-available then simply means weekly.
-    private var window: CodexWindowSnapshot? {
-        if let pinned = settingsStore.heroWindow(for: .codex),
-           let match = codexStore.windows.first(where: { $0.kind.rawValue == pinned }) {
-            return match
+    private var window: ProviderWindowSnapshot? {
+        ProviderHeroWindow.resolve(
+            pinned: settingsStore.heroWindow(for: provider),
+            candidates: ProviderHeroWindow.candidates(
+                windows: store.windowSnapshots,
+                modelWindows: store.dashboardModelWindows
+            ),
+            provider: provider
+        )
+    }
+
+    /// Before the first answer the card keeps the label it opens with, the
+    /// provider's first seeded window (Codex's session), rather than claim
+    /// there is none.
+    private var placeholderLabel: String {
+        let noWindow = String(localized: "codex.hero.noWindow")
+        guard store.lastReading == nil, let first = store.descriptor.seeds.windows.first else { return noWindow }
+        switch first {
+        case .cadence(.session): return String(localized: "dashboard.hero.window.session")
+        case .cadence(.weekly): return String(localized: "dashboard.hero.window.weekly")
+        default: return first.dashboardFallbackLabel(for: provider)
         }
-        return codexStore.windows.min { $0.windowDuration < $1.windowDuration }
     }
 
     /// A reset instant already in the past is not a countdown. Claude's card
@@ -51,11 +71,17 @@ struct CodexHeroCard: View {
 
     var body: some View {
         let pct = window?.pct ?? 0
+        // Same rule as Claude's card: no window to read is "--", and the old
+        // numbers of a login that stopped answering are greyed and dated,
+        // with no pace and no countdown.
+        let lastNumbers = store.lastNumbersDate
+        let hasNumbers = window != nil
+        let muted = lastNumbers != nil || !hasNumbers
         let mode = GaugeColorResolver.mode(
             smartColorEnabled: settingsStore.smartColorEnabled,
             windowDuration: window?.windowDuration ?? 0
         )
-        let accent = GaugeColorResolver.color(
+        let accent = muted ? DS.Palette.textSecondary : GaugeColorResolver.color(
             mode: mode,
             utilization: pct,
             resetDate: window?.resetDate,
@@ -66,7 +92,10 @@ struct CodexHeroCard: View {
             now: Date(),
             profile: settingsStore.smartColorProfile
         )
-        let gradient = GaugeColorResolver.gradient(
+        let gradient = muted
+            ? LinearGradient(colors: [DS.Palette.textSecondary, DS.Palette.textTertiary],
+                             startPoint: .topLeading, endPoint: .bottomTrailing)
+            : GaugeColorResolver.gradient(
             mode: mode,
             utilization: pct,
             resetDate: window?.resetDate,
@@ -81,15 +110,17 @@ struct CodexHeroCard: View {
         )
 
         return ProviderHeroFace(
-            provider: .codex,
-            windowLabel: window.map { $0.kind.heroLabel(for: $0.windowDuration) }
-                ?? String(localized: "codex.hero.noWindow"),
+            provider: provider,
+            windowLabel: window.map { $0.dashboardName(for: provider) } ?? placeholderLabel,
             pct: pct,
             gaugeColor: accent,
             gaugeGradient: gradient,
-            zone: window?.pacing?.zone,
+            zone: muted ? nil : window?.pacing?.zone,
             resetText: isResetPending ? (window?.relativeReset ?? "") : "",
-            resetDate: isResetPending ? window?.resetDate : nil
+            resetDate: isResetPending ? window?.resetDate : nil,
+            lastNumbersDate: lastNumbers,
+            hasNumbers: hasNumbers,
+            namesResetDay: window.map { ProviderHeroWindow.namesResetDay($0, provider: provider) } ?? false
         )
         .padding(DS.Spacing.lg)
         .frame(height: 200)
@@ -107,6 +138,7 @@ struct CodexHeroCard: View {
                 // shows that gradient directly instead of a costly copy of it.
                 RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                     .fill(DS.Palette.bgElevated.opacity(0.85))
+                    .dsShadow(hovering ? DS.Shadow.lift : DS.Shadow.subtle)
                 RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                     .fill(
                         LinearGradient(
@@ -121,10 +153,11 @@ struct CodexHeroCard: View {
             RoundedRectangle(cornerRadius: DS.Radius.cardLg)
                 .stroke(accent.opacity(hovering ? 0.40 : 0.18), lineWidth: 1)
         )
-        .dsShadow(hovering ? DS.Shadow.lift : DS.Shadow.subtle)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.1), value: hovering)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("OpenAI Codex \(window?.label ?? "") \(pct)%"))
+        .accessibilityLabel(Text(verbatim: hasNumbers
+            ? "\(store.descriptor.displayName) \(window?.label ?? "") \(pct)%"
+            : store.descriptor.displayName + ", " + String(localized: "dashboard.hero.noNumbers")))
     }
 }

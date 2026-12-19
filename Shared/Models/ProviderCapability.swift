@@ -11,8 +11,8 @@ import Foundation
 /// Everything derives from here instead: the badge on a section header, the
 /// caption under the mode pills naming what the current mode cannot show, the
 /// Coverage page in Settings, and the matrix the what's-new window animates.
-/// Adding a provider adds entries to these sets; adding a capability adds one
-/// case. Neither touches a view.
+/// Adding a provider declares its support in its `ProviderDescriptor`;
+/// adding a capability adds one case. Neither touches a view.
 enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
     case usageWindows
     case smartColor
@@ -38,27 +38,11 @@ enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
         case none
     }
 
+    /// Read from the provider's descriptor (`ProviderRegistry`), which is
+    /// where a provider declares what it can do. An id no descriptor knows
+    /// supports nothing, rather than inheriting another provider's answers.
     func support(for provider: MetricProvider) -> Support {
-        switch self {
-        case .usageWindows, .smartColor, .pacing, .notifications, .surfaces:
-            return .full
-
-        case .history:
-            // Both providers' tokens are charted. Sessions and per-project
-            // totals are recorded per bucket rather than per model, so they
-            // cannot be split by provider; see `HistoryStore.gate`.
-            return provider == .claude
-                ? .full
-                : .partial(String(localized: "capability.history.partial"))
-
-        case .widgets:
-            return provider == .claude
-                ? .partial(String(localized: "capability.widgets.claude"))
-                : .partial(String(localized: "capability.widgets.codex"))
-
-        case .perModel, .extraCredits, .agentWatchers, .outageDetection:
-            return provider == .claude ? .full : .none
-        }
+        ProviderRegistry.descriptor(for: provider)?.support(for: self) ?? .none
     }
 
     func isSupported(by provider: MetricProvider) -> Bool {
@@ -66,13 +50,13 @@ enum ProviderCapability: String, CaseIterable, Identifiable, Sendable {
     }
 
     var providers: Set<MetricProvider> {
-        Set(MetricProvider.allCases.filter(isSupported(by:)))
+        Set(ProviderRegistry.ids.filter(isSupported(by:)))
     }
 
     /// True when the providers do not agree, which is the only case worth
     /// drawing attention to on a section header.
     var isUneven: Bool {
-        providers.count != MetricProvider.allCases.count
+        providers.count != ProviderRegistry.ids.count
     }
 
     var localizedName: String {

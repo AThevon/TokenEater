@@ -23,6 +23,31 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     case watchers, timestamp, planBadge, providerSwitch
     // Action buttons
     case openButton, quitButton, refreshButton
+    // Any provider but Claude, any window: the element names both
+    // (`PopoverElement.source`, `.window`). Codex keeps its four kinds above,
+    // which an older build can read; these are what every later provider
+    // (and a Codex window the four do not cover) is written with.
+    case providerUsage, providerPacing
+
+    /// The fixed vocabulary, in the order 6.x listed it: every kind whose
+    /// meaning is complete without a source and a window. The two generic
+    /// kinds are left out on purpose: an editor offers them once per
+    /// provider and window (`PopoverElement.metric(_:style:width:options:)`),
+    /// never as a bare entry, and this list is the one the frozen 6.x tests
+    /// pin.
+    static let allCases: [PopoverElementKind] = [
+        .session, .weekly, .sonnet, .fable, .extraCredits,
+        .codexSession, .codexWeekly,
+        .sessionPacing, .weeklyPacing, .fablePacing,
+        .codexSessionPacing, .codexWeeklyPacing,
+        .watchers, .timestamp, .planBadge, .providerSwitch,
+        .openButton, .quitButton, .refreshButton,
+    ]
+
+    /// The kinds that carry their provider and window on the element.
+    static let genericCases: [PopoverElementKind] = [.providerUsage, .providerPacing]
+
+    var isGeneric: Bool { self == .providerUsage || self == .providerPacing }
 
     var id: String { rawValue }
 
@@ -31,10 +56,10 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
     var family: Family {
         switch self {
         case .session, .weekly, .sonnet, .fable, .extraCredits,
-             .codexSession, .codexWeekly:
+             .codexSession, .codexWeekly, .providerUsage:
             return .usage
         case .sessionPacing, .weeklyPacing, .fablePacing,
-             .codexSessionPacing, .codexWeeklyPacing:
+             .codexSessionPacing, .codexWeeklyPacing, .providerPacing:
             return .pacing
         case .watchers, .timestamp, .planBadge, .providerSwitch:
             return .utility
@@ -45,6 +70,10 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
 
     /// Which provider this kind reads from, or nil for chrome, utilities and
     /// actions, which belong to every mode.
+    ///
+    /// Nil for the generic kinds too, whose provider is on the element: read
+    /// `PopoverElement.provider` wherever an element is at hand, or a generic
+    /// element passes for chrome.
     var provider: MetricProvider? {
         switch self {
         case .codexSession, .codexWeekly, .codexSessionPacing, .codexWeeklyPacing:
@@ -53,9 +82,38 @@ enum PopoverElementKind: String, Codable, CaseIterable, Identifiable {
              .sessionPacing, .weeklyPacing, .fablePacing:
             return .claude
         case .watchers, .timestamp, .planBadge, .providerSwitch,
-             .openButton, .quitButton, .refreshButton:
+             .openButton, .quitButton, .refreshButton,
+             .providerUsage, .providerPacing:
             return nil
         }
+    }
+
+    /// What a fixed kind shows, as a reference. Nil for the generic kinds
+    /// (read `PopoverElement.metricRef`), for Extra Credits (a paid pool,
+    /// not a window) and for chrome, utilities and actions.
+    var fixedMetricRef: MetricRef? {
+        switch self {
+        case .session: return .usage(.claude, .cadence(.session))
+        case .weekly: return .usage(.claude, .cadence(.weekly))
+        case .sonnet: return .usage(.claude, MetricRef.claudeSonnetWindow)
+        case .fable: return .usage(.claude, MetricRef.claudeFableWindow)
+        case .sessionPacing: return .pacing(.claude, .cadence(.session))
+        case .weeklyPacing: return .pacing(.claude, .cadence(.weekly))
+        case .fablePacing: return .pacing(.claude, MetricRef.claudeFableWindow)
+        case .codexSession: return .usage(.codex, .cadence(.session))
+        case .codexWeekly: return .usage(.codex, .cadence(.weekly))
+        case .codexSessionPacing: return .pacing(.codex, .cadence(.session))
+        case .codexWeeklyPacing: return .pacing(.codex, .cadence(.weekly))
+        case .extraCredits, .watchers, .timestamp, .planBadge, .providerSwitch,
+             .openButton, .quitButton, .refreshButton, .providerUsage, .providerPacing:
+            return nil
+        }
+    }
+
+    /// The fixed kind that already spells `ref`, so a layout keeps writing
+    /// what an older build can read. Nil when only a generic kind can say it.
+    static func fixedKind(for ref: MetricRef) -> PopoverElementKind? {
+        allCases.first { $0.fixedMetricRef == ref }
     }
 
     /// The ex-header chrome (plan badge + refresh button). These pack into
@@ -211,6 +269,18 @@ struct PopoverElement: Codable, Equatable, Identifiable {
     /// Ignored by Codex and neutral kinds. Encoded only when set, so a layout
     /// that never targets an account stays byte for byte what 6.0 wrote.
     var account: AccountID?
+    /// The provider a generic kind (`providerUsage`, `providerPacing`) reads.
+    /// Never Claude, and nil on every fixed kind. Encoded only when set, like
+    /// `account`, so a 6.0 or 6.1 layout re-encodes byte for byte.
+    var source: ProviderID?
+    /// The window a generic kind reads; nil is the provider's first window.
+    /// Nil on every fixed kind. Encoded only when set.
+    var window: WindowRef?
+
+    /// The synthesized encoder writes an optional only when it is set.
+    enum CodingKeys: String, CodingKey {
+        case id, kind, style, width, isHidden, options, account, source, window
+    }
 
     init(
         id: UUID = UUID(),
@@ -219,7 +289,9 @@ struct PopoverElement: Codable, Equatable, Identifiable {
         width: PopoverElementWidth,
         isHidden: Bool = false,
         options: PopoverElementOptions = PopoverElementOptions(),
-        account: AccountID? = nil
+        account: AccountID? = nil,
+        source: ProviderID? = nil,
+        window: WindowRef? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -228,6 +300,46 @@ struct PopoverElement: Codable, Equatable, Identifiable {
         self.isHidden = isHidden
         self.options = options
         self.account = account
+        self.source = kind.isGeneric ? source : nil
+        self.window = kind.isGeneric ? window : nil
+    }
+
+    /// An element showing `ref`: the fixed kind that already spells it when
+    /// there is one (Claude's, and Codex's session and weekly windows), so
+    /// the layout stays readable by an older build; a generic kind otherwise.
+    /// Nil for a Claude reference no fixed kind covers.
+    static func metric(
+        _ ref: MetricRef,
+        style: PopoverElementStyle,
+        width: PopoverElementWidth,
+        options: PopoverElementOptions = PopoverElementOptions()
+    ) -> PopoverElement? {
+        if let kind = PopoverElementKind.fixedKind(for: ref) {
+            return PopoverElement(kind: kind, style: style, width: width, options: options)
+        }
+        guard ref.provider != .claude else { return nil }
+        return PopoverElement(
+            kind: ref.measure == .usage ? .providerUsage : .providerPacing,
+            style: style,
+            width: width,
+            options: options,
+            source: ref.provider,
+            window: ref.window
+        )
+    }
+
+    /// The provider this element reads: the kind's, or `source` for a
+    /// generic kind. Nil for chrome, utilities and actions. Use this rather
+    /// than `kind.provider` wherever an element is at hand.
+    var provider: MetricProvider? { source ?? kind.provider }
+
+    /// The provider, window and measure this element shows, or nil for what
+    /// is not a window. Resolve it against the provider's store with
+    /// `ProvidersStore.resolve(_:)`; Claude references stay on Claude's path.
+    var metricRef: MetricRef? {
+        guard kind.isGeneric else { return kind.fixedMetricRef }
+        guard let source else { return nil }
+        return MetricRef(provider: source, window: window, measure: kind == .providerUsage ? .usage : .pacing)
     }
 
     init(from decoder: Decoder) throws {
@@ -244,6 +356,21 @@ struct PopoverElement: Codable, Equatable, Identifiable {
         // An unreadable account falls back to the mode's account rather than
         // dropping the element.
         account = (try? c.decodeIfPresent(AccountID.self, forKey: .account)) ?? nil
+        // Same rule as `MenuBarSegment`: a generic element with no readable
+        // provider, Claude as its provider, or an unreadable window throws,
+        // and the composition drops that element alone; a well-formed
+        // provider that is not registered (yet) is kept and draws nothing.
+        if kind.isGeneric {
+            let source = try c.decode(ProviderID.self, forKey: .source)
+            guard source != .claude else {
+                throw DecodingError.dataCorruptedError(forKey: .source, in: c, debugDescription: "Claude has no generic element")
+            }
+            self.source = source
+            window = try c.decodeIfPresent(WindowRef.self, forKey: .window)
+        } else {
+            source = nil
+            window = nil
+        }
     }
 
     /// Width clamped to what the style allows - a decoded or programmatic
@@ -338,7 +465,7 @@ struct PopoverComposition: Codable, Equatable {
         for (a, b) in zip(elements, other.elements) where
             a.kind != b.kind || a.style != b.style || a.width != b.width
             || a.isHidden != b.isHidden || a.options != b.options
-            || a.account != b.account {
+            || a.account != b.account || a.source != b.source || a.window != b.window {
             return false
         }
         return true
@@ -364,6 +491,99 @@ struct PopoverComposition: Codable, Equatable {
         let insertAt = elements.lastIndex { $0.kind.provider == .claude }.map { $0 + 1 } ?? elements.count
         next.elements.insert(contentsOf: added, at: insertAt)
         return next
+    }
+
+    /// The layout with a compact Codex section (see `addingSection(for:)`).
+    func addingCodexSection() -> PopoverComposition {
+        addingSection(for: ProviderRegistry.codex)
+    }
+
+    /// The layout with a compact section for a provider, built like an added
+    /// account's: its first two seed windows as two half-width chips, right
+    /// after the last element that belongs to a provider (Claude's accounts
+    /// first, the other providers after them). Unchanged when the layout
+    /// already shows that provider anywhere, or when it declares no seed.
+    func addingSection(for descriptor: ProviderDescriptor) -> PopoverComposition {
+        let id = descriptor.id
+        guard id != .claude, !elements.contains(where: { $0.provider == id }) else { return self }
+        let added = descriptor.seeds.windows.prefix(2).compactMap {
+            PopoverElement.metric(.usage(id, $0), style: .chip, width: .half, options: .init(showReset: true))
+        }
+        guard !added.isEmpty else { return self }
+        var next = self
+        // With no provider element at all, just below the chrome row.
+        let insertAt = elements.lastIndex { $0.provider != nil }.map { $0 + 1 }
+            ?? elements.firstIndex { !$0.kind.isChrome }
+            ?? elements.count
+        next.elements.insert(contentsOf: added, at: insertAt)
+        return next
+    }
+
+    /// Codex mode's first layout: Classic, as Claude gets it (two rings, then
+    /// both paces), drawn from Codex's windows.
+    static var codexClassic: PopoverComposition {
+        modeSeed(for: ProviderRegistry.codex)
+    }
+
+    /// A provider mode's first layout: Classic, as Claude gets it, with
+    /// Claude's session read from the provider's first seed window and its
+    /// week from the second (usage and pace alike). A cell with no window to
+    /// read (a provider declaring one window has no second ring) is left out;
+    /// chrome, utilities and actions stay. Classic itself for Claude.
+    static func modeSeed(for descriptor: ProviderDescriptor) -> PopoverComposition {
+        var composition = PopoverBuiltinTemplate.classic.composition
+        guard descriptor.id != .claude else { return composition }
+        let windows = descriptor.seeds.windows
+        composition.elements = composition.elements.compactMap { element in
+            guard element.kind.provider != nil else { return element }
+            guard let slot = element.kind.seedSlot, slot.index < windows.count,
+                  var mapped = PopoverElement.metric(
+                    MetricRef(provider: descriptor.id, window: windows[slot.index], measure: slot.measure),
+                    style: element.style, width: element.width, options: element.options
+                  ) else { return nil }
+            mapped.id = element.id
+            mapped.isHidden = element.isHidden
+            return mapped
+        }
+        return composition
+    }
+
+    /// What Codex mode was seeded with before it started from Classic: the
+    /// Side by side template with its Claude half taken out. A stored Codex
+    /// layout still equivalent to it was never touched by the user, so it
+    /// moves to `codexClassic`; any other one is theirs and stays.
+    static var legacyCodexSeed: PopoverComposition {
+        var composition = PopoverBuiltinTemplate.sideBySide.composition
+        composition.elements = composition.elements.filter { ProviderMode.codex.shows($0.kind.provider) }
+        return composition
+    }
+}
+
+extension PopoverElementKind {
+    /// The Codex kind that reads the same window as this Claude kind, for the
+    /// four Codex has. Nil for everything else (Fable, Sonnet, Extra Credits,
+    /// the Codex kinds themselves and chrome).
+    var codexCounterpart: PopoverElementKind? {
+        switch self {
+        case .session: return .codexSession
+        case .weekly: return .codexWeekly
+        case .sessionPacing: return .codexSessionPacing
+        case .weeklyPacing: return .codexWeeklyPacing
+        default: return nil
+        }
+    }
+
+    /// Which of a provider's seed windows this Claude kind stands for when a
+    /// provider mode is seeded from a Claude template: the session is the
+    /// first window, the week the second. Nil for everything else.
+    var seedSlot: (index: Int, measure: MetricMeasure)? {
+        switch self {
+        case .session: return (0, .usage)
+        case .weekly: return (1, .usage)
+        case .sessionPacing: return (0, .pacing)
+        case .weeklyPacing: return (1, .pacing)
+        default: return nil
+        }
     }
 }
 
@@ -604,6 +824,8 @@ extension PopoverElementKind {
         case .openButton: return "diamond.fill"
         case .quitButton: return "power"
         case .refreshButton: return "arrow.clockwise"
+        case .providerUsage: return "gauge.medium"
+        case .providerPacing: return "speedometer"
         }
     }
 }
@@ -646,5 +868,44 @@ extension PopoverElement {
             options: PopoverElementOptions(showReset: kind == .session || kind == .weekly),
             account: kind.provider == .claude && account?.isMain == false ? account : nil
         )
+    }
+}
+
+// MARK: - Templates in a provider's mode
+
+extension PopoverBuiltinTemplate {
+    /// The template as a provider's own mode applies it: every Claude
+    /// window cell read from the provider's seed windows, as its first
+    /// layout is (`PopoverComposition.modeSeed(for:)`, which is Classic
+    /// mapped this way), and the other providers' half of a paired template
+    /// left out. Chrome, utilities and actions stay.
+    ///
+    /// Nil when the template does not apply: it is built around a Claude
+    /// pool no provider window stands for (Fable, Sonnet, Extra Credits), or
+    /// nothing but chrome would be left. The template itself for Claude.
+    func composition(for descriptor: ProviderDescriptor) -> PopoverComposition? {
+        let base = composition
+        guard descriptor.id != .claude else { return base }
+        let windows = descriptor.seeds.windows
+        var elements: [PopoverElement] = []
+        for element in base.elements {
+            guard let provider = element.provider else {
+                elements.append(element)
+                continue
+            }
+            guard provider == .claude else { continue }
+            guard let slot = element.kind.seedSlot else { return nil }
+            guard slot.index < windows.count,
+                  var mapped = PopoverElement.metric(
+                    MetricRef(provider: descriptor.id, window: windows[slot.index], measure: slot.measure),
+                    style: element.style, width: element.width, options: element.options
+                  ) else { continue }
+            mapped.isHidden = element.isHidden
+            elements.append(mapped)
+        }
+        guard elements.contains(where: { $0.provider != nil }) else { return nil }
+        var mappedComposition = base
+        mappedComposition.elements = elements
+        return mappedComposition
     }
 }

@@ -4,7 +4,7 @@ import Combine
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var historyWidgetStore: HistoryWidgetStore!
-    var codexStore: CodexUsageStore!
+    var providersStore: ProvidersStore!
     var usageStore: UsageStore!
     var themeStore: ThemeStore!
     var settingsStore: SettingsStore!
@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var sessionStore: SessionStore!
     var vendorStatusStore: VendorStatusStore!
     var accountsStore: AccountsStore!
+    var customSourcesStore: CustomSourcesStore!
 
     private var statusBarController: StatusBarController?
     private var overlayWindowController: OverlayWindowController?
@@ -41,20 +42,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         statusBarController = StatusBarController(
             usageStore: usageStore,
-            codexStore: codexStore,
+            providersStore: providersStore,
             themeStore: themeStore,
             settingsStore: settingsStore,
             updateStore: updateStore,
             sessionStore: sessionStore,
             vendorStatusStore: vendorStatusStore,
-            accountsStore: accountsStore
+            accountsStore: accountsStore,
+            customSourcesStore: customSourcesStore
         )
         // Apply persisted watcher scan settings before the first tick uses them.
         sessionStore.setScanInterval(settingsStore.watcherScanInterval.seconds)
         sessionStore.setVisibility(settingsStore.watcherVisibility.seconds)
-        if settingsStore.overlayEnabled {
-            sessionStore.startMonitoring()
-        }
         overlayWindowController = OverlayWindowController(
             sessionStore: sessionStore,
             settingsStore: settingsStore
@@ -78,16 +77,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateStore.checkBrewMigration()
         updateStore.checkForUpdates()
 
+        // The overlay and the keep-awake switch both need the session scan;
+        // either one keeps it running without the other.
         monitorCancellable = settingsStore.overlay.$overlayEnabled
-            .dropFirst()
-            .sink { [weak self] enabled in
+            .combineLatest(settingsStore.overlay.$watchersKeepAwake)
+            .map { $0 || $1 }
+            .removeDuplicates()
+            .sink { [weak self] needed in
                 guard let self else { return }
-                if enabled {
+                if needed {
                     self.sessionStore.startMonitoring()
                 } else {
                     self.sessionStore.stopMonitoring()
                 }
             }
+
+        settingsStore.overlay.$watchersKeepAwake
+            .removeDuplicates()
+            .sink { [weak self] enabled in
+                self?.sessionStore.keepsMacAwake = enabled
+            }
+            .store(in: &cancellables)
 
         settingsStore.overlay.$watcherScanInterval
             .dropFirst()
@@ -112,7 +122,7 @@ struct TokenEaterApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     private let historyWidgetStore: HistoryWidgetStore
-    private let codexStore: CodexUsageStore
+    private let providersStore: ProvidersStore
     private let usageStore: UsageStore
     private let themeStore: ThemeStore
     private let settingsStore: SettingsStore
@@ -120,6 +130,7 @@ struct TokenEaterApp: App {
     private let sessionStore: SessionStore
     private let vendorStatusStore: VendorStatusStore
     private let accountsStore: AccountsStore
+    private let customSourcesStore: CustomSourcesStore
 
     init() {
         // NSRunningApplication only enumerates the current login session, so this
@@ -144,7 +155,15 @@ struct TokenEaterApp: App {
         PrototypeAccountMigration.run()
 
         self.historyWidgetStore = HistoryWidgetStore()
-        self.codexStore = CodexUsageStore()
+        // Every provider other than Claude, each read through its source.
+        self.providersStore = ProvidersStore(codex: ProviderUsageStore(source: CodexUsageSource()))
+        // The built-in providers after Codex, each off until the user turns
+        // it on (`SettingsStore.isProviderEnabled`).
+        providersStore.register(ProviderUsageStore(source: CopilotUsageSource()))
+        providersStore.register(ProviderUsageStore(source: GeminiUsageSource()))
+        // The user's own sources join the registry here, before
+        // SettingsStore reads a mode, a section or a layout naming one.
+        self.customSourcesStore = CustomSourcesStore(providersStore: providersStore)
         // The main account's store reads the folder the user chose for it,
         // `~/.claude` unless they chose another one (#294).
         let mainNotifications = NotificationService()
@@ -173,7 +192,7 @@ struct TokenEaterApp: App {
 
         NotificationService().setupDelegate()
         appDelegate.historyWidgetStore = historyWidgetStore
-        appDelegate.codexStore = codexStore
+        appDelegate.providersStore = providersStore
         appDelegate.usageStore = usageStore
         appDelegate.themeStore = themeStore
         appDelegate.settingsStore = settingsStore
@@ -181,6 +200,7 @@ struct TokenEaterApp: App {
         appDelegate.sessionStore = sessionStore
         appDelegate.vendorStatusStore = vendorStatusStore
         appDelegate.accountsStore = accountsStore
+        appDelegate.customSourcesStore = customSourcesStore
     }
 
     var body: some Scene {
