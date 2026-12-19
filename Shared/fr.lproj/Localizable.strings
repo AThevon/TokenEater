@@ -1185,7 +1185,7 @@
 "whatsNew.pageOf" = "Page %1$ld sur %2$ld";
 "whatsNew.providers.title" = "Copilot et Gemini, à côté de Claude et Codex";
 "whatsNew.providers.body" = "TokenEater suit maintenant GitHub Copilot et Gemini aussi, sur tous les écrans.\nActive ceux que tu utilises : chacun a sa marque, ses chiffres et ses alertes.";
-"whatsNew.providers.sampleLabel" = "Un exemple de barre des menus et de lignes du tableau de bord pour Claude, Codex, GitHub Copilot et Gemini.";
+"whatsNew.providers.sampleLabel" = "Un exemple de barre des menus pour Claude, Codex, GitHub Copilot et Gemini, et de lignes du tableau de bord pour GitHub Copilot et Gemini.";
 "whatsNew.providers.menuBar.title" = "Barre des menus";
 "whatsNew.providers.menuBar.text" = "Les chiffres de chaque fournisseur suivent sa marque.\nSurvole la barre pour savoir qui est qui.";
 "whatsNew.providers.dashboard.title" = "Tableau de bord";

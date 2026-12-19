@@ -35,6 +35,10 @@ enum WhatsNewDestination: Equatable {
 enum WhatsNewSample {
     /// The four built-in providers, in the order the screen shows them.
     static let providers: [ProviderID] = [.claude, .codex, .copilot, .gemini]
+    /// The providers the dashboard sample gives a row: the two new ones.
+    /// Four rows under the bar pushed the pane's action below the fold at
+    /// the window's default size.
+    static let rowProviders: [ProviderID] = [.copilot, .gemini]
 
     /// One provider's sample windows: the first is what the menu bar shows.
     struct Numbers {
@@ -186,8 +190,9 @@ enum WhatsNewSample {
 
     // MARK: - Dashboard rows
 
-    /// The rows the dashboard's All mode folds four sections into, with the
-    /// cell names each provider's own row uses.
+    /// Rows like the ones the dashboard's All mode folds its sections into,
+    /// for the new providers only, with the cell names each provider's own
+    /// row uses.
     struct Row: Identifiable {
         let provider: ProviderID
         let summary: DashboardSectionSummary
@@ -195,7 +200,7 @@ enum WhatsNewSample {
     }
 
     static func rows(now: Date = Date()) -> [Row] {
-        numbers.map { sample in
+        numbers.filter { rowProviders.contains($0.provider) }.map { sample in
             var cells = [
                 DashboardSectionSummary.Cell(
                     label: sample.barWindow.dashboardFallbackLabel(for: sample.provider),
