@@ -1,6 +1,6 @@
 # Custom sources
 
-TokenEater reads Claude and Codex on its own. For any other tool with a usage limit (Amp credits, Cursor requests, an internal API, a prepaid balance), you can add **your own source**: a small script of yours writes the numbers to a JSON file, and TokenEater reads that file. The source then gets everything a built-in provider gets: menu bar segments, a popover section, a dashboard section, Smart Color, pacing, alerts and a widget.
+TokenEater reads Claude, Codex, GitHub Copilot and Gemini on its own. For any other tool with a usage limit (Amp credits, Cursor requests, an internal API, a prepaid balance), you can add **your own source**: a small script of yours writes the numbers to a JSON file, and TokenEater reads that file. The source then gets everything a built-in provider gets: menu bar segments, a popover section, a dashboard section, Smart Color, pacing, alerts and a widget.
 
 The quickest way is the guided screen: **Settings > Providers > Add your own source**. Name the tool, copy the prompt it gives you into your coding agent (Claude Code, Codex, Cursor...), and the agent finds where the tool exposes its usage, writes the script, schedules it and checks it. The screen ticks each check as the file arrives and tells you exactly which field to fix if something is off.
 
