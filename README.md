@@ -5,7 +5,7 @@
 <h1 align="center">TokenEater</h1>
 
 <p align="center">
-  <strong>Monitor your Claude and Codex usage limits directly from your macOS desktop.</strong>
+  <strong>Monitor your Claude, Codex, GitHub Copilot and Gemini usage limits, and any tool you add, right from your macOS desktop.</strong>
 </p>
 
 <p align="center">
@@ -23,6 +23,8 @@
   <img src="https://img.shields.io/badge/WidgetKit-native-007AFF?logo=apple&logoColor=white" alt="WidgetKit">
   <img src="https://img.shields.io/badge/Claude-Pro%20%2F%20Max%20%2F%20Ultra%20%2F%20Team-D97706" alt="Claude Pro / Max / Ultra / Team">
   <img src="https://img.shields.io/badge/Codex-ChatGPT%20sign--in-10A37F" alt="OpenAI Codex with ChatGPT sign-in">
+  <img src="https://img.shields.io/badge/GitHub%20Copilot-gh%20login-6E40C9?logo=githubcopilot&logoColor=white" alt="GitHub Copilot through your gh login">
+  <img src="https://img.shields.io/badge/Gemini-Antigravity%20%2F%20Code%20Assist-4285F4?logo=googlegemini&logoColor=white" alt="Gemini through Antigravity or Code Assist">
   <img src="https://img.shields.io/github/downloads/AThevon/TokenEater/total?color=F97316" alt="Downloads">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
   <img src="https://img.shields.io/github/v/release/AThevon/TokenEater?color=F97316" alt="Release">
@@ -31,7 +33,7 @@
 
 ---
 
-> **Requires a Claude Pro, Max, Ultra, or Team plan, or the Codex CLI signed in with ChatGPT.** Either one is enough. Claude's free plan does not expose usage data, and Codex API-key accounts have no usage windows to track.
+> **Requires at least one of: a Claude Pro, Max, Ultra or Team plan, the Codex CLI signed in with ChatGPT, a GitHub Copilot plan, or Gemini through Antigravity or a Code Assist licence.** Any one is enough, and any other tool can join as your own source. Claude's free plan does not expose usage data, and Codex API-key accounts have no usage windows to track.
 
 <!--
 Screenshots slot. Four shots, ~200px wide each, dropped into docs/assets/readme/:
@@ -48,14 +50,14 @@ Then wire them here as a centered row:
 
 ## What you get
 
-A native menu bar app, desktop widgets, and a floating overlay that track your Claude and OpenAI Codex usage in real time, side by side or one at a time.
+A native menu bar app, desktop widgets, and a floating overlay that track your Claude, OpenAI Codex, GitHub Copilot and Gemini usage in real time, side by side or one at a time.
 
 - **Menu bar.** Live percentages with color-coded thresholds, and a popover dashboard you compose element by element (rings, chips, arcs, pacing bars at full, half, or third width), start from built-in templates, and save as your own.
 - **Dashboard.** A four-space window (Monitoring / History / Studio / Settings) with flippable tiles, 7-day sparklines, peak day, and a pacing-vs-equilibrium graph. Its blocks reorder and hide from Studio, like the popover and the menu bar.
-- **Two providers, one app.** Claude and OpenAI Codex are equals: the menu bar, the popover, the dashboard, widgets, notifications and History cover both. An All / Claude / Codex mode scopes every surface at once, All puts the two side by side, and each mode keeps its own layouts. Track only one and you never see a trace of the other.
+- **Every provider, one app.** Claude, OpenAI Codex, GitHub Copilot and Gemini are equals: the menu bar, the popover, the dashboard, widgets and notifications cover them all, each with its own mark so its numbers never read as another's. A mode per provider scopes every surface at once, All puts them side by side (one compact row each from three on), and each mode keeps its own layouts. Track only one and you never see a trace of the others. Copilot and Gemini start off: turn them on in Settings > Providers.
 - **Every Claude plan.** On Claude Ultra, which has a weekly limit and no 5-hour window, the week takes the big dashboard card, every 5-hour slot in the popover and menu bar shows the week instead, and Studio says so.
 - **Several Claude accounts.** Track another Claude Code login kept in its own `CLAUDE_CONFIG_DIR`, with a name and colour you choose, next to your main account in the menu bar, popover, dashboard, notifications and History. Your main account can live in a custom config folder too.
-- **History.** Combined Claude Code and Codex tokens from local session logs: a stacked chart by model, project ranking, session counts, and cache hit rate, filterable by Claude family or Codex model across 24h to 90d ranges. The History widget shows the combined daily totals.
+- **History.** Combined Claude Code and Codex tokens from local session logs: a stacked chart by model, project ranking, session counts, and cache hit rate, filterable by Claude family or Codex model across 24h to 90d ranges. Claude Code runs on another machine too? Add a synced copy of its `~/.claude/projects` as a History folder and those sessions count, each one once. The History widget shows the combined daily totals.
 - **Your own sources.** Any other tool with a limit (Amp, Cursor, an internal API, prepaid credits) can join through a small script of yours that writes a JSON file. Settings > Providers > Add your own source hands your coding agent a ready-made prompt to write and schedule that script, then checks the file live as it lands. See [Custom sources](docs/custom-sources.md).
 - **Widgets.** Native WidgetKit gauges, progress bars, and pacing, refreshed reactively, with a Codex Usage widget alongside the Claude ones, a Claude Account widget you point at any tracked account, and a Provider Usage widget for Codex, GitHub Copilot, Gemini or any of your own sources.
 - **Agent Watchers.** A floating overlay of your live Claude Code sessions, terminals and VSCode-family extensions alike. Click a session to jump to its terminal or editor (Terminal, iTerm2, tmux, Kitty, WezTerm); a session in the VS Code extension opens on its own panel, in VS Code and its forks (Cursor, Windsurf, VSCodium). Right-click for quick actions. Each card says whether its session is working, done, or needs you. They can also keep your Mac awake while a session is working.
@@ -86,7 +88,7 @@ brew install --cask tokeneater
 
 ### First setup
 
-**Prerequisites:** at least one of [Claude Code](https://docs.anthropic.com/en/docs/claude-code) signed in on a **Pro, Max, Ultra, or Team plan** (`claude` then `/login`), or the [Codex CLI](https://github.com/openai/codex) signed in with your **ChatGPT account** (`codex login`).
+**Prerequisites:** at least one of [Claude Code](https://docs.anthropic.com/en/docs/claude-code) signed in on a **Pro, Max, Ultra, or Team plan** (`claude` then `/login`), the [Codex CLI](https://github.com/openai/codex) signed in with your **ChatGPT account** (`codex login`), the [GitHub CLI](https://cli.github.com) signed in to an account with a **Copilot plan** (`gh auth login`), or Gemini through **Antigravity** (`agy`) or **Gemini CLI** with a Code Assist licence (`gemini`).
 
 1. Open TokenEater: a guided setup detects the providers on your Mac and walks you through connecting the ones you use
 2. Right-click on the desktop > **Edit Widgets** > search "TokenEater"

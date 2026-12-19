@@ -1,6 +1,6 @@
 # AGENTS.md
 
-TokenEater is a native macOS menu bar app, plus WidgetKit widgets and a floating overlay, that tracks Claude and OpenAI Codex usage limits in real time, as two equal providers. This file is the guide for contributors and AI coding agents: how the repo is laid out, how data flows, the rules that are easy to break, and the commands that build, test, and ship it.
+TokenEater is a native macOS menu bar app, plus WidgetKit widgets and a floating overlay, that tracks Claude, OpenAI Codex, GitHub Copilot and Gemini usage limits in real time, plus any tool the user wires in as a custom source, all as equal providers. This file is the guide for contributors and AI coding agents: how the repo is laid out, how data flows, the rules that are easy to break, and the commands that build, test, and ship it.
 
 It complements the other docs and deliberately does not duplicate them:
 
@@ -10,7 +10,7 @@ It complements the other docs and deliberately does not duplicate them:
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) - common fixes and the canonical clean-reset script.
 - [`docs/design/MASTER.md`](docs/design/MASTER.md) and [`docs/design/COLORING.md`](docs/design/COLORING.md) - the window design system and the Smart Color risk model.
 
-Current version: 6.2.0 (`MARKETING_VERSION` in `project.yml`).
+Current version: 7.0.0 (`MARKETING_VERSION` in `project.yml`).
 
 ## Language
 
