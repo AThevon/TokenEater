@@ -79,12 +79,12 @@ struct WhatsNewView: View {
                     .frame(height: fadeHeight)
                 }
             }
-            .padding(.top, DS.Spacing.lg)
+            .padding(.top, DS.Spacing.md)
 
             // A fixed gap under the header with the footer pinned, rather than
             // centring: the panes are different heights, and centring made
             // the title jump vertically on every Next.
-            Spacer(minLength: DS.Spacing.lg)
+            Spacer(minLength: DS.Spacing.sm)
 
             footer
         }
@@ -143,8 +143,8 @@ struct WhatsNewView: View {
     // MARK: - Panes
 
     /// Copilot and Gemini next to Claude and Codex: the menu bar with each
-    /// provider's mark, then the four rows All folds them into, drawn by the
-    /// dashboard's own row.
+    /// provider's mark, then the rows All folds the new two into, drawn by
+    /// the dashboard's own row.
     private var providersPane: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.md) {
             title("whatsNew.providers.title", "whatsNew.providers.body")

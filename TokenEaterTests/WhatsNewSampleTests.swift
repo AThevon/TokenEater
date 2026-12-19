@@ -37,10 +37,10 @@ struct WhatsNewSampleTests {
         }
     }
 
-    @Test("Four dashboard rows with numbers, Copilot's month alone")
+    @Test("Dashboard rows for the new providers with numbers, Copilot's month alone")
     func dashboardRows() {
         let rows = WhatsNewSample.rows()
-        #expect(rows.map(\.provider) == WhatsNewSample.providers)
+        #expect(rows.map(\.provider) == [.copilot, .gemini])
         for row in rows {
             #expect(row.summary.hasNumbers)
             #expect(row.summary.pace != nil)
@@ -48,7 +48,7 @@ struct WhatsNewSampleTests {
             #expect(row.summary.nextReset != nil)
         }
         #expect(rows.first { $0.provider == .copilot }?.summary.cells.count == 1)
-        #expect(rows.first { $0.provider == .claude }?.summary.cells.count == 2)
+        #expect(rows.first { $0.provider == .gemini }?.summary.cells.count == 2)
     }
 
     @Test("The sample source file has numbers and reads as fresh")
