@@ -46,7 +46,7 @@ Gemini is described in `read-set.json` (`gemini-agy-usage`, `gemini-code-assist-
 
 1. Settings > Actions > General > Workflow permissions: tick **Allow GitHub Actions to create and approve pull requests**. Without it the two PR workflows fail (visibly) at `gh pr create`.
 2. Push from a `gh` login that has the `workflow` scope (`gh auth refresh -s workflow`), since this adds workflow files.
-3. Install the local job soon after merging: the heartbeat watchdog opens an issue on its first daily run if the `CONTRACT_CHECK_HEARTBEAT` variable does not exist yet.
+3. Install the local job soon after merging: the heartbeat watchdog fails its first daily run if the `CONTRACT_CHECK_HEARTBEAT` variable does not exist yet.
 
 ## What lands where
 
@@ -60,7 +60,7 @@ Gemini is described in `read-set.json` (`gemini-agy-usage`, `gemini-code-assist-
 | Pending upstream change | branch `bot/contract-upstream`, PR labelled `contract-upstream` |
 | Last acknowledged drift report | `reports/latest-drift.md` (lands on main with the merge) |
 | Heartbeat | repository variable `CONTRACT_CHECK_HEARTBEAT` (statuses and dates only) |
-| Job down | issue labelled `contract-check-down`, closed automatically once the job reports again |
+| Job down | a failed `contract-heartbeat.yml` run, mailed to the maintainer only; nothing public, and the run's public log only says that something is wrong |
 | Local state and log | `~/Library/Application Support/TokenEaterContractCheck/state.json`, `~/Library/Logs/tokeneater-contract-check.log` |
 
 A baseline records, for every JSON path, the set of types it has been seen with (`object`, `array`, `string`, `number`, `bool`, `null`, `absent`). Values are recorded only for classification fields (limit kinds and groups, model display names, Codex plan types, window durations, per-model limit names). Never emails, ids, tokens or amounts.
@@ -105,7 +105,7 @@ CONTRACT_CHECK_REPLAY=/tmp/cc-responses \
 
 ## When something goes wrong
 
-- **A `contract-check-down` issue opened.** Most often Claude Code has not been opened for a while and its token expired: open it once and the next hourly run catches up. Otherwise check the log, `gh auth status`, and that the job is loaded.
+- **The heartbeat workflow failed.** Most often Claude Code has not been opened for a while and its token expired: open it once and the next hourly run catches up. Otherwise check the log, `gh auth status`, and that the job is loaded.
 - **The job logs `gh not found`.** `gh` moved; rerun `install.sh`.
 - **GitHub disabled a scheduled workflow for inactivity.** The local job turns `contract-heartbeat.yml` and `contract-upstream.yml` back on each time it writes the heartbeat: after each weekly check, and at most daily while waiting for a token.
 - **The upstream workflow fails with a missing file.** openai/codex moved a model file: point `upstream/codex.lock.json` at the new path by hand.

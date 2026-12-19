@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Daily watchdog for the local contract checker.
 
-The checker runs on the maintainer's Mac, so nothing on GitHub would notice if
-it stopped: the Mac off for weeks, launchd job gone, Claude Code login expired,
-`gh` logged out. Every run that reaches GitHub writes the
+The checker runs on the maintainer's machine, so nothing on GitHub would notice
+if it stopped. Every run that reaches GitHub writes the
 CONTRACT_CHECK_HEARTBEAT repository variable. This script reads it (passed in
-as $HEARTBEAT by .github/workflows/contract-heartbeat.yml) and keeps one issue
-labelled `contract-check-down` open while the last successful Claude check is
-older than MAX_AGE_DAYS, or while the last run reported an error, closing it
-once a fresh check lands.
+as $HEARTBEAT by .github/workflows/contract-heartbeat.yml) and fails the run
+while the last successful Claude check is older than MAX_AGE_DAYS, or while the
+last run reported an error. A failed scheduled run is mailed to the maintainer
+alone; nothing is written in public. The run's log is public too, so it only
+says that something is wrong, never what the heartbeat holds.
+
+Issues labelled `contract-check-down`, which earlier versions opened, are
+closed on sight.
 
 No dependencies beyond the standard library and an authenticated `gh`
 ($GH_TOKEN and $GH_REPO).
@@ -24,7 +27,6 @@ from datetime import datetime, timedelta, timezone
 
 MAX_AGE_DAYS = 9
 LABEL = "contract-check-down"
-TITLE = "The usage API contract check has stopped reporting"
 
 
 def gh(*args: str) -> str:
@@ -71,46 +73,19 @@ def diagnose(raw: str, now: datetime) -> tuple[str | None, dict | None]:
 
 def main() -> int:
     now = datetime.now(timezone.utc)
-    problem, heartbeat = diagnose(os.environ.get("HEARTBEAT", ""), now)
-    open_issues = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number"))
+    problem, _ = diagnose(os.environ.get("HEARTBEAT", ""), now)
+
+    for issue in json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number")):
+        gh("issue", "close", str(issue["number"]))
 
     if problem is None:
-        for issue in open_issues:
-            gh("issue", "close", str(issue["number"]),
-               "--comment", "The contract check reported a successful run again. Closing.")
         print("Heartbeat is fresh.")
         return 0
-
-    body = "\n".join([
-        problem,
-        "",
-        "The weekly usage API contract check runs on the maintainer's Mac (`Tools/contract-check`), so while it is "
-        "down, a change in the Claude or Codex usage payload goes unnoticed.",
-        "",
-        "Things to check, most likely first:",
-        "",
-        "- Claude Code has not been opened recently, so its login token expired (`token-expired`): open it once.",
-        "- The job is not loaded: `launchctl print gui/$(id -u)/dev.athevon.tokeneater.contract-check`.",
-        "- `gh` lost its login: `gh auth status`.",
-        "- The log: `~/Library/Logs/tokeneater-contract-check.log`.",
-        "",
-        "Last heartbeat:",
-        "",
-        "```json",
-        json.dumps(heartbeat, indent=2, sort_keys=True) if heartbeat else "(none)",
-        "```",
-        "",
-        f"_Checked {now:%Y-%m-%d %H:%M} UTC by `.github/workflows/contract-heartbeat.yml`. "
-        "This issue closes itself after the next successful check._",
-    ])
-    if open_issues:
-        gh("issue", "edit", str(open_issues[0]["number"]), "--body", body)
-        print(f"Updated issue #{open_issues[0]['number']}.")
-    else:
-        gh("label", "create", LABEL, "--color", "B60205", "--force",
-           "--description", "The local usage API contract check stopped reporting")
-        print(gh("issue", "create", "--title", TITLE, "--label", LABEL, "--body", body).strip())
-    return 0
+    # The diagnosis names dates and login states: kept out of the public log.
+    # The CONTRACT_CHECK_HEARTBEAT variable and the local log have the details.
+    print("The local contract check is stale or failing. See the CONTRACT_CHECK_HEARTBEAT variable "
+          "and the local log.", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":
