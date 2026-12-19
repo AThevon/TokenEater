@@ -38,6 +38,7 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         CFBundleDisplayName: TokenEater
         LSUIElement: true
+        NSAppleEventsUsageDescription: "TokenEater asks your terminal to bring forward the tab running the Claude Code session you click in Agent Watchers."
         CFBundleURLTypes:
           - CFBundleURLName: com.tokeneater.app
             CFBundleURLSchemes:

@@ -4,6 +4,10 @@
 <dict>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- Hardened runtime blocks Apple Events without this. Agent Watchers
+	     script Terminal, iTerm2 and Ghostty to focus a session's tab. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 	<!-- App Group entitlement deliberately omitted in v5.0 -> Xcode 16's build
 	     system insists on a matching provisioning profile when it's present, and
 	     CI doesn't have one yet. SharedFileService falls back to the home-relative
