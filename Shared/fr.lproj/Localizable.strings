@@ -1194,8 +1194,8 @@
 "whatsNew.providers.studio.text" = "Chaque fournisseur a sa section dans le popover, et le Studio propose chacune de ses fenêtres.";
 "whatsNew.providers.alerts.title" = "Alertes et widget";
 "whatsNew.providers.alerts.text" = "Des alertes d'usage pour Copilot et Gemini aussi, et un nouveau widget Consommation d'un fournisseur.\nChoisis lequel il affiche dans Modifier le widget.";
-"whatsNew.providers.action" = "Ouvrir Fournisseurs";
-"whatsNew.providers.hint" = "Les deux sont coupés au départ.\nCopilot lit ta connexion GitHub CLI, rien à coller.\nGemini passe par Antigravity, ou par Gemini CLI avec une licence Code Assist.";
+"whatsNew.providers.hint" = "Copilot lit ta connexion GitHub CLI, rien à coller.
+Gemini passe par Antigravity, ou par Gemini CLI avec une licence Code Assist.";
 "whatsNew.custom.title" = "Ajoute ta propre source";
 "whatsNew.custom.body" = "Tu utilises Amp, Cursor ou un outil maison ?\nUn petit script écrit ses chiffres dans un fichier, et TokenEater lit ce fichier comme n'importe quel fournisseur.";
 "whatsNew.custom.step1.title" = "Nomme-la";
@@ -1206,7 +1206,8 @@
 "whatsNew.custom.step3.text" = "Une liste se coche en direct à son arrivée, puis tu as un aperçu comme celui-ci.";
 "whatsNew.custom.privacy" = "Le script est à toi et tourne tout seul.\nTokenEater ne fait que lire le fichier qu'il écrit.";
 "whatsNew.custom.action" = "Ajouter ta propre source";
-"whatsNew.custom.hint" = "Ouvre les étapes guidées dans Réglages > Fournisseurs.\nTu peux les fermer pendant que ton agent travaille.";
+"whatsNew.custom.hint" = "Les étapes guidées s'ouvrent par-dessus cet écran.
+Ferme-les pendant que ton agent travaille, et reprends la source plus tard dans Réglages > Fournisseurs.";
 "whatsNew.sample.source" = "Passerelle d'équipe";
 "whatsNew.sample.credits" = "Crédits";
 "whatsNew.history.title" = "L'historique de tes autres machines";
@@ -1215,8 +1216,8 @@
 "whatsNew.history.folders.text" = "Ajoute la copie synchronisée au compte auquel elle appartient.\nL'historique et le résumé de la semaine du tableau de bord l'additionnent.";
 "whatsNew.history.once.title" = "Compté une seule fois";
 "whatsNew.history.once.text" = "Une session trouvée dans deux dossiers compte une fois, et un dossier introuvable compte pour vide jusqu'à son retour.";
-"whatsNew.history.action" = "Ouvrir Fournisseurs";
-"whatsNew.history.hint" = "Ajoute-en un depuis la page Historique, ou depuis ton compte Claude dans Réglages > Fournisseurs.";
+"whatsNew.history.action" = "Ajouter un dossier";
+"whatsNew.history.hint" = "Plus tard, c'est à côté de la période sur la page Historique, ou sous ton compte Claude dans Réglages > Fournisseurs.";
 "whatsNew.more.title" = "Aussi dans cette version";
 "whatsNew.more.watchers" = "Un watcher de session dans VS Code, Cursor ou Windsurf ouvre maintenant cette session précise quand tu cliques dessus.";
 "whatsNew.more.cadences" = "Les fenêtres quotidiennes et mensuelles ont leurs propres noms et leurs propres phrases de rythme.";
