@@ -1194,8 +1194,8 @@
 "whatsNew.providers.studio.text" = "Every provider gets its own section in the popover, and Studio offers each of its windows.";
 "whatsNew.providers.alerts.title" = "Alerts and widget";
 "whatsNew.providers.alerts.text" = "Usage alerts for Copilot and Gemini too, and a new Provider Usage widget.\nPick which provider it shows in Edit Widget.";
-"whatsNew.providers.action" = "Open Providers";
-"whatsNew.providers.hint" = "Both start off.\nCopilot reads your GitHub CLI login, nothing to paste.\nGemini goes through Antigravity, or Gemini CLI for a Code Assist licence.";
+"whatsNew.providers.hint" = "Copilot reads your GitHub CLI login, nothing to paste.
+Gemini goes through Antigravity, or Gemini CLI for a Code Assist licence.";
 "whatsNew.custom.title" = "Add your own source";
 "whatsNew.custom.body" = "Using Amp, Cursor or a tool built in-house?\nA small script writes its numbers to a file, and TokenEater reads that file like any other provider.";
 "whatsNew.custom.step1.title" = "Name it";
@@ -1206,7 +1206,8 @@
 "whatsNew.custom.step3.text" = "A checklist ticks live as it arrives, then you get a preview like this one.";
 "whatsNew.custom.privacy" = "The script is yours and runs on its own.\nTokenEater only reads the file it writes.";
 "whatsNew.custom.action" = "Add your own source";
-"whatsNew.custom.hint" = "Opens the guided steps in Settings > Providers.\nYou can close them while your agent works.";
+"whatsNew.custom.hint" = "The guided steps open over this screen.
+Close them while your agent works, and pick the source up later in Settings > Providers.";
 "whatsNew.sample.source" = "Team gateway";
 "whatsNew.sample.credits" = "Credits";
 "whatsNew.history.title" = "History from your other machines";
@@ -1215,8 +1216,8 @@
 "whatsNew.history.folders.text" = "Add the synced copy to the account it belongs to.\nHistory and the dashboard's week summary add it in.";
 "whatsNew.history.once.title" = "Counted once";
 "whatsNew.history.once.text" = "A session found in two folders counts once, and a folder that goes missing reads as empty until it's back.";
-"whatsNew.history.action" = "Open Providers";
-"whatsNew.history.hint" = "Add one from the History page, or from your Claude account in Settings > Providers.";
+"whatsNew.history.action" = "Add a folder";
+"whatsNew.history.hint" = "Later, it's next to the range on the History page, or under your Claude account in Settings > Providers.";
 "whatsNew.more.title" = "Also in this release";
 "whatsNew.more.watchers" = "A watcher for a session in VS Code, Cursor or Windsurf now opens that very session when you click it.";
 "whatsNew.more.cadences" = "Daily and monthly windows get their own names and pacing lines.";

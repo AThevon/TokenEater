@@ -5,12 +5,9 @@ import Foundation
 @Suite("What's new screen")
 struct WhatsNewSampleTests {
 
-    @Test("Providers, then your own source, then History, each with its way out")
-    func panesAndActions() {
+    @Test("Providers, then your own source, then History")
+    func panesInOrder() {
         #expect(WhatsNewPane.allCases == [.providers, .customSource, .history])
-        #expect(WhatsNewPane.providers.action == .providers)
-        #expect(WhatsNewPane.customSource.action == .addCustomSource)
-        #expect(WhatsNewPane.history.action == .providers)
     }
 
     @Test("The sample bar marks Codex, Copilot and Gemini ahead of their numbers")

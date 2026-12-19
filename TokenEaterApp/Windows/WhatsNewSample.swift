@@ -1,8 +1,8 @@
 import Foundation
 
-/// The what's-new screen's panes, in order, and where each one's action
-/// leads. The host (`MainAppView`) leaves the screen for the destination,
-/// the way Done would, so the screen is a doorway rather than a poster.
+/// The what's-new screen's panes, in order. Each one ends in its action,
+/// done right on the screen (a switch, a sheet over it), so trying a new
+/// thing never loses the user's place in the screen.
 enum WhatsNewPane: Int, CaseIterable, Identifiable {
     /// GitHub Copilot and Gemini join Claude and Codex, on every screen.
     case providers
@@ -12,21 +12,6 @@ enum WhatsNewPane: Int, CaseIterable, Identifiable {
     case history
 
     var id: Int { rawValue }
-
-    var action: WhatsNewDestination {
-        switch self {
-        case .providers, .history: return .providers
-        case .customSource: return .addCustomSource
-        }
-    }
-}
-
-enum WhatsNewDestination: Equatable {
-    /// Settings > Providers, where Copilot and Gemini are switched on and
-    /// a Claude account's History folders are added.
-    case providers
-    /// The same page, with the "Add your own source" sheet open over it.
-    case addCustomSource
 }
 
 /// Made-up numbers for the screen. Values only: no store, no record, no

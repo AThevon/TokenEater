@@ -9,13 +9,15 @@ import SwiftUI
 /// `MenuBarRenderer` with each provider's mark, the dashboard's real rows of
 /// All, and the custom source sheet's real preview card. The numbers are
 /// made up (`WhatsNewSample`); nothing on this screen reads a login or
-/// writes a setting. Each pane ends in an action that leaves the screen for
-/// the page that does the thing (`WhatsNewDestination`, handled by the host).
+/// writes a setting by itself. Each pane ends in its action, done right
+/// here: the Copilot and Gemini cards of Settings with their switches, and
+/// the custom source and History folders sheets over the screen, so trying
+/// a new thing never loses the user's place. Only Done and Skip close it.
 struct WhatsNewView: View {
-    var onOpen: (WhatsNewDestination) -> Void = { _ in }
-
     @EnvironmentObject private var settingsStore: SettingsStore
     @EnvironmentObject private var themeStore: ThemeStore
+    @EnvironmentObject private var providersStore: ProvidersStore
+    @EnvironmentObject private var accountsStore: AccountsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var pane: WhatsNewPane = .providers
@@ -29,6 +31,8 @@ struct WhatsNewView: View {
     /// says there is more below.
     @State private var viewportHeight: CGFloat = 0
     @State private var contentHeight: CGFloat = 0
+    @State private var showsCustomSource = false
+    @State private var showsHistoryFolders = false
     private let fadeHeight: CGFloat = 28
 
     private var panes: [WhatsNewPane] { WhatsNewPane.allCases }
@@ -169,20 +173,54 @@ struct WhatsNewView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(String(localized: "whatsNew.providers.sampleLabel"))
 
+            // The switches right under the sample, where the default size
+            // still shows them; what each surface does reads below.
+            newProviderCards
+
             VStack(alignment: .leading, spacing: 7) {
                 featureRow("menubar.rectangle", "whatsNew.providers.menuBar.title", "whatsNew.providers.menuBar.text")
                 featureRow("rectangle.grid.1x2", "whatsNew.providers.dashboard.title", "whatsNew.providers.dashboard.text")
                 featureRow("slider.horizontal.3", "whatsNew.providers.studio.title", "whatsNew.providers.studio.text")
                 featureRow("bell", "whatsNew.providers.alerts.title", "whatsNew.providers.alerts.text")
             }
-
-            action(
-                "whatsNew.providers.action",
-                symbol: "switch.2",
-                hint: "whatsNew.providers.hint",
-                destination: WhatsNewPane.providers.action
-            )
         }
+    }
+
+    /// Copilot's and Gemini's own Settings cards, switch and all: turned on
+    /// here, a provider is on everywhere, and the card says at once whether
+    /// its login was found or what to run.
+    private var newProviderCards: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("whatsNew.providers.hint")
+                .font(.system(size: 11))
+                .foregroundStyle(DS.Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Self.newProviders) { id in
+                if let store = providersStore.store(for: id) {
+                    if id == .gemini {
+                        ProviderStoreCard(store: store, lockedReason: lockedReason(for: id), showsSupport: false) {
+                            GeminiProviderSection(store: store)
+                        }
+                    } else {
+                        ProviderStoreCard(store: store, lockedReason: lockedReason(for: id), showsSupport: false)
+                    }
+                }
+            }
+        }
+        // The cards read what their store last saw; ask again, off the main
+        // actor, so a login made since launch shows up.
+        .task {
+            for id in Self.newProviders {
+                await providersStore.store(for: id)?.detectAuthStateInBackground()
+            }
+        }
+    }
+
+    private static let newProviders: [ProviderID] = [.copilot, .gemini]
+
+    /// The last provider on cannot be turned off, as in Settings.
+    private func lockedReason(for id: ProviderID) -> String {
+        settingsStore.activeProviders == [id] ? String(localized: "settings.providers.lastOne") : ""
     }
 
     /// Any other tool, in the sheet's three steps, ending on the preview
@@ -220,14 +258,14 @@ struct WhatsNewView: View {
                 .foregroundStyle(DS.Palette.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            action(
-                "whatsNew.custom.action",
-                symbol: "plus.circle",
-                hint: "whatsNew.custom.hint",
-                destination: WhatsNewPane.customSource.action
-            )
+            action("whatsNew.custom.action", symbol: "plus.circle", hint: "whatsNew.custom.hint") {
+                showsCustomSource = true
+            }
         }
         .task { await playSteps() }
+        .sheet(isPresented: $showsCustomSource) {
+            AddCustomSourceSheet(isPresented: $showsCustomSource)
+        }
     }
 
     /// History folders, then the smaller changes in one short list.
@@ -243,12 +281,16 @@ struct WhatsNewView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(panel)
 
-            action(
-                "whatsNew.history.action",
-                symbol: "clock.arrow.circlepath",
-                hint: "whatsNew.history.hint",
-                destination: WhatsNewPane.history.action
-            )
+            action("whatsNew.history.action", symbol: "folder.badge.plus", hint: "whatsNew.history.hint") {
+                showsHistoryFolders = true
+            }
+            .sheet(isPresented: $showsHistoryFolders) {
+                HistoryFoldersSheet(
+                    accountID: .main,
+                    isPresented: $showsHistoryFolders,
+                    choosesAccount: accountsStore.records.count > 1
+                )
+            }
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("whatsNew.more.title")
@@ -410,19 +452,16 @@ struct WhatsNewView: View {
         }
     }
 
-    /// A pane's way out to the page that does the thing, with a line on
-    /// where that is.
+    /// A pane's action, which opens its sheet over the screen, with a line
+    /// on where to find it later.
     private func action(
         _ key: LocalizedStringKey,
         symbol: String,
         hint: LocalizedStringKey,
-        destination: WhatsNewDestination
+        perform: @escaping () -> Void
     ) -> some View {
         HStack(alignment: .center, spacing: DS.Spacing.sm) {
-            WhatsNewActionButton(title: key, symbol: symbol) {
-                settingsStore.markWhatsNewSeen()
-                onOpen(destination)
-            }
+            WhatsNewActionButton(title: key, symbol: symbol, action: perform)
             Text(hint)
                 .font(.system(size: 11))
                 .foregroundStyle(DS.Palette.textTertiary)
