@@ -1,8 +1,8 @@
 {
-  "commit": "a1ff1703b360af16d2c905a7536ba9ba41500425",
+  "commit": "37c4a209808a03963c1d4384cd1c64c4d2bac26f",
   "files": {
     "codex-rs/app-server-protocol/schema/json/v2/GetAccountRateLimitsResponse.json": "b6c051cdd5e899e75d1b1473efc634f6fa1ff28f",
-    "codex-rs/backend-client/src/types.rs": "c107bc0c9468d811d5ec317c40a8d280cd28a1e6",
+    "codex-rs/backend-client/src/types.rs": "de0c9cf38bb87db41bd5511d9a57457dd348e14b",
     "codex-rs/codex-backend-openapi-models/src/models/additional_rate_limit_details.rs": "d89e656141939f15adc910c2e2ce28ab7ce5597c",
     "codex-rs/codex-backend-openapi-models/src/models/credit_status_details.rs": "b62b88d7159fcf9d828cb63b98c205603f9436e8",
     "codex-rs/codex-backend-openapi-models/src/models/rate_limit_status_details.rs": "ca9fdfe2406d5d03a557cd3b8018c88abe80476d",
