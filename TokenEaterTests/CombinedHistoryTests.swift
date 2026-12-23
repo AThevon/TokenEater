@@ -196,6 +196,39 @@ struct CombinedHistoryTests {
         #expect(buckets.reduce(0) { $0 + $1.totalActive } == 6000)
     }
 
+    @Test("A Claude reply written on several lines counts once (#358)")
+    func claudeReplyOnSeveralLines() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let project = root.appendingPathComponent("project")
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+
+        let timestamp = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60))
+        func line(_ id: String?, output: Int) -> String {
+            let idField = id.map { #""id":"\#($0)","# } ?? ""
+            return """
+            {"type":"assistant","timestamp":"\(timestamp)","sessionId":"s","cwd":"/tmp/demo","message":{\(idField)"role":"assistant","model":"claude-opus-5-6","usage":{"input_tokens":0,"cache_creation_input_tokens":1000,"cache_read_input_tokens":10000,"output_tokens":\(output)}}}
+            """
+        }
+        // One reply on three lines, a second reply, then two lines without an
+        // id, which still count one by one.
+        let lines = [
+            line("msg_1", output: 500), line("msg_1", output: 500), line("msg_1", output: 500),
+            line("msg_2", output: 20), line(nil, output: 3), line(nil, output: 3)
+        ]
+        try lines.joined(separator: "\n").write(
+            to: project.appendingPathComponent("s.jsonl"), atomically: true, encoding: .utf8
+        )
+
+        let service = SessionHistoryService(source: .claude, rootURL: root, cacheURL: root.appendingPathComponent("cache.json"))
+        let buckets = try await service.loadHistory(range: .sevenDays)
+        #expect(buckets.reduce(0) { $0 + $1.outputTokens } == 526)
+        #expect(buckets.reduce(0) { $0 + $1.cacheCreateTokens } == 4000)
+        #expect(buckets.reduce(0) { $0 + $1.cacheReadTokens } == 40000)
+        #expect(buckets.reduce(0) { $0 + $1.totalActive } == 4526)
+        #expect(buckets.reduce(0) { $0 + $1.sessionsCount } == 1)
+    }
+
     @Test("Claude cache writes contribute to active tokens and are not cache hits")
     func claudeCacheWrites() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
