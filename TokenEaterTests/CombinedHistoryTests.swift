@@ -148,6 +148,54 @@ struct CombinedHistoryTests {
         #expect(try await service.loadHistory(range: .sevenDays).reduce(0) { $0 + $1.totalActive } == 180)
     }
 
+    @Test("A parent and its subagents count as separate sessions (#356)")
+    func subagentRollouts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sessions = root.appendingPathComponent("sessions/2026/12/20")
+        try FileManager.default.createDirectory(at: sessions, withIntermediateDirectories: true)
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let start = Date().addingTimeInterval(-60)
+        func at(_ offset: TimeInterval) -> String { formatter.string(from: start.addingTimeInterval(offset)) }
+
+        let parentID = "00000000-0000-7000-8000-000000000001"
+        func parentMeta(_ offset: TimeInterval) -> String {
+            """
+            {"timestamp":"\(at(offset))","type":"session_meta","payload":{"id":"\(parentID)","cwd":"/tmp/demo","source":"cli"}}
+            """
+        }
+        func subagentMetas(_ id: String) -> [String] {
+            ["""
+            {"timestamp":"\(at(0))","type":"session_meta","payload":{"id":"\(id)","cwd":"/tmp/demo","source":{"subagent":{"thread_spawn":{"parent_thread_id":"\(parentID)","depth":1}}}}}
+            """, parentMeta(0.1)]
+        }
+        func write(_ id: String, metas: [String], output: Int) throws {
+            let usage = #"{"input_tokens":0,"cached_input_tokens":0,"output_tokens":\#(output)}"#
+            let lines = metas + ["""
+            {"timestamp":"\(at(1))","type":"turn_context","payload":{"turn_id":"t1","cwd":"/tmp/demo","model":"gpt-demo"}}
+            """, """
+            {"timestamp":"\(at(2))","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":\(usage),"last_token_usage":\(usage)}}}
+            """]
+            try lines.joined(separator: "\n").write(
+                to: sessions.appendingPathComponent("rollout-2026-12-20T10-00-00-\(id).jsonl"),
+                atomically: true, encoding: .utf8
+            )
+        }
+        let subagentA = "00000000-0000-7000-8000-00000000000a"
+        let subagentB = "00000000-0000-7000-8000-00000000000b"
+        try write(parentID, metas: [parentMeta(0)], output: 1000)
+        try write(subagentA, metas: subagentMetas(subagentA), output: 2000)
+        try write(subagentB, metas: subagentMetas(subagentB), output: 3000)
+
+        let service = SessionHistoryService(source: .codex, rootURL: root, cacheURL: root.appendingPathComponent("cache.json"))
+        let buckets = try await service.loadHistory(range: .sevenDays)
+        #expect(buckets.reduce(0) { $0 + $1.sessionsCount } == 3)
+        #expect(buckets.reduce(0) { $0 + $1.outputTokens } == 6000)
+        #expect(buckets.reduce(0) { $0 + $1.totalActive } == 6000)
+    }
+
     @Test("Claude cache writes contribute to active tokens and are not cache hits")
     func claudeCacheWrites() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
