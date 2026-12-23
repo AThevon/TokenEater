@@ -132,6 +132,47 @@ struct CodexHistoryParserTests {
         }
     }
 
+    @Test("A subagent rollout keeps its own id and bills nothing it inherited")
+    func subagentIdentity() throws {
+        let entry = try parse([
+            subagentMeta("child", parent: "s"), meta(second: 2), context("gpt-6-astra"),
+            tokenCount(usage(1000, 600, 100), second: 1),
+            tokenCount(usage(1300, 700, 150), second: 3)
+        ])
+        #expect(entry.sessionIds == ["child"])
+        #expect(entry.buckets.first?.totalActive == 250)
+        #expect(entry.buckets.first?.sessionsCount == 1)
+    }
+
+    @Test("A subagent rollout counts its own response records, not its parent's")
+    func subagentRecords() throws {
+        let entry = try parse([
+            subagentMeta("child", parent: "s"), meta(), context("gpt-6-astra"),
+            event("token_usage_record", ["thread_id": "s", "response_id": "parent-r", "usage": usage(9999, 0, 100)]),
+            event("token_usage_record", ["thread_id": "child", "response_id": "child-r", "usage": usage(100, 0, 20)])
+        ])
+        #expect(entry.sessionIds == ["child"])
+        #expect(entry.buckets.first?.totalActive == 120)
+    }
+
+    @Test("A session with a single session_meta keeps its id and its tokens")
+    func singleMeta() throws {
+        let entry = try parse([
+            meta(), context("gpt-6-astra"), tokenCount(usage(1000, 600, 100))
+        ])
+        #expect(entry.sessionIds == ["s"])
+        #expect(entry.buckets.first?.totalActive == 500)
+        #expect(entry.buckets.first?.sessionsCount == 1)
+    }
+
+    @Test("The guardian check reads the file's own session_meta, not its parent's")
+    func guardianWithParentMeta() throws {
+        let guardian = event("session_meta", ["id": "g", "source": ["subagent": ["other": "guardian"]]], second: 0)
+        let tokens = tokenCount(usage(100, 0, 20))
+        #expect(try parse([guardian, meta(), tokens]).buckets.isEmpty)
+        #expect(try parse([subagentMeta("child", parent: "g"), guardian, tokens]).buckets.first?.totalActive == 120)
+    }
+
     @Test("Auto-review events are omitted from modern and legacy mixed sessions")
     func autoReviewModel() throws {
         for modern in [false, true] {
@@ -165,6 +206,13 @@ struct CodexHistoryParserTests {
 
     private func meta(second: Int = 0) -> String {
         event("session_meta", ["id": "s", "cwd": "/repo"], second: second)
+    }
+
+    private func subagentMeta(_ id: String, parent: String) -> String {
+        event("session_meta", [
+            "id": id, "cwd": "/repo",
+            "source": ["subagent": ["thread_spawn": ["parent_thread_id": parent, "depth": 1]]]
+        ], second: 0)
     }
 
     private func context(_ model: String, turn: String = "t", cwd: String = "/repo") -> String {

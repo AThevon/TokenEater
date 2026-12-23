@@ -479,7 +479,11 @@ struct HistoryCache: Codable, Sendable {
     /// under `.opus5` and `claude-sonnet-5-5` under `.sonnet5` are re-scanned
     /// into the new `.opus55` / `.sonnet55` cases. Same accepted side effect
     /// as v3: bare "opus" rows relabel to the new current version, Opus 5.5.
-    static let currentVersion = 5
+    /// v6: Codex subagent rollouts were stored under their parent's session
+    /// id, so all but one were dropped as duplicates (#356). They are
+    /// re-scanned under their own id. The version is shared, so Claude's
+    /// caches are rebuilt once too.
+    static let currentVersion = 6
     static let empty = HistoryCache(version: currentVersion, entries: [:])
 
     /// True when this cache was written by the current schema. The loader

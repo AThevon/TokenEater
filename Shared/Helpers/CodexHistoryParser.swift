@@ -89,11 +89,14 @@ enum CodexHistoryParser {
         }
         try Task.checkCancellation()
 
+        // A subagent's rollout opens with its own session_meta, then a copy of its parent's: the first one
+        // names the file, the last one marks where inherited history stops (#356).
+        let ownMeta = events.first { $0.event.type == "session_meta" }?.event.payload
         let meta = events.last { $0.event.type == "session_meta" }
-        if meta?.event.payload.thread_source == "guardian_review" || meta?.event.payload.source?.isGuardian == true {
+        if ownMeta?.thread_source == "guardian_review" || ownMeta?.source?.isGuardian == true {
             return HistoryFileCacheEntry(path: path, mtime: mtime, buckets: [], sessionIds: [])
         }
-        let sessionID = meta?.event.payload.id ?? meta?.event.payload.session_id
+        let sessionID = ownMeta?.id ?? ownMeta?.session_id
         let firstRecordDate = events.first {
             $0.event.type == "token_usage_record"
                 && owns($0.event.payload, sessionID: sessionID)
