@@ -375,6 +375,7 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
 
         var bucketsByHour: [Date: HistoryBucket] = [:]
         var sessionIds: Set<String> = []
+        var countedReplies: Set<String> = []
 
         // A read that fails partway (an I/O error, a cloud file not yet
         // downloaded) skips this transcript, as the whole-file read it
@@ -408,6 +409,12 @@ final class SessionHistoryService: SessionHistoryServiceProtocol {
                 // Pull message + usage payload.
                 guard let message = obj["message"] as? [String: Any],
                       let usage = message["usage"] as? [String: Any] else { return }
+
+                // Claude Code writes one line per content block, and each one
+                // repeats the usage of the whole reply: count a reply once
+                // (#358). A line without an id has nothing to match on.
+                if let replyId = message["id"] as? String, !replyId.isEmpty,
+                   !countedReplies.insert(replyId).inserted { return }
 
                 let modelString = (message["model"] as? String) ?? ""
                 let kind = ModelKind(rawModel: modelString)

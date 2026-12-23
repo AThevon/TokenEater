@@ -483,7 +483,9 @@ struct HistoryCache: Codable, Sendable {
     /// id, so all but one were dropped as duplicates (#356). They are
     /// re-scanned under their own id. The version is shared, so Claude's
     /// caches are rebuilt once too.
-    static let currentVersion = 6
+    /// v7: a Claude reply was counted once per content block line instead of
+    /// once per reply (#358), so stored totals were too high.
+    static let currentVersion = 7
     static let empty = HistoryCache(version: currentVersion, entries: [:])
 
     /// True when this cache was written by the current schema. The loader
