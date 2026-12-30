@@ -353,5 +353,11 @@
             <sparkle:version>7.0.2</sparkle:version>
             <enclosure url="https://github.com/AThevon/TokenEater/releases/download/v7.0.2/TokenEater.dmg" sparkle:edSignature="WKJkwVf/Y7iX6OmlWr+sd5bxQZGRDDALUpM89gP5SHnRyZB1cKruARh57qEiWh4ya6aZuEdyVnCNQbAxSeZ8Aw==" length="6714085" type="application/octet-stream" />
         </item>
+        <item>
+            <title>7.0.3</title>
+            <pubDate>Wed, 30 Dec 2026 01:37:45 +0000</pubDate>
+            <sparkle:version>7.0.3</sparkle:version>
+            <enclosure url="https://github.com/AThevon/TokenEater/releases/download/v7.0.3/TokenEater.dmg" sparkle:edSignature="e/hWvjF1CTHzBmarkuKE/XRsQxDixR3sr92VUcO/cgU4hpfULVhXcNRf7TApkRFt3RV+lM+xEB9Raeij/0WvCA==" length="6714030" type="application/octet-stream" />
+        </item>
     </channel>
 </rss>
