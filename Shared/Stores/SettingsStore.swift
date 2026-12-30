@@ -101,8 +101,8 @@ final class SettingsStore: ObservableObject {
     }
 
     /// The tracking switch of any provider: `claudeEnabled` and
-    /// `codexEnabled` for the two built in, the descriptor's
-    /// `storage.enabled` key for a provider registered after them.
+    /// `codexEnabled` for the first two, the descriptor's
+    /// `storage.enabled` key for every provider after them.
     func isProviderEnabled(_ provider: ProviderID) -> Bool {
         switch provider {
         case .claude: return claudeEnabled
@@ -133,17 +133,20 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    /// The switches of the providers registered after Claude and Codex that
-    /// are on, read from their `storage.enabled` key. Follows the registry:
-    /// a provider registered or removed at run time is picked up by
-    /// `providersDidChange()`.
+    /// The switches of the providers after Claude and Codex (GitHub Copilot,
+    /// Gemini, custom sources) that are on, read from their `storage.enabled`
+    /// key. Follows the registry: a provider registered or removed at run
+    /// time is picked up by `providersDidChange()`.
     @Published private(set) var otherProvidersEnabled: Set<ProviderID> = []
 
     private var registryChanges: AnyCancellable?
 
-    private static func loadOtherProvidersEnabled() -> Set<ProviderID> {
+    /// Leaves out only Claude and Codex, which have a switch of their own.
+    /// Not `isBuiltIn`: GitHub Copilot and Gemini are built in too, and
+    /// their switch lives here (#361).
+    static func loadOtherProvidersEnabled(defaults: UserDefaults = .standard) -> Set<ProviderID> {
         Set(ProviderRegistry.all
-            .filter { !ProviderRegistry.isBuiltIn($0.id) && UserDefaults.standard.bool(forKey: $0.storage.enabled) }
+            .filter { $0.id != .claude && $0.id != .codex && defaults.bool(forKey: $0.storage.enabled) }
             .map(\.id))
     }
 
