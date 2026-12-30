@@ -17,6 +17,8 @@
   <a href="https://github.com/AThevon/TokenEater/releases">Releases</a>
 </p>
 
+<p align="center"><sub>Made by <a href="https://athevon.dev/en">Adrien Thevon</a>, also available for freelance projects, mobile and web: <a href="https://athevon.dev/en/contact">start a project</a>.</sub></p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white" alt="Swift 5.9">
@@ -220,7 +222,7 @@ MIT
 ---
 
 <p align="center">
-  Built by <a href="https://athevon.dev"><strong>Adrien Thevon</strong></a>, software engineer in Toulouse.
+  Built by <a href="https://athevon.dev/en"><strong>Adrien Thevon</strong></a>, product engineer.
   <br />
   <sub>
     Also mine:
