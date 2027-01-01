@@ -611,7 +611,9 @@ private struct CandidateRow: View {
 
             if !candidate.hasLogin, candidate.exists {
                 VStack(alignment: .leading, spacing: 4) {
-                    CommandBox(command: ClaudeConfigDirResolver.loginCommand(forConfigDir: candidate.path, home: home))
+                    CommandBox(command: ClaudeConfigDirResolver.loginCommand(
+                        forConfigDir: candidate.path, service: candidate.matchedService, home: home
+                    ))
                     Text("accounts.add.thenLogin")
                         .font(.system(size: 10))
                         .foregroundStyle(DS.Palette.textTertiary)

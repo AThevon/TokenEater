@@ -348,11 +348,25 @@ struct ClaudeAccountModelsTests {
         #expect(ClaudeConfigDirResolver.displayPath("/Users/tester/.claude-work", home: home) == "~/.claude-work")
         #expect(ClaudeConfigDirResolver.displayPath("/Volumes/Work/claude", home: home) == "/Volumes/Work/claude")
         #expect(ClaudeConfigDirResolver.displayPath("/Users/testerbis/.claude", home: home) == "/Users/testerbis/.claude")
-        #expect(ClaudeConfigDirResolver.loginCommand(forConfigDir: "/Users/tester/.claude-work", home: home)
+        #expect(ClaudeConfigDirResolver.loginCommand(forConfigDir: "/Users/tester/.claude-work", service: nil, home: home)
                 == "CLAUDE_CONFIG_DIR=~/.claude-work claude")
-        #expect(ClaudeConfigDirResolver.loginCommand(forConfigDir: "/Users/tester/My Claude", home: home)
+        #expect(ClaudeConfigDirResolver.loginCommand(forConfigDir: "/Users/tester/My Claude", service: nil, home: home)
                 == #"CLAUDE_CONFIG_DIR="$HOME/My Claude" claude"#)
         #expect(ClaudeConfigDirResolver.serviceSuffix("Claude Code-credentials-1a2b3c4d") == "-1a2b3c4d")
         #expect(ClaudeConfigDirResolver.serviceSuffix("Claude Code-credentials") == "")
+    }
+
+    @Test("the login command follows the service read, for the default folder only")
+    func loginCommandFollowsService() {
+        let base = ClaudeConfigDirResolver.baseService
+        let suffixed = ClaudeConfigDirResolver.service(forHashInput: "/Users/tester/.claude")
+        func command(_ path: String, _ service: String?) -> String {
+            ClaudeConfigDirResolver.loginCommand(forConfigDir: path, service: service, home: home)
+        }
+        #expect(command("/Users/tester/.claude", base) == "claude")
+        #expect(command("/Users/tester/.claude", nil) == "claude")
+        #expect(command("~/.claude/", base) == "claude")
+        #expect(command("/Users/tester/.claude", suffixed) == "CLAUDE_CONFIG_DIR=~/.claude claude")
+        #expect(command("/Users/tester/.claude-work", base) == "CLAUDE_CONFIG_DIR=~/.claude-work claude")
     }
 }

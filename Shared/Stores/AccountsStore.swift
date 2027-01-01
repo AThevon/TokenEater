@@ -430,7 +430,6 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
         knownService: String?,
         proxyConfig: ProxyConfig?
     ) async -> LoginIdentification {
-        let command = ClaudeConfigDirResolver.loginCommand(forConfigDir: folder, home: home)
         let service: String
         if let knownService {
             service = knownService
@@ -442,6 +441,7 @@ final class AccountsStore: ObservableObject, AccountsStoreProtocol {
                 ?? ClaudeConfigDirResolver.service(forHashInput: folder)
         }
 
+        let command = ClaudeConfigDirResolver.loginCommand(forConfigDir: folder, service: service, home: home)
         let provider = makeConnectTokenProvider(.configDir(path: folder, service: service))
         let read = await Task.detached(priority: .userInitiated) {
             (token: provider.currentToken(), diagnostic: provider.tokenDiagnostic)
@@ -897,9 +897,7 @@ final class AccountNotificationLabels: @unchecked Sendable {
         for record in records {
             next[record.id] = Label(
                 name: record.name,
-                loginCommand: record.configDir.map {
-                    ClaudeConfigDirResolver.loginCommand(forConfigDir: $0, home: home)
-                }
+                loginCommand: UsageStore.renewCommand(scope: record.scope, home: home)
             )
         }
         let shown = records.filter { !$0.isPaused }.count >= 2
