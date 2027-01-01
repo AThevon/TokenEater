@@ -270,7 +270,7 @@ gh workflow run test-build.yml -f branch=<branch>
 gh run download <run-id> -n TokenEater-test -D /tmp/tokeneater-test/
 ```
 
-That DMG is **not** what the Homebrew cask ships: `test-build.yml` passes no signing settings at all, so there is no Developer ID identity, no hardened runtime, no notarization and no stapled ticket, and the image is a plain `hdiutil` staging dir rather than `create-dmg` output. It hits Gatekeeper, and anything depending on hardened runtime or a real signing identity (Keychain ACL behaviour, widget entitlement inheritance) does not reproduce faithfully. Only `release.yml`, on a `v*` tag, produces a cask-identical DMG.
+That DMG is **not** what the Homebrew cask ships: `test-build.yml` only signs ad-hoc (the runner has no development certificate), so there is no Developer ID identity, no hardened runtime, no notarization and no stapled ticket, and the image is a plain `hdiutil` staging dir rather than `create-dmg` output. It hits Gatekeeper, and anything depending on hardened runtime or a real signing identity (Keychain ACL behaviour, widget entitlement inheritance) does not reproduce faithfully. Only `release.yml`, on a `v*` tag, produces a cask-identical DMG.
 
 Installing that DMG cleanly requires a heavier reset than the local nuke (it also wipes `UserDefaults` and sandbox containers). See the clean-reset block in [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
