@@ -64,6 +64,19 @@ struct ProcessResolverTests {
         #expect(ProcessResolver.isClaudePath(path))
     }
 
+    @Test("detects Claude Desktop embedded CLI in its unversioned folder", arguments: ["a", "b"])
+    func detectsClaudeDesktopFixedCLI(slot: String) {
+        // Reported in #366: the folder has no version number in its path.
+        let path = "/Users/simon/Library/Application Support/Claude/claude-code-fixed/\(slot)/claude.app/Contents/MacOS/claude"
+        #expect(ProcessResolver.isClaudePath(path))
+    }
+
+    @Test("rejects the vendored ripgrep under Claude Desktop's unversioned folder")
+    func rejectsVendoredRipgrepInFixedFolder() {
+        let path = "/Users/simon/Library/Application Support/Claude/claude-code-fixed/a/vendor/ripgrep/arm64-darwin/rg"
+        #expect(!ProcessResolver.isClaudePath(path))
+    }
+
     // MARK: - Editor extension embedded binary (#260)
     // The VSCode-family Claude Code extensions spawn their own bundled CLI from
     // <editor dir>/extensions/anthropic.claude-code-<version>/resources/...,
@@ -161,6 +174,12 @@ struct ProcessResolverTests {
             #expect(version.contains("."))
             #expect(version.first?.isNumber == true)
         }
+    }
+
+    @Test("never takes an unversioned folder name for a version")
+    func ignoresUnversionedFolders() {
+        #expect(ProcessResolver.highestVersion(among: ["a", "b"]) == nil)
+        #expect(ProcessResolver.highestVersion(among: ["a", "2.1.64", "2.1.358", "predownload-version"]) == "2.1.358")
     }
 
     // MARK: - Electron helper detection
