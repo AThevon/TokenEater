@@ -16,6 +16,7 @@ enum ProcessResolver {
         "/Caskroom/claude-code/",                        // Homebrew Cask stable (arm64 + x86_64)
         "/Caskroom/claude-code@latest/",                 // Homebrew Cask @latest channel
         "/Library/Application Support/Claude/claude-code/", // Claude Desktop embedded CLI
+        "/Library/Application Support/Claude/claude-code-fixed/", // Claude Desktop embedded CLI, unversioned folder (#366)
         "/extensions/anthropic.claude-code-",               // VSCode/Cursor/Windsurf extension embedded binary (#260)
     ]
 
@@ -426,8 +427,14 @@ enum ProcessResolver {
             }
         }
 
-        // Pick the highest semver-like version
-        return candidates
+        return highestVersion(among: candidates)
+    }
+
+    /// The highest semver-like name among install folder entries. Names that
+    /// do not start with a digit are not versions, like the `a` and `b` folders
+    /// of Claude Desktop's `claude-code-fixed` (#366).
+    static func highestVersion(among entries: [String]) -> String? {
+        entries
             .filter { $0.first?.isNumber == true }
             .sorted { lhs, rhs in
                 lhs.compare(rhs, options: .numeric) == .orderedAscending
