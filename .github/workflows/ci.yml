@@ -56,6 +56,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             build
 
+      # No generic destination above on purpose: this covers the scheme setting
+      # that build.sh and SETUP.md rely on.
+      - name: Verify universal binaries (arm64 + x86_64)
+        run: scripts/check-architectures.sh build/Build/Products/Release/TokenEater.app
+
       - name: Test
         run: |
           xcodebuild \
