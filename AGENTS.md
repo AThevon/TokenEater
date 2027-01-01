@@ -270,7 +270,7 @@ gh workflow run test-build.yml -f branch=<branch>
 gh run download <run-id> -n TokenEater-test -D /tmp/tokeneater-test/
 ```
 
-That DMG is **not** what the Homebrew cask ships: `test-build.yml` passes no signing settings at all, so there is no Developer ID identity, no hardened runtime, no notarization and no stapled ticket, and the image is a plain `hdiutil` staging dir rather than `create-dmg` output. It hits Gatekeeper, and anything depending on hardened runtime or a real signing identity (Keychain ACL behaviour, widget entitlement inheritance) does not reproduce faithfully. Only `release.yml`, on a `v*` tag, produces a cask-identical DMG.
+That DMG is **not** what the Homebrew cask ships: `test-build.yml` only signs ad-hoc (the runner has no development certificate), so there is no Developer ID identity, no hardened runtime, no notarization and no stapled ticket, and the image is a plain `hdiutil` staging dir rather than `create-dmg` output. It hits Gatekeeper, and anything depending on hardened runtime or a real signing identity (Keychain ACL behaviour, widget entitlement inheritance) does not reproduce faithfully. Only `release.yml`, on a `v*` tag, produces a cask-identical DMG.
 
 Installing that DMG cleanly requires a heavier reset than the local nuke (it also wipes `UserDefaults` and sandbox containers). See the clean-reset block in [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
@@ -283,9 +283,10 @@ Installing that DMG cleanly requires a heavier reset than the local nuke (it als
 
 Release secrets (documented inline in `.github/workflows/release.yml`): `APPLE_CERT_P12_BASE64`, `APPLE_CERT_PASSWORD`, `APPLE_TEAM_ID`, `APPLE_ID`, `APPLE_APP_PASSWORD`, plus `SPARKLE_PRIVATE_KEY` (the EdDSA private half of the embedded public key, used by `sign_update`) and `HOMEBREW_TAP_TOKEN` (for the cask bump).
 
-Two release-pipeline invariants worth protecting:
+Three release-pipeline invariants worth protecting:
 
 - **Codesign order.** CI signs nested bundles first (the widget `.appex` with its entitlements, then the installer applet), then the parent `.app` last, **without `--deep`**. `--deep` on the parent would overwrite the widget's `app-sandbox` entitlement and WidgetKit would silently refuse to register the widget. A verify step asserts the widget keeps `com.apple.security.app-sandbox`.
+- **Universal binaries.** Releases run on Apple silicon and Intel. The `TokenEaterApp` scheme sets `buildArchitectures: useTargetSettings` in `project.yml`, because XcodeGen 2.47+ otherwise generates schemes that build the host's architecture only, whatever `ARCHS` says (#368). `scripts/check-architectures.sh` fails `release.yml`, `test-build.yml` and `ci.yml` when any binary in the app lacks arm64 or x86_64.
 - **Prerelease tags skip publishing.** Tags matching `*-rc*` / `*-beta*` / `*-alpha*` still produce a signed, notarized GitHub prerelease DMG, but the Sparkle EdDSA signing, the `appcast.xml` update, and the Homebrew cask bump are skipped. A beta tag does not reach users through the updater or brew.
 
 The `release-swift` skill / the maintainer's release flow wraps version bump, PR, tag, and the CI pipeline.

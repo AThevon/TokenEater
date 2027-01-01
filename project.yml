@@ -102,6 +102,9 @@ schemes:
 
   TokenEaterApp:
     build:
+      # XcodeGen 2.47+ defaults to matchRunDestination, which ignores ARCHS and
+      # builds for the host's architecture only (arm64-only releases, #368).
+      buildArchitectures: useTargetSettings
       targets:
         TokenEaterApp: all
         TokenEaterWidgetExtension: all

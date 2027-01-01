@@ -40,7 +40,14 @@ jobs:
             -scheme TokenEaterApp \
             -configuration Release \
             -derivedDataPath build \
+            -destination 'generic/platform=macOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
             build
+
+      - name: Verify universal binaries (arm64 + x86_64)
+        run: scripts/check-architectures.sh build/Build/Products/Release/TokenEater.app
 
       - name: Create DMG
         run: |

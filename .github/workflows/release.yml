@@ -95,11 +95,15 @@ jobs:
           # entitlement) which Apple rejects during notarization.
           # ENABLE_HARDENED_RUNTIME=YES sets the runtime flag on every signed
           # binary, including nested ones.
+          # The generic destination and ONLY_ACTIVE_ARCH=NO keep the build
+          # universal whatever the runner's own architecture is.
           xcodebuild \
             -project TokenEater.xcodeproj \
             -scheme TokenEaterApp \
             -configuration Release \
             -derivedDataPath build \
+            -destination 'generic/platform=macOS' \
+            ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="$IDENTITY" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
@@ -183,6 +187,9 @@ jobs:
             echo "::error::Widget extension is missing app-sandbox entitlement -> WidgetKit will refuse to register it. Did the parent app re-sign step clobber the widget entitlements ?"
             exit 1
           fi
+
+      - name: Verify universal binaries (arm64 + x86_64)
+        run: scripts/check-architectures.sh build/Build/Products/Release/TokenEater.app
 
       - name: Install create-dmg
         run: brew install create-dmg
