@@ -362,4 +362,13 @@ struct NotificationScopeTests {
         #expect(labels.loginCommand(for: .main) == "CLAUDE_CONFIG_DIR=~/.claude-perso claude")
         #expect(labels.name(for: .main) == nil)
     }
+
+    @Test("a main account on ~/.claude under the base service renews with a plain claude")
+    func mainDefaultFolderCommand() {
+        let labels = AccountNotificationLabels()
+        var main = record("main", name: "Claude", dir: "/Users/tester/.claude")
+        main.service = ClaudeConfigDirResolver.baseService
+        labels.update([main], home: "/Users/tester")
+        #expect(labels.loginCommand(for: .main) == "claude")
+    }
 }

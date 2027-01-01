@@ -211,7 +211,7 @@ struct ClaudeAccountRow<FolderLine: View>: View {
     // MARK: - Health
 
     private var command: String {
-        record.configDir.map { ClaudeConfigDirResolver.loginCommand(forConfigDir: $0, home: home) } ?? "claude"
+        UsageStore.renewCommand(scope: record.scope, home: home) ?? "claude"
     }
 
     private var health: AccountHealth {

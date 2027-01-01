@@ -138,6 +138,28 @@ struct AccountsStoreConnectTests {
         #expect(sut.api.fetchProfileCallCount == 0)
     }
 
+    @Test("no login on ~/.claude asks for a plain claude, unless it reads a suffixed service")
+    func noLoginOnDefaultFolder() async {
+        let sut = makeSUT(configure: { provider in
+            provider.token = nil
+            provider.tokenDiagnostic = TokenDiagnostic(source: nil, keychainFailure: .notFound)
+        })
+        let folder = "/Users/tester/.claude"
+        let services = [
+            (ClaudeConfigDirResolver.baseService, "claude"),
+            (ClaudeConfigDirResolver.service(forHashInput: folder), "CLAUDE_CONFIG_DIR=~/.claude claude"),
+        ]
+        for (service, command) in services {
+            guard case .refused(let refusal) = await sut.store.identifyLogin(
+                folder: folder, knownService: service, proxyConfig: nil
+            ) else {
+                Issue.record("expected a refusal")
+                return
+            }
+            #expect(refusal == .noLogin(command: command))
+        }
+    }
+
     @Test("a refused Keychain read says so")
     func accessDenied() async {
         let sut = makeSUT(configure: { provider in

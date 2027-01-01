@@ -289,8 +289,8 @@ final class UsageStore: ObservableObject {
     /// The command that renews a config folder's login, nil for the default
     /// chain, where a plain `claude` or the Claude desktop app does it.
     nonisolated static func renewCommand(scope: CredentialScope, home: String) -> String? {
-        guard case .configDir(let path, _) = scope else { return nil }
-        return ClaudeConfigDirResolver.loginCommand(forConfigDir: path, home: home)
+        guard case .configDir(let path, let service) = scope else { return nil }
+        return ClaudeConfigDirResolver.loginCommand(forConfigDir: path, service: service, home: home)
     }
 
     init(

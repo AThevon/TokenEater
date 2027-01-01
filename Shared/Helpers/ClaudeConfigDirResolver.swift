@@ -165,7 +165,13 @@ enum ClaudeConfigDirResolver {
     /// The command that opens Claude Code on this folder, to run `/login` in.
     /// Paths that need quoting use `$HOME`, since `~` does not expand inside
     /// quotes.
-    static func loginCommand(forConfigDir path: String, home: String) -> String {
+    ///
+    /// `service` is the Keychain service read for the folder, nil when none
+    /// was found. The default folder under the base service takes a plain
+    /// `claude`: setting `CLAUDE_CONFIG_DIR`, even to `~/.claude`, would make
+    /// Claude Code renew the login of a suffixed service instead.
+    static func loginCommand(forConfigDir path: String, service: String?, home: String) -> String {
+        if isDefault(path, home: home), service == nil || service == baseService { return "claude" }
         let shown = displayPath(path, home: home)
         let safe = shown.allSatisfy { $0.isLetter || $0.isNumber || "~/._-+".contains($0) }
         if safe { return "CLAUDE_CONFIG_DIR=\(shown) claude" }

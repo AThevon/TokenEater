@@ -29,6 +29,12 @@ struct LoginExpiredHintTests {
         #expect(UsageStore.renewCommand(scope: scope, home: home) == "CLAUDE_CONFIG_DIR=~/.claude claude")
     }
 
+    @Test("~/.claude under the base service renews with a plain claude")
+    func defaultFolderOnBaseServiceIsPlain() {
+        let scope = CredentialScope.configDir(path: home + "/.claude", service: ClaudeConfigDirResolver.baseService)
+        #expect(UsageStore.renewCommand(scope: scope, home: home) == "claude")
+    }
+
     @Test("a folder that needs quoting goes through $HOME")
     func quotedFolderUsesHome() {
         let scope = CredentialScope.configDir(path: home + "/Claude Work", service: service)
