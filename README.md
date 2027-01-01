@@ -37,18 +37,11 @@
 
 > **Requires at least one of: a Claude Pro, Max, Ultra or Team plan, the Codex CLI signed in with ChatGPT, a GitHub Copilot plan, or Gemini through Antigravity or a Code Assist licence.** Any one is enough, and any other tool can join as your own source. Claude's free plan does not expose usage data, and Codex API-key accounts have no usage windows to track.
 
-<!--
-Screenshots slot. Four shots, ~200px wide each, dropped into docs/assets/readme/:
-  popover.png    (menu bar + popover dashboard)
-  monitoring.png (main window, Monitoring space)
-  watchers.png   (Agent Watchers overlay over a desktop)
-  widgets.png    (desktop widgets)
-Then wire them here as a centered row:
 <p align="center">
-  <img src="docs/assets/readme/popover.png" width="200" alt="...">
-  ...
+  <img src="docs/assets/readme/demo.gif" width="640" alt="A quick tour of TokenEater: Claude, Codex, Copilot and Gemini limits in the menu bar popover, the three Smart Color temperaments, Agent Watchers, and Studio's popover templates">
+  <br>
+  <sub>Demo by <a href="https://github.com/muchuanhung">MuChuan Hung</a>, with sample data</sub>
 </p>
--->
 
 ## What you get
 
